@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-41124-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41124 Cleartext API Key Transmission in HTTP Request"; flow:to_server,established; pcre:"/[?&](auth|akey|api_key|apikey|token|secret|access_key|api_token)=[A-Za-z0-9_\-]{8,}/Ui"; classtype:policy-violation; sid:9033213; rev:1;)

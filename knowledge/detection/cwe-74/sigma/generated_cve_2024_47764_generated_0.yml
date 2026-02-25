@@ -1,0 +1,31 @@
+title: Cookie Header Injection Attempt - CVE-2024-47764
+id: f41f6259-7236-5105-a20a-0ef68e3806f2
+status: experimental
+level: high
+description: 'Detects HTTP responses containing malformed or injected Set-Cookie headers
+  characteristic of CVE-2024-47764 cookie injection exploitation. Attackers supply
+  cookie values containing semicolons and extra directives to inject additional cookie
+  attributes or forge security flags (HttpOnly, Secure, SameSite) in the serialized
+  cookie string.
+
+  '
+logsource:
+  category: webserver
+detection:
+  injected_set_cookie:
+    sc-set-cookie|re: (?i)(=.*;\s*(HttpOnly|Secure|SameSite|Path)\s*=.*;\s*(HttpOnly|Secure|SameSite|Path)|;\s*[a-zA-Z0-9_\-]+=.*;\s*(HttpOnly|Secure|SameSite|Path)\s*=)
+  attacker_controlled_value:
+    sc-set-cookie|re: (?i)(connect\.sid=[^;]+;\s*Path=/=[^;]+|session=[^;]+;\s*HttpOnly;\s*[a-zA-Z0-9_]+=)
+  serialized_cookie_header:
+    cs-headers|contains: x-serialized-cookie
+  condition: injected_set_cookie or attacker_controlled_value or serialized_cookie_header
+falsepositives:
+- Legitimate applications that set multiple cookie attributes in a single Set-Cookie
+  header
+tags:
+- attack.initial_access
+- attack.t1190
+- cwe.74
+- cve.2024-47764
+source: generated
+quality: 1.0

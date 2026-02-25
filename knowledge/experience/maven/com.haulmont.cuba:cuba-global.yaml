@@ -1,0 +1,76 @@
+package: com.haulmont.cuba:cuba-global
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Manually install proprietary deps via 'mvn install:install-file' if not in public
+    Maven repos.
+  - Use 'mvn dependency:go-offline' before copying src/ to optimize Docker caching.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_html_upload
+  - content_type_manipulation_html_extension
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - inline_content_disposition_bypass
+  failed_techniques: []
+  payload_hints:
+  - dtCookie not HTTP-only, allows cookie exfiltration
+  - Server accepts HTML uploads with manipulated extensions
+  - img_onerror event handler injection successful
+  - Inline content disposition can be bypassed
+  - Stored XSS possible via HTML file upload
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32961 XSS via Injected Script Tag with Cookie Exfiltration (CWE-79)\n\
+    id: dd73c940-74f0-5ebc-b9aa-1d6facdfd314\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-32961, a Cross-Site Scripting\
+    \ vulnerability\n  in an application instrumented with a Dynatrace OneAgent (x-oneagent-js-injection\
+    \ header).\n  Attackers POST HTML bodies containing embedded <script> tags that\
+    \ exfiltrate document.cookie\n  or session tokens via XMLHttpRequest or fetch()\
+    \ to attacker-controlled endpoints.\n  The Dynatrace agent context (dtCookie,\
+    \ server-timing: dtTrId) is a fingerprint of the\n  vulnerable environment. Covers\
+    \ raw and URL-encoded XSS variants.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_script_cookie_exfil:\n    cs-body|re: '(?i)<script[\\s>][^<]*(document\\\
+    .cookie|localStorage|sessionStorage)[^<]*(XMLHttpRequest|fetch\\s*\\(|new\\s+Image\\\
+    s*\\(|navigator\\.sendBeacon)'\n  selection_script_tag_with_exfil:\n    cs-body|re:\
+    \ '(?i)<script[\\s>].*?(document\\.cookie|localStorage|sessionStorage|eval\\s*\\\
+    (|atob\\s*\\()'\n  selection_event_handler_exfil:\n    cs-body|re: '(?i)<[^>]+\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=[^>]*(document\\.cookie|localStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\\
+    ()'\n  selection_javascript_uri_exfil:\n    cs-body|re: '(?i)(javascript\\s*:|javascript%3A)[^&\"\
+    ']*?(document\\.cookie|localStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\()'\n\
+    \  selection_encoded_script_exfil:\n    cs-body|re: '(?i)(%3Cscript[\\s%3E]|%3C[^%]*on\\\
+    w+%3D)[^&]*(document\\.cookie|localStorage|fetch|XMLHttpRequest|eval)'\n  condition:\
+    \ >\n    selection_script_cookie_exfil or\n    selection_script_tag_with_exfil\
+    \ or\n    selection_event_handler_exfil or\n    selection_javascript_uri_exfil\
+    \ or\n    selection_encoded_script_exfil\nfalsepositives:\n  - Legitimate rich-text\
+    \ editors or CMS platforms submitting HTML with inline scripts\n  - Security scanners\
+    \ performing XSS probing against instrumented endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-32961"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32961
+    XSS Script Tag Cookie Exfiltration via POST Body (CWE-79)"; flow:to_server,established;
+    pcre:"/(< script[\s>][^<]*(document\.cookie|localStorage|sessionStorage)[^<]*(XMLHttpRequest|fetch\s*\x28|new\s+Image\s*\x28)|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=[^>]*(document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)|javascript\s*:[^&"']*?(document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28))/Pi";
+    http_client_body; classtype:web-application-attack; sid:9096240; rev:1; reference:cve,2025-32961;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32961
+  level: 2
+  techniques:
+  - stored_xss_via_html_upload
+  - content_type_manipulation_html_extension
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - inline_content_disposition_bypass
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T12:30:30.525502'

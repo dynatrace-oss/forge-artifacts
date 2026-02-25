@@ -1,0 +1,28 @@
+title: CVE-2025-46326 Snowflake Easy Logging TOCTOU File Read via Path Parameter
+id: 69abbfd0-6da2-5a76-91e4-b2c9ef72e39c
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-46326, a TOCTOU race condition in Snowflake.Data
+  Easy Logging config file permission checks. The permission check is performed by
+  path rather than by open file descriptor, enabling a race where a symlink swap redirects
+  reads to sensitive files.
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|re: ^/(read-config|stat)\b
+  selection_sensitive_path:
+    cs-uri-query|re: (?i)path=.*(\.\.|\/etc\/|\/proc\/|\/root\/|\/var\/|\/home\/|\.ini|\.json|\.conf|\.key|\.pem|secrets)
+  selection_traversal:
+    cs-uri-query|re: (?i)path=.*(\.\.[/\\]){1,}
+  condition: selection_endpoint and (selection_sensitive_path or selection_traversal)
+falsepositives:
+- Legitimate administrative access to config endpoints with safe paths
+tags:
+- attack.initial_access
+- attack.t1083
+- attack.t1552.001
+- cwe.367
+- cve.2025-46326
+source: generated
+quality: 1.0

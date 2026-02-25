@@ -1,0 +1,58 @@
+package: io.jooby:jooby-pac4j
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'io.jooby:jooby-pac4j' is not declared in pom.xml/build.gradle.\
+    \ You MUST add it as a dependency. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Server sets dtCookie with v_4_srv_ value
+  - Vulnerable to Java deserialization attacks
+  - Exploit script successful at L1
+  - Java presence is crucial for exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-31129 Jooby-pac4j SessionStoreImpl Unsafe Deserialization Attempt\n\
+    id: bedd8657-817a-5486-9f37-62192d5619d0\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-31129 - unsafe Java deserialization\
+    \ in jooby-pac4j SessionStoreImpl. Attackers POST base64-encoded Java serialized\
+    \ payloads to the /deserialize endpoint using the b64~ encoding scheme, enabling\
+    \ RCE via gadget chains such as CommonsCollections.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_endpoint_payload:\n    cs-method: POST\n    cs-uri|contains:\
+    \ '/deserialize'\n    cs-body|contains: 'b64~'\n  selection_java_serial_b64:\n\
+    \    cs-body|re: '(?i)b64~[A-Za-z0-9+/]{20,}={0,2}'\n  selection_java_magic_bytes:\n\
+    \    cs-body|re: '(?i)(rO0AB|ACED0005)'\n  selection_error_probe:\n    sc-status:\
+    \ 500\n    cs-uri|contains: '/deserialize'\n  condition: selection_endpoint_payload\
+    \ or selection_java_serial_b64 or selection_java_magic_bytes or selection_error_probe\n\
+    falsepositives:\n  - Legitimate internal applications that accept base64-encoded\
+    \ serialized session data\n  - Health check or integration test traffic to /deserialize\
+    \ endpoints\ntags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n\
+    \  - cwe.502\n  - cve.2025-31129"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31129
+    Jooby-pac4j SessionStoreImpl Java Deserialization RCE Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"/deserialize"; http_uri; pcre:"/b64~[A-Za-z0-9+\/]{20,}={0,2}/Pi";
+    classtype:web-application-attack; sid:9052403; rev:1; reference:cve,2025-31129;
+    reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-31129
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 2
+  build_success: false
+  timestamp: '2026-04-24T02:20:09.343866'

@@ -1,0 +1,49 @@
+title: CVE-2024-53987 XSS via SVG Style Tag Namespace Confusion (CWE-79)
+id: 824b35da-707e-56a9-b042-e9390cb30937
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-53987, a Cross-Site Scripting vulnerability
+  triggered by SVG/CSS namespace confusion. Attackers submit an HTML/JSON payload
+  containing nested <svg><style><style> constructs that break out of the SVG namespace
+  and inject arbitrary script tags or event handlers. The unsanitised input is reflected
+  or stored and executed in victim browsers, enabling cookie exfiltration and arbitrary
+  JavaScript execution. Covers raw and URL-encoded variants submitted via GET query
+  parameters or POST body (e.g., "input" JSON field).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_svg_style_escape:
+    cs-body|re: (?i)<svg[^>]*>.*<style[^>]*>.*<style[^>]*>.*<\/style>
+  selection_svg_style_script_inject:
+    cs-body|re: (?i)<svg[^>]*>.*<style[^>]*>[^<]*<\/style[^>]*>.*<script[\s>]
+  selection_svg_event_handler:
+    cs-body|re: (?i)<svg[^>]*>.*<style[^>]*>.*<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_input_svg_xss:
+    cs-body|re: (?i)"input"\s*:\s*"[^"]*<svg[^"]*<style[^"]*<(\/style|script[\s>]|[^>]+\s+on(error|load|click|focus|mouseover)\s*=)
+  selection_input_script_tag:
+    cs-body|re: (?i)"input"\s*:\s*"[^"]*(<script[\s>]|<\/script>|javascript\s*:)
+  selection_input_event_handler:
+    cs-body|re: (?i)"input"\s*:\s*"[^"]*<[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_input_cookie_exfil:
+    cs-body|re: (?i)"input"\s*:\s*"[^"]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_uri_svg_xss:
+    cs-uri-query|re: (?i)(<svg[^>]*>.*<style|%3Csvg[^>]*%3E.*%3Cstyle).*(<\/style>.*<script|%3C%2Fstyle%3E.*%3Cscript)
+  condition: 'selection_svg_style_escape or selection_svg_style_script_inject or selection_svg_event_handler
+    or selection_input_svg_xss or selection_input_script_tag or selection_input_event_handler
+    or selection_input_cookie_exfil or selection_uri_svg_xss
+
+    '
+falsepositives:
+- Legitimate SVG content with nested style elements submitted via rich-text or code
+  editors
+- Security scanners performing XSS probing against sanitizer endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-53987
+source: generated
+quality: 1.0

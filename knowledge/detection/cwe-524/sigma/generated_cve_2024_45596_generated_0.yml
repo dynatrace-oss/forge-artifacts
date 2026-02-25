@@ -1,0 +1,31 @@
+title: Directus Response Cache Credential Disclosure - CVE-2024-45596
+id: 8cd46de3-d9bd-57aa-9c39-406eba8742eb
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-45596 in Directus CMS where unauthenticated
+  requests to authentication endpoints receive cached responses (x-cache: HIT) containing
+  sensitive credential or session data. This indicates the response cache is leaking
+  authenticated user data to unauthenticated requestors.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_uri:
+    cs-uri-stem|re: ^/(auth|users/me|users/[0-9a-f\-]{36})
+    cs-method: GET
+  selection_cache_hit:
+    sc-response-header-x-cache: HIT
+  selection_app:
+    sc-response-header-x-directus-version|contains: .
+  condition: selection_uri and selection_cache_hit and selection_app
+falsepositives:
+- Legitimate CDN-cached public API responses (verify endpoint sensitivity)
+- Load balancer health checks against non-sensitive endpoints
+tags:
+- attack.credential_access
+- attack.t1552
+- cve.2024-45596
+- cwe.524
+source: generated
+quality: 1.0

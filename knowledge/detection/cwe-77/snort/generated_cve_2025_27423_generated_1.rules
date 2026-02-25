@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27423-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27423 Vim tar.vim Bang-Prefix Command Injection"; flow:to_server,established; content:"fname"; http_client_body; content:"!"; within:20; http_client_body; pcre:"/\"fname\"\s*:\s*\"![^\"]{0,200}\"/Pi"; classtype:web-application-attack; sid:9089703; rev:1; reference:cve,2025-27423; reference:cwe,77;)

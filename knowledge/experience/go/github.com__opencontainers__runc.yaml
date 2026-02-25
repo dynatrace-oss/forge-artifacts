@@ -1,0 +1,32 @@
+package: github.com/opencontainers/runc
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  failed_techniques: []
+  payload_hints:
+  - 'content-type: application/jso indicates potential info leak'
+  - Repeated 200 OK responses may indicate lack of rate limiting
+  - Exploit script succeeds with and without 'timeout' argument
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-45310
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T21:01:07.738695'

@@ -1,0 +1,39 @@
+title: SSRF via Cloud Storage / Webhook Endpoint Parameter - CVE-2024-37164
+id: 4e8dbe28-4b4a-5537-b6a0-4260ab380285
+status: experimental
+level: high
+description: 'Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-37164
+  in CVAT (Computer Vision Annotation Tool). Attackers supply internal/loopback addresses
+  or cloud-metadata endpoints inside JSON body fields such as "endpoint_url" or "resource"
+  used by cloud-storage provider integrations. Successful exploitation allows reading
+  internal services and AWS/GCP metadata.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_internal_ip:
+    cs-body|re: '"endpoint_url"\s*:\s*"https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)'
+  selection_private_range:
+    cs-body|re: '"endpoint_url"\s*:\s*"https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)'
+  selection_metadata_endpoint:
+    cs-body|re: '"endpoint_url"\s*:\s*"https?://(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)'
+  selection_dangerous_scheme:
+    cs-body|re: '"endpoint_url"\s*:\s*"(file|gopher|dict|ftp|ldap|sftp|tftp|jar)://'
+  selection_cloud_provider_body:
+    cs-body|contains:
+    - '"provider_type"'
+    - '"endpoint_url"'
+  condition: (selection_internal_ip or selection_private_range or selection_metadata_endpoint
+    or selection_dangerous_scheme) and selection_cloud_provider_body
+falsepositives:
+- Legitimate internal service proxying through documented cloud-storage API endpoints
+- Developer testing environments with internal URLs
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2024-37164
+- cwe.918
+source: generated
+quality: 1.0

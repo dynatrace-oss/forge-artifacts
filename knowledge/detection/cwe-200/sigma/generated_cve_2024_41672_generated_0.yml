@@ -1,0 +1,40 @@
+title: CVE-2024-41672 DuckDB sniff_csv Information Disclosure via Unauthenticated
+  API
+id: 46b3af73-63a7-584a-927a-680b5c2aefb1
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-41672, an information disclosure vulnerability
+  in DuckDB-backed web APIs (CWE-200). The sniff_csv endpoint bypasses enable_external_access
+  restrictions, returning internal file metadata (columns, delimiters, schema) as
+  JSON even when read_csv is blocked. Attackers enumerate accessible file paths including
+  sensitive configuration files.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_sniff_csv_endpoint:
+    cs-method: GET
+    cs-uri-stem|re: (?i)/sniff[_\-]?csv
+  selection_sniff_csv_response_leak:
+    cs-method: GET
+    sc-status: 200
+    rs-content-type|contains: application/json
+    rs-body|re: (?i)"columns"\s*:\s*\[.*"Delimiter"
+  selection_error_path_leak:
+    sc-status: 403
+    rs-body|re: (?i)(read_csv|sniff_csv).*/[a-z0-9_\-./]+\.(ini|cfg|conf|env|json|yaml|yml|toml|key|pem|secret)
+  condition: selection_sniff_csv_endpoint or selection_sniff_csv_response_leak or
+    selection_error_path_leak
+falsepositives:
+- Legitimate authorized use of DuckDB sniff_csv API endpoints
+- Internal data pipeline tooling performing schema inference
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1552
+- attack.t1083
+- cwe.200
+- cve.2024-41672
+source: generated
+quality: 1.0

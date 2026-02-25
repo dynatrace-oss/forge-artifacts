@@ -1,0 +1,154 @@
+package: mastodon
+ecosystem: rubygems
+cve_count: 3
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - json
+  - sqlite3
+  - webrick
+  - mastodon
+  - rack
+  env_requirements: []
+  dockerfile_notes:
+  - Specify mastodon gem version in Gemfile to avoid compatibility issues
+  - Use ruby:3.2-slim as base image for mastodon
+  - Install build-essential before bundle install for native extensions
+  - Add mastodon to Gemfile for successful build and deployment
+  - Install libsqlite3-dev for native dependencies required by mastodon
+  - Copy Gemfile before bundle install to leverage Docker cache
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - activitypub_audience_extension_via_crafted_create_activity
+  - atomuri_field_targeting_instead_of_object_uri
+  - private_post_content_exfiltration_via_audience_extension
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - multi_target_email_bombing
+  - sustained_dos_attack
+  failed_techniques: []
+  payload_hints:
+  - application/jso content-type indicates successful ActivityPub requests
+  - GET requests can be used to exfiltrate private post content
+  - L2 achieved via audience extension and atomuri targeting
+  - PUT requests accepted for ActivityPub
+  - Non-standard 'application/jso' content-type indicates successful requests
+  - Repeated 'timeout' errors from run_exploit_script indicate potential rate limiting
+  - GET requests can exfiltrate private post content
+  - 'exec: commands can be used for reconnaissance, e.g., finding ''app.rb'' or listing
+    processes'
+  - 'curl commands in exec: can be used to exfiltrate data from internal services,
+    e.g., http://localhost:8080/'
+  - ruby sqlite3 library is available for potential data exfiltration or manipulation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37903 Missing Authorization - Unauthorized ActivityPub Object\
+    \ Routing\nid: 5a173171-88d8-5871-bdb2-68cbb3e15efd\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects unauthorized POST requests that supply an actor_id\
+    \ and route ActivityPub\n  objects to arbitrary external recipients via the \"\
+    to\" field, indicative of\n  CVE-2024-37903 Missing Authorization (CWE-862) in\
+    \ Mastodon-compatible ActivityPub\n  endpoints. An attacker can forge delivery\
+    \ of status objects to attacker-controlled\n  inboxes without proper authorization\
+    \ checks.\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)/(inbox|outbox|activities|statuses|objects|deliver)(/?([\\\
+    d]+|[a-f0-9\\-]{8,}))?$'\n  selection_body_actor:\n    cs-body|re: '\"actor_id\"\
+    \\s*:\\s*\\d+'\n  selection_body_to:\n    cs-body|re: '\"to\"\\s*:\\s*\\[.*\"\
+    https?://(?!.*\\.(local|internal|home))[^\"]+/users/[^\"]+\"'\n  selection_response:\n\
+    \    sc-status:\n      - 200\n      - 201\n      - 202\n  filter_legitimate:\n\
+    \    cs-uri|contains:\n      - /admin/\n      - /management/\n  condition: selection_method\
+    \ and selection_body_actor and selection_body_to and selection_response and not\
+    \ filter_legitimate\nfalsepositives:\n  - Legitimate federated ActivityPub delivery\
+    \ from authorized actors\n  - Server-to-server federation traffic from known trusted\
+    \ instances\ntags:\n  - attack.privilege_escalation\n  - attack.t1548\n  - attack.t1078\n\
+    \  - cve.2024-37903\n  - cwe.862"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37903 Missing
+    Authorization ActivityPub Unauthorized Object Routing - CWE-862"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(inbox|outbox|activities|statuses|objects|deliver)(\/[0-9a-f\-]{1,40})?(\?|$|\x20)/Ui";
+    content:"actor_id"; http_client_body; pcre:"/\"actor_id\"\s*:\s*[0-9]+/P"; pcre:"/\"to\"\s*:\s*\[.*\"https?:\/\/[^\"]+\/users\/[^\"]+\"/Ps";
+    classtype:web-application-attack; sid:9049055; rev:1;)
+  - "title: CVE-2025-27157 Missing Rate Limit on Auth Setup Endpoint - Resource Exhaustion\
+    \ / Account Takeover\nid: 5b712cbf-db73-5c36-a57d-3ef8b119705e\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2025-27157, a CWE-770 missing\
+    \ rate-limit vulnerability on the /auth/setup endpoint. An unauthenticated attacker\
+    \ can send repeated PUT requests with an arbitrary email address to exhaust server\
+    \ resources, flood notification queues, or hijack account setup flows. Detection\
+    \ targets PUT requests to the setup endpoint carrying a JSON email payload, which\
+    \ is the class-level indicator for this attack pattern.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_method_path:\n    cs-method: PUT\n    cs-uri|contains:\
+    \ /auth/setup\n  selection_body_email:\n    cs-method: PUT\n    cs-uri|contains:\
+    \ /auth/setup\n    cs-body|re: '(?i)\\{\"user\"\\s*:\\s*\\{[^}]*\"email\"\\s*:\\\
+    s*\"[^\"@]+@[^\"]+\"'\n  selection_high_rate:\n    cs-method: PUT\n    cs-uri|re:\
+    \ '(?i)/auth/(setup|initialize|register|onboard)'\n    cs-body|re: '(?i)\"email\"\
+    \\s*:\\s*\"[^\"@]+@[^\"]+\"'\n  condition: selection_method_path or selection_body_email\
+    \ or selection_high_rate\nfalsepositives:\n  - Legitimate first-time application\
+    \ setup by an administrator\n  - Automated provisioning scripts performing a single\
+    \ authorized setup call\ntags:\n  - attack.impact\n  - attack.t1499.002\n  - cve.2025-27157\n\
+    \  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-27157 Missing
+    Rate Limit Auth Setup Endpoint Abuse Attempt"; flow:to_server,established; content:"PUT";
+    http_method; content:"/auth/setup"; http_uri; nocase; pcre:"/\x22user\x22\s*:\s*\{[^\}]*\x22email\x22\s*:\s*\x22[^\x22@]+@[^\x22]+\x22/P";
+    classtype:attempted-dos; reference:cve,2025-27157; sid:9027157; rev:1;)
+  - "title: CVE-2025-27399 Unauthorized Access to Restricted Mastodon/ActivityPub\
+    \ API Endpoints\nid: b1d2ff5c-aa6c-50c8-bb1c-d9131d757a06\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-27399, a CWE-200/CWE-285\
+    \ improper authorization\n  and information disclosure vulnerability in a Ruby/WEBrick-based\
+    \ Mastodon-compatible\n  API. An unapproved or low-privilege Bearer token is used\
+    \ to access admin-restricted\n  endpoints such as /api/v1/instance/domain_blocks,\
+    \ which should require elevated\n  privileges. Successful requests return HTTP\
+    \ 200 with JSON payloads containing\n  sensitive instance configuration data.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_restricted_instance_endpoints:\n\
+    \    cs-method: GET\n    sc-status: 200\n    cs-uri-stem|re: '(?i)/api/v[0-9]+/instance/(domain_blocks|rules|extended_description|translation_languages|languages|peers|activity)'\n\
+    \  selection_admin_api_unauthorized:\n    cs-method: GET\n    sc-status: 200\n\
+    \    cs-uri-stem|re: '(?i)/api/v[0-9]+/(admin|moderation|domain_blocks|domain_allows|email_domain_blocks|ip_blocks)'\n\
+    \  selection_bearer_token_low_priv:\n    cs-method: GET\n    sc-status: 200\n\
+    \    cs-headers|re: 'Authorization:\\s*Bearer\\s+[A-Za-z0-9_\\-]{8,}'\n    cs-uri-stem|re:\
+    \ '(?i)/api/v[0-9]+/(instance|accounts|admin)/'\n    rs-content-type|contains:\
+    \ 'application/json'\n  condition: selection_restricted_instance_endpoints or\
+    \ selection_admin_api_unauthorized or selection_bearer_token_low_priv\nfalsepositives:\n\
+    \  - Legitimate admin users accessing instance configuration endpoints\n  - Authorized\
+    \ API consumers with appropriate elevated permissions\ntags:\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n  - cwe.200\n\
+    \  - cwe.285\n  - cve.CVE-2025-27399"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27399
+    Unauthorized Access to Restricted Mastodon API Instance Endpoint"; flow:to_server,established;
+    content:"/api/"; http_uri; pcre:"/\/api\/v[0-9]+\/instance\/(?:domain_blocks|rules|extended_description|peers|activity)(?:\/|\?|$)/Ui";
+    content:"Authorization"; http_header; nocase; classtype:web-application-attack;
+    sid:9022376; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37903
+  level: 2
+  techniques:
+  - activitypub_audience_extension_via_crafted_create_activity
+  - atomuri_field_targeting_instead_of_object_uri
+  - private_post_content_exfiltration_via_audience_extension
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T11:49:19.986270'
+- cve_id: CVE-2025-27157
+  level: 2
+  techniques:
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - multi_target_email_bombing
+  - sustained_dos_attack
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T00:03:24.962185'
+- cve_id: CVE-2025-27399
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T00:09:44.114652'

@@ -1,0 +1,65 @@
+package: kovah/linkace
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - javascript_uri_href_injection
+  - stored_xss_via_javascript_uri_in_url_field
+  - html_attribute_injection_xss
+  failed_techniques: []
+  payload_hints:
+  - links endpoint vulnerable to XSS
+  - javascript URI in URL field allowed XSS
+  - XSS payloads executed in anchor tags
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56507 Stored XSS via JavaScript URI in Link URL Field (CWE-79)\n\
+    id: 43aaf31b-af2a-554f-bdbc-fed70eb124c9\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-56507, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP link-management application (e.g., LinkAce).\
+    \ Attackers POST a form or JSON\n  body containing a \"url\" field with a javascript:\
+    \ or data: URI scheme that is stored\n  without sanitisation and later rendered\
+    \ as a clickable hyperlink in victim browsers,\n  enabling cookie exfiltration\
+    \ and arbitrary JavaScript execution.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_url_javascript_uri:\n    cs-body|re: '(?i)(^|&|\\s)url\\s*=\\s*[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_url_data_uri:\n\
+    \    cs-body|re: '(?i)(^|&|\\s)url\\s*=\\s*[^&]*(data\\s*:|data%3A)'\n  selection_url_json_javascript:\n\
+    \    cs-body|re: '(?i)\"url\"\\s*:\\s*\"[^\"]*javascript\\s*:'\n  selection_url_json_data:\n\
+    \    cs-body|re: '(?i)\"url\"\\s*:\\s*\"[^\"]*data\\s*:'\n  selection_url_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&|\\s)url\\s*=\\s*[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_url_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&|\\s)url\\s*=\\s*[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_url_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&|\\s)url\\s*=\\s*[^&]*(%3C|<)[^&]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  condition: >\n    selection_url_javascript_uri or selection_url_data_uri\
+    \ or\n    selection_url_json_javascript or selection_url_json_data or\n    selection_url_cookie_exfil\
+    \ or selection_url_script_tag or\n    selection_url_event_handler\nfalsepositives:\n\
+    \  - Legitimate link managers or bookmark tools accepting javascript: URIs in\
+    \ developer/test environments\n  - Security scanners performing XSS probing against\
+    \ link/URL submission endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56507"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56507
+    Stored XSS via JavaScript URI in Link URL Field (CWE-79)"; flow:to_server,established;
+    content:"url="; http_client_body; nocase; pcre:"/(?:^|[&\s])url\s*=\s*[^&]*(javascript\s*:|javascript%3A|data\s*:|data%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9065028; rev:1; reference:cve,2024-56507;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56507
+  level: 2
+  techniques:
+  - javascript_uri_href_injection
+  - stored_xss_via_javascript_uri_in_url_field
+  - html_attribute_injection_xss
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:30:56.320937'

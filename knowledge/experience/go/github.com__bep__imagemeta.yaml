@@ -1,0 +1,62 @@
+package: github.com/bep/imagemeta
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - The package responds with 'application/jso' content-type for both GET and POST
+    requests.
+  - File read operations were successful on certain paths.
+  - Exploit scripts ran successfully with specified timeouts.
+  - Command execution revealed Go source files in /root/go, /go, and /app/ directories.
+  - Searching for 'imagemeta_png.go' and 'bep/imagemeta*' paths can reveal package
+    files.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32025 bep/imagemeta PNG Resource Exhaustion DoS Attempt\nid:\
+    \ ebcc698a-5d0c-5244-9f42-d448d6df71fe\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2025-32025 in github.com/bep/imagemeta where\
+    \ a crafted\n  PNG image is submitted to an image-processing endpoint, triggering\
+    \ unbounded memory\n  allocation during PNG chunk parsing (CWE-770). Matches on\
+    \ POST requests carrying\n  PNG content-type to image/upload/processing endpoints,\
+    \ or abnormally large image\n  uploads indicative of a resource-exhaustion payload.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_png_upload:\n    cs-method:\
+    \ POST\n    cs-uri|re: '(?i)(image|upload|meta|thumb|resize|process|parse|convert|media)'\n\
+    \    cs-content-type|contains:\n      - 'image/png'\n      - 'image/x-png'\n \
+    \     - 'multipart/form-data'\n  selection_large_png_body:\n    cs-method: POST\n\
+    \    cs-bytes|gt: 10485760\n    cs-content-type|contains:\n      - 'image/png'\n\
+    \      - 'multipart/form-data'\n  selection_png_magic_in_body:\n    cs-method:\
+    \ POST\n    cs-body|re: '(?i)(image|upload|meta|thumb|resize|process|parse|convert|media)'\n\
+    \    cs-uri|re: '(?i)(image|upload|meta|thumb|resize|process|parse|convert|media)'\n\
+    \  condition: selection_png_upload or selection_large_png_body or selection_png_magic_in_body\n\
+    falsepositives:\n  - Legitimate large image uploads to media processing services\n\
+    \  - Automated image pipeline tools submitting valid PNG files\ntags:\n  - attack.impact\n\
+    \  - attack.t1499.002\n  - cve.2025-32025\n  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-32025 bep/imagemeta
+    Crafted PNG Resource Exhaustion DoS Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(?:image|upload|meta|thumb|resize|process|parse|convert|media)/Ui";
+    content:"image/png"; http_header; nocase; classtype:attempted-dos; reference:cve,2025-32025;
+    sid:9032025; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32025
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T10:54:33.598939'

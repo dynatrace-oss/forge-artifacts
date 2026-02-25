@@ -1,0 +1,36 @@
+title: CVE-2024-55658 Path Traversal via JSON paths Array - Arbitrary File Bundling
+id: 3000ff64-e9ed-554c-a624-c25c8440a297
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-55658, a path traversal vulnerability
+  in a file-bundling endpoint that accepts a JSON body with a "paths" array and a
+  "mainName" field. Attackers supply dot-dot traversal sequences or absolute paths
+  in the paths array to include arbitrary files (e.g. /etc/passwd, /proc/self/environ,
+  application secrets) in a returned ZIP archive. Successful exploitation returns
+  HTTP 200 with content-type application/zip and a content-disposition attachment
+  header.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_traversal_in_paths:
+    cs-body|re: '"paths"\s*:\s*\[[^\]]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)[^\]]*\]'
+  selection_sensitive_absolute_path:
+    cs-body|re: '"paths"\s*:\s*\[[^\]]*(/etc/passwd|/etc/shadow|/etc/hosts|/proc/self/|/root/|/app/config/|secrets\.(ini|cfg|env|json|yml)|\.env[^a-z"])[^\]]*\]'
+  selection_zip_response:
+    sc-content-type|contains: application/zip
+    sc-headers|contains: 'content-disposition: attachment'
+  condition: selection_traversal_in_paths or selection_sensitive_absolute_path or
+    selection_zip_response
+falsepositives:
+- Legitimate file bundling APIs with validated path inputs
+- Authorized archive download endpoints returning ZIP files
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1083
+- cwe.22
+- cve.2024-55658
+source: generated
+quality: 1.0

@@ -1,0 +1,25 @@
+title: XML External Entity Injection Attempt
+id: forge-cwe611-web-001
+status: experimental
+level: high
+description: Detects XXE patterns in XML request bodies
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-body|contains:
+      - "<!ENTITY"
+      - "<!DOCTYPE"
+      - "SYSTEM \"file://"
+      - "SYSTEM \"http://"
+      - "SYSTEM 'file://"
+      - "SYSTEM 'http://"
+      - "xmlns:xi="
+      - "xinclude"
+  condition: selection
+falsepositives:
+  - Legitimate XML with DOCTYPE declarations
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.611

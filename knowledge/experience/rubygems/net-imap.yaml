@@ -1,0 +1,58 @@
+package: net-imap
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - net-imap
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - single_oversized_uid_set_trigger
+  - maximum_range_oom_kill
+  - direct_parser_endpoint_exploitation
+  failed_techniques: []
+  payload_hints:
+  - health endpoint available at /health
+  - server disconnects without response on error
+  - 'content-type: application/jso for successful GET requests'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25186 Net::IMAP uid-set Memory Exhaustion DoS Attempt\nid: 187b0c75-812d-5a47-9145-776e0e1ddf6e\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-25186,\
+    \ a resource exhaustion vulnerability in Ruby Net::IMAP\n  where an attacker supplies\
+    \ an oversized uid-set range (e.g. \"1:10000000\") to a uid-set parsing\n  endpoint.\
+    \ The server expands the range into a massive in-memory array, exhausting memory\
+    \ and\n  causing a crash/DoS (CWE-400, CWE-770, CWE-789).\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_parse_endpoint:\n    cs-uri|contains: '/parse'\n\
+    \    cs-method: GET\n  selection_large_uid_range:\n    cs-uri|re: '[?&]uid_set=\\\
+    d+:\\d{5,}'\n  selection_huge_uid_literal:\n    cs-uri|re: '[?&]uid_set=\\d{6,}'\n\
+    \  selection_uid_star_range:\n    cs-uri|re: '[?&]uid_set=\\d+:\\*'\n  condition:\
+    \ selection_parse_endpoint and (selection_large_uid_range or selection_huge_uid_literal\
+    \ or selection_uid_star_range)\nfalsepositives:\n  - Legitimate IMAP uid-set parsing\
+    \ tools with large but valid ranges\n  - Automated test suites exercising boundary\
+    \ conditions\ntags:\n  - attack.impact\n  - attack.t1499\n  - attack.t1499.002\n\
+    \  - cwe.400\n  - cwe.770\n  - cwe.789\n  - cve.2025-25186"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-25186 Net::IMAP
+    uid-set Memory Exhaustion DoS Attempt"; flow:to_server,established; content:"GET";
+    http_method; content:"/parse"; http_uri; pcre:"/[?&]uid_set=\d+:\d{5,}|[?&]uid_set=\d{6,}|[?&]uid_set=\d+:\*/Ui";
+    classtype:attempted-dos; reference:cve,2025-25186; sid:9025186; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25186
+  level: 2
+  techniques:
+  - single_oversized_uid_set_trigger
+  - maximum_range_oom_kill
+  - direct_parser_endpoint_exploitation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T21:48:14.614172'

@@ -1,0 +1,31 @@
+title: Open Redirect via Login Redirect Parameter - CVE-2024-52512
+id: 8d452b36-4e14-5d34-b6b1-ef39babc9cd1
+status: experimental
+level: medium
+description: 'Detects open redirect exploitation attempts targeting the login endpoint
+  of applications vulnerable to CVE-2024-52512. Attackers supply an external or protocol-relative
+  URL in the redirect parameter (red=) of the /login route, causing the server to
+  issue a 302 to an attacker-controlled destination. Covers common redirect parameter
+  names and URL schemes used in the wild.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains: /login
+  selection_redirect_param:
+    cs-uri-query|re: (?i)(red|redirect|next|url|return|returnurl|goto|dest|destination)=\s*(https?:\/\/|\/\/|%2F%2F|%68%74%74%70)
+  selection_response:
+    sc-status: 302
+  condition: selection_endpoint and selection_redirect_param
+falsepositives:
+- Legitimate SSO or OAuth flows that redirect to known external identity providers
+- Load-balanced environments where the redirect target is a trusted internal host
+tags:
+- attack.initial_access
+- attack.t1566
+- cwe.601
+- cve.2024-52512
+source: generated
+quality: 1.0

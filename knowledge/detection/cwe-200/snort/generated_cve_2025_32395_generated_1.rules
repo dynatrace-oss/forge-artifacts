@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32395-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-32395 Dynatrace Trace ID Disclosure via Server-Timing Header"; flow:to_client,established; content:"application/json"; http_header; content:"server-timing"; http_header; nocase; pcre:"/server-timing[^\r\n]*(?:dtTrId|dtSInfo|dtRpid)/Hi"; classtype:web-application-attack; sid:9075132; rev:1;)

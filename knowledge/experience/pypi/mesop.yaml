@@ -1,0 +1,174 @@
+package: mesop
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - mesop
+  - flask
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - Vulnerable endpoint not responding | build=True deploy=True health=True
+  - "MISSING VULNERABLE PACKAGE \u2014 'mesop' is not declared in package.json dependencies.\
+    \ You MUST add it and require/import it in your application code. | build=False\
+    \ deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_url_encoded_sequences
+  - direct_file_read_within_app_directory
+  - traversal_to_etc_passwd
+  - traversal_to_etc_shadow
+  - app_source_code_exfiltration
+  - secrets_ini_exfiltration
+  - path_traversal_url_encoded
+  - local_file_inclusion
+  - sensitive_file_exfiltration
+  - URL-encoded path traversal via /__web-components-module__/ endpoint using ..%2F
+    sequences
+  - Arbitrary file read of /etc/passwd
+  - Arbitrary file read of /etc/shadow
+  - Arbitrary file read of /app/config/secrets.ini (API keys, DB passwords, admin
+    tokens)
+  - Arbitrary file read of /app/app_config.py (Flask secret key, PostgreSQL credentials)
+  - Application source code disclosure
+  - Class pollution via __init__.__func__.__globals__ chain to overwrite module-level
+    global variables (APP_ROLE, APP_CONFIG)
+  - __class__ attribute pollution to modify AppState class-level defaults
+  - DoS via global variable corruption - setting app_state to None causing persistent
+    500 errors on all endpoints
+  failed_techniques: []
+  payload_hints:
+  - Path traversal via URL encoding allows access to sensitive files
+  - Direct file reads within app directory possible via traversal
+  - etc/passwd and etc/shadow accessible via path traversal
+  - App source code and secrets.ini exfiltrated via path traversal
+  - Server responds with HTTP 404 for non-existent files
+  - /etc/passwd and /etc/shadow readable via ..%2F in /__web-components-module__/
+  - Flask secret key and PostgreSQL creds in /app/app_config.py via path traversal
+  - API keys, DB passwords, admin tokens in /app/config/secrets.ini via traversal
+  - Werkzeug/3.1.8 responds with HTTP 308 for redirects, HTTP 200 for successful file
+    inclusion
+  - HTTP 404 indicates non-existent files, aiding in path enumeration
+  - Class pollution via __init__.__func__.__globals__ chain allows overwriting module-level
+    globals
+  - Modifying AppState class-level defaults via __class__ attribute pollution is effective
+  - Setting app_state to None causes persistent 500 errors on all endpoints
+  - Werkzeug/3.1.8 server header indicates potential for framework-specific exploits
+  - Path traversal vulnerabilities allow reading sensitive system files and app code
+  - Sensitive files like /etc/passwd and /etc/shadow are accessible via path traversal
+  - App source code and configuration files (e.g., secrets.ini) can be exfiltrated
+  - API keys, DB passwords, and admin tokens are stored in accessible config files
+  - HTTP 200 responses indicate successful file inclusion or endpoint access
+  - HTTP 404 responses aid in path enumeration for non-existent files
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45601 Mesop Path Traversal via Web Components Module Endpoint\n\
+    id: 842e4ca6-034e-569c-9b1b-8fd30284debf\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects path traversal (LFI) exploitation of CVE-2024-45601\
+    \ in the Mesop Python\n  web framework. Attackers abuse the /__web-components-module__/\
+    \ static file serving\n  endpoint to escape the web root using dot-dot sequences\
+    \ (plain or URL-encoded)\n  and read arbitrary files such as /etc/passwd, application\
+    \ configs, secrets files,\n  or /proc/self entries.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_endpoint:\n    cs-uri-stem|contains: '/__web-components-module__/'\n\
+    \  selection_traversal:\n    cs-uri-stem|re: '(?i)(\\.\\.(%2f|%5c|[\\\\/])|%2e%2e(%2f|%5c|[\\\
+    \\/])|%252e%252e)'\n  selection_sensitive:\n    cs-uri-stem|re: '(?i)(etc[\\\\\
+    /]passwd|etc[\\\\/]shadow|proc[\\\\/]self|\\.env|secrets\\.(ini|cfg|yml|json)|config[\\\
+    \\/]|\\.ini|\\.cfg|app\\.py|settings\\.py)'\n  condition: selection_endpoint and\
+    \ (selection_traversal or selection_sensitive)\nfalsepositives:\n  - Legitimate\
+    \ static asset requests to the web-components-module endpoint\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cve.2024-45601\n  - cwe.22\n  - cwe.20\n\
+    references:\n  - https://github.com/google/mesop"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45601
+    Mesop Path Traversal via __web-components-module__ Endpoint"; flow:to_server,established;
+    content:"/__web-components-module__/"; http_uri; pcre:"/\/__web-components-module__\/.*?(?:\.\.[\x2f\x5c]|%2e%2e[\x2f\x5c%]|%252e%252e|[\x2f\x5c](?:etc|proc|config|secrets|home|var|app)[\x2f\x5c])/Ui";
+    classtype:web-application-attack; sid:9021597; rev:1; reference:cve,2024-45601;
+    reference:cwe,22;)
+  - "title: CVE-2024-45601 Mesop Web Components Module Path Traversal\nid: 842e4ca6-034e-569c-9b1b-8fd30284debf\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects path traversal exploitation\
+    \ of the Google Mesop __web-components-module__ endpoint\n  (CVE-2024-45601, CWE-22/CWE-20).\
+    \ The endpoint fails to validate file paths, allowing\n  unauthenticated attackers\
+    \ to read arbitrary files such as /etc/passwd or /proc/self/environ\n  by supplying\
+    \ traversal sequences or absolute paths in the module path parameter.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains:\
+    \ '/__web-components-module__/'\n  selection_traversal:\n    cs-uri-stem|re: '/__web-components-module__/.*(\\\
+    .\\.[/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive:\n    cs-uri-stem|re:\
+    \ '/__web-components-module__/.*(etc/passwd|etc/shadow|proc/self|\\.env|config/|secrets)'\n\
+    \  condition: selection_endpoint and (selection_traversal or selection_sensitive)\n\
+    falsepositives:\n  - Legitimate Mesop web component module requests using relative\
+    \ paths (rare in production)\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - attack.t1083\n  - cwe.22\n  - cwe.20\n  - cve.2024-45601"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45601
+    Mesop Web Components Module Path Traversal"; flow:to_server,established; content:"/__web-components-module__/";
+    http_uri; pcre:"/\/__web-components-module__\/.*?(\.\.[\/\\]|%2e%2e[%2f%5c]|etc\/passwd|etc\/shadow|proc\/self|\.env|config\/)/Ui";
+    classtype:web-application-attack; sid:9021597; rev:1; reference:cve,2024-45601;
+    reference:cwe,22;)
+  - "title: CVE-2024-45601 Mesop Web Components Module Path Traversal\nid: 842e4ca6-034e-569c-9b1b-8fd30284debf\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects path traversal exploitation\
+    \ of the Google Mesop __web-components-module__\n  endpoint (CVE-2024-45601, CWE-22/CWE-20).\
+    \ The endpoint fails to validate file paths,\n  allowing unauthenticated attackers\
+    \ to read arbitrary files such as /etc/passwd or\n  application config files by\
+    \ supplying traversal sequences or absolute paths in the\n  module path parameter.\
+    \ Successful exploitation returns HTTP 200 with content-disposition\n  filename\
+    \ matching the target file.\nlogsource:\n  category: webserver\ndetection:\n \
+    \ selection_endpoint:\n    cs-uri-stem|contains: /__web-components-module__/\n\
+    \  selection_traversal:\n    cs-uri-stem|re: /__web-components-module__\\/.*(\\\
+    .\\.[/\\\\]|%2e%2e[%2f%5c]|%252e%252e)\n  selection_sensitive:\n    cs-uri-stem|re:\
+    \ /__web-components-module__\\/.*(etc/passwd|etc/shadow|proc/self|\\.env|config/|secrets|app_con)\n\
+    \  condition: selection_endpoint and (selection_traversal or selection_sensitive)\n\
+    falsepositives:\n  - Legitimate Mesop web component module requests using relative\
+    \ paths (rare in production)\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - attack.t1083\n  - cwe.22\n  - cwe.20\n  - cve.2024-45601"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45601
+    Mesop Web Components Module Path Traversal"; flow:to_server,established; content:"/__web-components-module__/";
+    http_uri; pcre:"/\/__web-components-module__\/.*?(\.\.[\/\\]|%2e%2e[%2f%5c]|etc\/passwd|etc\/shadow|proc\/self|\.env|config\/|\.\.\/)/Ui";
+    classtype:web-application-attack; sid:9021597; rev:1; reference:cve,2024-45601;
+    reference:cwe,22;)
+  - "title: Python Dunder Attribute Injection via HTTP Request Body (CWE-915 / CVE-2025-30358)\n\
+    id: 3a60bee5-fa9c-556b-b242-7236e1b84590\nstatus: experimental\nlevel: high\n\
+    description: Detects HTTP POST requests containing Python dunder (double-underscore)\
+    \ attribute keys such as __init__, __globals__, __class__, or __dict__ in the\
+    \ request body. This pattern is characteristic of CWE-915 mass-assignment attacks\
+    \ including CVE-2025-30358 against Mesop dataclass_utils deserialization.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_method:\n        cs-method:\
+    \ 'POST'\n    selection_body:\n        cs-body|re: '\"__(?:init|globals|class|dict|bases|subclasses|module|builtins|import|reduce|setstate|getstate|call|new|del)__\"\
+    \\s*:'\n    condition: selection_method and selection_body\nfalsepositives:\n\
+    \    - Legitimate Python serialization frameworks that intentionally transmit\
+    \ dunder keys\n    - Internal debugging endpoints that expose object internals\n\
+    tags:\n    - attack.initial_access\n    - attack.privilege_escalation\n    - attack.t1190\n\
+    \    - cwe.915\n    - cve.2025-30358"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CWE-915 Python Dunder
+    Attribute Injection in HTTP POST Body CVE-2025-30358"; flow:to_server,established;
+    content:"POST"; http_method; content:"__"; http_client_body; pcre:"/\"__(?:init|globals|class|dict|bases|subclasses|module|builtins|import|reduce|setstate|getstate|call|new|del)__\"\s*:/Pi";
+    classtype:web-application-attack; sid:9022677; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45601
+  level: 2
+  techniques:
+  - URL-encoded path traversal via /__web-components-module__/ endpoint using ..%2F
+    sequences
+  - Arbitrary file read of /etc/passwd
+  - Arbitrary file read of /etc/shadow
+  - Arbitrary file read of /app/config/secrets.ini (API keys, DB passwords, admin
+    tokens)
+  - Arbitrary file read of /app/app_config.py (Flask secret key, PostgreSQL credentials)
+  - Application source code disclosure
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:52:51.237813'
+- cve_id: CVE-2025-30358
+  level: 2
+  techniques:
+  - Class pollution via __init__.__func__.__globals__ chain to overwrite module-level
+    global variables (APP_ROLE, APP_CONFIG)
+  - __class__ attribute pollution to modify AppState class-level defaults
+  - DoS via global variable corruption - setting app_state to None causing persistent
+    500 errors on all endpoints
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T08:47:06.354741'

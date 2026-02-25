@@ -1,0 +1,31 @@
+title: CVE-2024-41956 Git Pager Environment Variable Command Injection
+id: a345b21b-26bd-541a-b7cd-78934307e12d
+status: experimental
+level: critical
+description: 'Detects OS command injection via the GIT_PAGER (or similar GIT_* environment
+  variable) session parameter in CVE-2024-41956. Attackers inject shell commands into
+  the session_envs field (e.g., GIT_PAGER=id) which are executed when git operations
+  run. Targets the class of environment-variable injection, not a specific payload.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_git_env_injection:
+    cs-body|re: (?i)"GIT_PAGER"\s*:\s*"[^"]*[;&|`$()\\n]
+  selection_session_env_cmd:
+    cs-body|re: (?i)"session_envs"\s*[^}]*"GIT_[A-Z_]+"\s*:\s*"[^"]*(id\b|whoami\b|cat\s+|wget\s+|curl\s+|bash\s+|sh\s+|nc\s+|chmod\s+|python|/etc/|/proc/|/root/)
+  selection_git_env_metachar:
+    cs-body|re: (?i)"GIT_[A-Z_]+"\s*:\s*"[^"]*[;&|`$]
+  condition: selection_git_env_injection or selection_session_env_cmd or selection_git_env_metachar
+falsepositives:
+- Legitimate git pager configuration containing special characters
+- CI/CD pipelines setting custom GIT_* environment variables
+tags:
+- attack.execution
+- attack.t1059.004
+- attack.t1195
+- cve.CVE-2024-41956
+- cwe.78
+source: generated
+quality: 1.0

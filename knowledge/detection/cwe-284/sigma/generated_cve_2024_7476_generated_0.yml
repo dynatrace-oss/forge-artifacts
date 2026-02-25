@@ -1,0 +1,35 @@
+title: Unauthorized Resource Access via Improper Access Control - CVE-2024-7476
+id: 2db0baae-f67d-52e5-86b3-803a25475978
+status: experimental
+level: high
+description: Detects unauthorized access attempts exploiting improper access control
+  (CWE-284) in CVE-2024-7476. An attacker authenticates as a low-privilege user and
+  then accesses protected resources or administrative endpoints without proper authorization
+  checks in a Node.js/Express application.
+logsource:
+  category: webserver
+detection:
+  selection_unauth_admin_access:
+    cs-method: GET
+    cs-uri|re: (?i)/(admin|user|org|project|member|role|setting|config|secret|token|key|account|profile|permission)s?(/[^/]+)?
+    sc-status:
+    - 200
+    - 201
+  selection_priv_post:
+    cs-method: POST
+    cs-uri|re: (?i)/(admin|user|org|project|member|role|setting|config|secret|token|key|account|profile|permission)s?(/[^/]+)?
+    cs-body|re: (?i)"(role|permission|admin|owner|access|privilege)"\s*:\s*"[^"]+"
+  selection_express_app:
+    cs-headers|contains: Express
+  condition: (selection_unauth_admin_access or selection_priv_post) and selection_express_app
+falsepositives:
+- Legitimate administrative access by authorized users
+- Normal application workflows accessing user or project resources
+tags:
+- attack.privilege_escalation
+- attack.initial_access
+- attack.t1548
+- cwe.284
+- cve.2024-7476
+source: generated
+quality: 1.0

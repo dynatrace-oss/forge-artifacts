@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-51491-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-51491 Container Info Disclosure via CRL Endpoint"; flow:to_server,established; content:"/crl/"; http_uri; pcre:"/\/crl\/[a-z]+/Ui"; classtype:web-application-attack; sid:9035359; rev:1;)

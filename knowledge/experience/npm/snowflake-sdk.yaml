@@ -1,0 +1,113 @@
+package: snowflake-sdk
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - snowflake-sdk
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - permission_bypass_via_flawed_bitmask_check
+  - credential_cache_file_planting
+  - world_writable_file_acceptance
+  - credential_exfiltration_from_permissive_cache_file
+  - vulnerable_vs_fixed_comparison_validation
+  - toctou_race_condition_file_swap
+  - arbitrary_file_read_via_load_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_to_win_race_window
+  - process_environment_variable_leakage
+  - permission_check_bypass_via_chmod_during_race_window
+  failed_techniques: []
+  payload_hints:
+  - Express server likely has default or minimal configuration
+  - Accessible endpoints respond to GET requests
+  - Flawed validation checks can be exploited for escalation
+  - Server technology stack is potentially identifiable via headers
+  - Use TOCTOU file swap to bypass validation checks
+  - Exploit load config endpoint for arbitrary file reads
+  - Path traversal can lead to sensitive credential exfiltration
+  - Concurrent threading can win race condition windows
+  - Leak process environment variables for sensitive info
+  - Bypass permission checks by chmod during race window
+  - Express server headers may reveal tech stack
+detection:
+  effective_rule_patterns:
+  - "title: Snowflake SDK Credential Cache Permission Bypass - CVE-2025-24791\nid:\
+    \ bf82b705-678c-5099-b330-9132739981b9\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2025-24791 - Snowflake SDK (snowflake-sdk) incorrect\
+    \ credential cache permission validation (CWE-281). An attacker can bypass file\
+    \ permission checks to read cached Snowflake credentials from the local token/credential\
+    \ cache.\nlogsource:\n    product: linux\n    category: process_creation\ndetection:\n\
+    \    selection_cache_access:\n        CommandLine|re: '(\\.snowflake|snowflake_token_cache|\\\
+    .snowsql|snowflake_oauth_token|snowflake_credential)'\n    selection_permission_bypass:\n\
+    \        CommandLine|re: '(chmod\\s+[0-7]*[2367][0-7]{2}|stat\\s+.*\\.snowflake|ls\\\
+    s+-l.*\\.snowflake|cat\\s+.*token_cache|python.*snowflake.*cache)'\n    condition:\
+    \ selection_cache_access or selection_permission_bypass\nfalsepositives:\n   \
+    \ - Legitimate Snowflake SDK usage and credential management\n    - Snowflake\
+    \ CLI normal operations\ntags:\n    - attack.credential_access\n    - attack.t1552.001\n\
+    \    - attack.t1555\n    - cwe.281\n    - cve.2025-24791"
+  - alert tcp $HOME_NET any -> $EXTERNAL_NET $HTTP_PORTS (msg:"CVE-2025-24791 Snowflake
+    SDK Credential Cache Permission Bypass - Suspicious Auth Attempt"; flow:to_server,established;
+    content:"snowflakecomputing.com"; http_header; pcre:"/Authorization:\s*(Bearer|Token)\s+[A-Za-z0-9\-_\.]+/Hi";
+    classtype:credential-theft; sid:9072873; rev:1;)
+  - "title: CVE-2025-46328 Snowflake Node.js Client TOCTOU Race Condition - Sensitive\
+    \ File Read via Config Path\nid: 24acff39-aed4-54b8-8dbc-5cb731472434\nstatus:\
+    \ experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-46328,\
+    \ a TOCTOU (Time-of-Check Time-of-Use) race condition\n  in the Snowflake Node.js\
+    \ client Easy Logging feature. An attacker writes a legitimate config\n  file\
+    \ that passes permission checks, then swaps it (via symlink or file replacement)\
+    \ during\n  the race window before the file is read, redirecting reads to sensitive\
+    \ files such as\n  /etc/passwd, /proc/self/environ, SSH keys, or credential files.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_write_config:\n   \
+    \ cs-uri-stem|re: '^/(write-config|write|config|file)\\b'\n    cs-method: POST\n\
+    \    cs-body|re: '(?i)(configPath|filePath|path)\\s*.*\\btmp\\b.*\\.(json|conf|ini)'\n\
+    \  selection_toctou_trigger:\n    cs-uri-stem|re: '^/(read-config|read|stat|file|config)\\\
+    b'\n    cs-method: POST\n    cs-body|re: '(?i)(configPath|filePath|path)\\s*.*\\\
+    btmp\\b.*\\.(json|conf|ini)'\n  selection_sensitive_read:\n    cs-uri-stem|re:\
+    \ '^/(read-config|read|stat|file|config)\\b'\n    cs-body|re: '(?i)(configPath|filePath|path).*(\\\
+    .\\.[\\/\\\\]|\\/etc\\/|\\/proc\\/|\\/root\\/|\\/home\\/|\\/var\\/|\\.ssh|\\.env|passwd|shadow|environ|credentials|authorized_keys|id_rsa|id_ed25519)'\n\
+    \  selection_chmod_swap:\n    cs-uri-stem|re: '^/(chmod|symlink|swap|replace|write)\\\
+    b'\n    cs-body|re: '(?i)(filePath|path|target).*\\btmp\\b'\n  condition: selection_write_config\
+    \ or selection_toctou_trigger or selection_sensitive_read or selection_chmod_swap\n\
+    falsepositives:\n  - Legitimate administrative access to config management endpoints\
+    \ with safe, validated paths\n  - Monitoring agents reading application config\
+    \ files via internal APIs\ntags:\n  - attack.initial_access\n  - attack.t1083\n\
+    \  - attack.t1552.001\n  - attack.t1222\n  - cwe.367\n  - cve.2025-46328"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46328
+    Snowflake TOCTOU - Sensitive File Exfiltration via Config Swap"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/[{,\"](?:configPath|filePath|path)\"\s*:\s*\"[^\"]*(?:\/etc\/|\/proc\/|\/root\/|\/home\/[^\"]*\/\.ssh\/|\.ssh\/|passwd|shadow|environ|authorized_keys|id_rsa|id_ed25519|cron)/Pi";
+    classtype:web-application-attack; sid:9013358; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24791
+  level: 2
+  techniques:
+  - permission_bypass_via_flawed_bitmask_check
+  - credential_cache_file_planting
+  - world_writable_file_acceptance
+  - credential_exfiltration_from_permissive_cache_file
+  - vulnerable_vs_fixed_comparison_validation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T19:43:47.144981'
+- cve_id: CVE-2025-46328
+  level: 2
+  techniques:
+  - toctou_race_condition_file_swap
+  - arbitrary_file_read_via_load_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_to_win_race_window
+  - process_environment_variable_leakage
+  - permission_check_bypass_via_chmod_during_race_window
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:58:45.466074'

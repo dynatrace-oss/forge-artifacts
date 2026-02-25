@@ -1,0 +1,53 @@
+package: aws-cdk-lib
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - aws-cdk-lib
+  - constructs
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server likely used, consider 'x-powered-by' header in future tests
+  - Multiple GET requests returned HTTP 200, check for unauthenticated access
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45037 Authorization Bypass via Unprotected Endpoint\nid: 3f006bfa-795f-5b7d-af62-8ad0a97a035a\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-45037,\
+    \ an incorrect authorization (CWE-863) vulnerability\n  in an Express.js application.\
+    \ An unauthenticated or low-privileged attacker accesses a\n  sensitive /vuln\
+    \ endpoint that bypasses authorization checks, returning application\n  internals\
+    \ (e.g., CDK version, configuration data). Repeated GET requests to this\n  endpoint\
+    \ with large JSON responses are characteristic of the exploit pattern.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_endpoint:\n    cs-method: GET\n\
+    \    cs-uri-stem|contains: '/vuln'\n  selection_response:\n    sc-status: 200\n\
+    \    sc-bytes|gte: 500\n  condition: selection_endpoint and selection_response\n\
+    falsepositives:\n  - Legitimate internal health-check or diagnostic endpoints\
+    \ named similarly\n  - Authorized penetration testing activity\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1078\n  - cwe.863\n  - cve.2024-45037"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-45037
+    Authorization Bypass via Unprotected Vuln Endpoint"; flow:to_server,established;
+    content:"GET"; http_method; content:"/vuln"; http_uri; pcre:"/^\/vuln(?:\/|\?|$)/Ui";
+    classtype:web-application-attack; sid:9017872; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45037
+  level: 1
+  techniques:
+  - cdk_method_construct_authorization_scope_bypass
+  - cloudformation_template_synthesis_analysis
+  - cognito_scope_enforcement_missing_from_api_gateway_methods
+  - authorizationTypeOption_vs_authorizationType_logic_flaw
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T20:40:02.187750'

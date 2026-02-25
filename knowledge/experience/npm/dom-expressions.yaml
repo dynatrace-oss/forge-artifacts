@@ -1,0 +1,89 @@
+package: dom-expressions
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - dom-expressions
+  - seroval
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 or later as base image for dom-expressions
+  - Be aware that dom-expressions may have unused dependencies like seroval and csstype
+  - Use --force flag with npm install to handle potential dependency conflicts
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - dollar_sign_special_replacement_pattern_xss
+  - string_replace_dollar_quote_injection
+  - string_replace_dollar_backtick_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  failed_techniques: []
+  payload_hints:
+  - Express header indicates potential JS framework
+  - Successful XSS via dollar sign patterns
+  - img onerror and svg onload events injectable
+  - script tag injection achieved
+  - Cookie exfiltration via fetch API
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27108 XSS via Dynatrace Agent ETag Header Injection (CWE-79/CWE-116)\n\
+    id: 9a3ab25f-7793-5974-866d-58d7865f9eb1\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-27108, a Cross-Site Scripting\
+    \ vulnerability in an\n  Express.js application instrumented with a Dynatrace\
+    \ agent. The Dynatrace agent\n  injects unsanitised values into ETag and server-timing\
+    \ response headers that are\n  reflected without proper HTML encoding (CWE-116)\
+    \ into text/html responses. Attackers\n  craft GET requests whose reflected ETag\
+    \ content contains XSS payloads (script tags,\n  event handlers, javascript: URIs)\
+    \ executed in victim browsers. Covers raw and\n  URL-encoded variants in URI parameters\
+    \ and request bodies.\nlogsource:\n  category: webserver\ndetection:\n  selection_script_tag_uri:\n\
+    \    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript[\\s%]|<\\/script>|%3C%2Fscript)'\n\
+    \  selection_event_handler_uri:\n    cs-uri|re: '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_body_script:\n   \
+    \ cs-body|re: '(?i)(<script[\\s>]|<\\/script>|javascript\\s*:)'\n  selection_body_event:\n\
+    \    cs-body|re: '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_cookie_exfil:\n    cs-body|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_etag_xss_injection:\n\
+    \    cs-headers|re: '(?i)etag\\s*:\\s*W?/\"[^\"]*(<script[\\s>]|on(error|load|click|focus|mouseover)\\\
+    s*=|javascript\\s*:)'\n  condition: >\n    selection_script_tag_uri or selection_event_handler_uri\
+    \ or selection_javascript_uri\n    or selection_query_script_tag or selection_query_event_handler\
+    \ or selection_query_cookie_exfil\n    or selection_body_script or selection_body_event\
+    \ or selection_body_cookie_exfil\n    or selection_etag_xss_injection\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing against Express.js endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cwe.116\n  - cve.2025-27108"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27108
+    XSS via Dynatrace Agent ETag Header Injection (CWE-79/CWE-116)"; flow:to_server,established;
+    pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9092422; rev:1; reference:cve,2025-27108;
+    reference:cwe,79; reference:cwe,116;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27108
+  level: 2
+  techniques:
+  - dollar_sign_special_replacement_pattern_xss
+  - string_replace_dollar_quote_injection
+  - string_replace_dollar_backtick_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T23:18:37.152924'

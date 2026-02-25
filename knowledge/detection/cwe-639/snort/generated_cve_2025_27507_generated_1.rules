@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27507-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27507 IDOR LDAP IdP Config Hijack via Unauthorized POST (CWE-639)"; flow:to_server,established; content:"POST"; http_method; pcre:"/\/(?:api\/)?(?:idps?|identity[-_]?providers?|ldap[-_]?config(?:s|uration)?)(?:\/\d+)?\/?(?:\?|$|\s)/Ui"; pcre:"/\"host\"\s*:\s*\"[^\"]+\"/Pi"; pcre:"/\"(?:base_dn|bind_dn)\"\s*:\s*\"dc=/Pi"; classtype:web-application-attack; sid:9081325; rev:1;)

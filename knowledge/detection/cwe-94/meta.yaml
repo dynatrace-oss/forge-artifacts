@@ -1,0 +1,16 @@
+cwe_id: CWE-94
+cwe_name: Code Injection
+detection_strategy: 'Tier 1 (Web): Match eval/exec patterns in HTTP parameters
+
+  Tier 2 (Host): Detect suspicious process spawning from interpreter
+
+  Tier 4 (Application): Detect dynamic code execution patterns
+
+  '
+tier_coverage:
+- web
+- host
+- application
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 12

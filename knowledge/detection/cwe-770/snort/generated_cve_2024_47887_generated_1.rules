@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-47887-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47887 Rails ActionPack Token Auth ReDoS Attempt"; flow:to_server,established; content:"Authorization|3a 20|Token "; http_header; pcre:"/Authorization\x3a\s*Token\s+(?:[^\x2c\r\n]+\x2c\s*){20,}|Authorization\x3a\s*Token\s+[^\r\n]{500,}|Authorization\x3a\s*Token\s+\S+\s{50,}/Hi"; classtype:attempted-dos; reference:cve,2024-47887; sid:9002302; rev:1;)

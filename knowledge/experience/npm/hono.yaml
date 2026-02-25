@@ -1,0 +1,109 @@
+package: hono
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - hono
+  - '@hono/node-server'
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node.js 20 as the base image for hono.
+  - Be prepared for potential peer dependency issues with hono, consider using --force
+    with npm install.
+  - Copy package.json before running npm install to leverage Docker cache.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - csrf_bypass_via_mixed_case_content_type
+  - cross_origin_post_without_csrf_token
+  - persistent_state_changes_via_csrf
+  - all_mixed_case_variants_tested
+  - csrf_bypass_via_missing_content_type_header
+  - cross_origin_post_without_content_type
+  failed_techniques: []
+  payload_hints:
+  - 'POST requests with content-type: application/jso bypass CSRF checks'
+  - Server accepts mixed case content-type headers
+  - Content-type 'text/plain;char' triggers 403 error
+  - 'Server accepts content-type: application/jso, bypassing CSRF checks'
+  - Mixed case content-type headers are accepted by the server
+  - Lack of content-type header allows CSRF bypass
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-43787 CSRF State-Changing POST Without Token\nid: 8407c13f-c29a-5843-a5cd-27d8dbc9de24\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects Cross-Site Request\
+    \ Forgery (CSRF) exploitation matching CVE-2024-43787.\n  A forged POST request\
+    \ is submitted to a state-changing endpoint (e.g., profile/account\n  update)\
+    \ with user-supplied form fields (name, email) but without any recognizable\n\
+    \  CSRF token in the request body or headers. A successful response (HTTP 200\
+    \ with JSON)\n  indicates the application processed the forged request, matching\
+    \ CWE-352 pattern.\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method: POST\n  selection_form_fields:\n    cs-body|re: '(?i)(name|email|username|user_email)\\\
+    s*=[^&]+'\n  filter_csrf_body:\n    cs-body|contains:\n      - csrf_token\n  \
+    \    - _token\n      - csrfmiddlewaretoken\n      - authenticity_token\n  filter_csrf_header:\n\
+    \    cs-headers|contains:\n      - X-CSRF-Token\n      - X-CSRFToken\n      -\
+    \ X-Requested-With\n  condition: (selection_method and selection_form_fields)\
+    \ and not (filter_csrf_body or filter_csrf_header)\nfalsepositives:\n  - API endpoints\
+    \ using Bearer/JWT token authentication instead of CSRF tokens\n  - Legitimate\
+    \ AJAX requests with custom anti-CSRF headers not listed in filter\n  - Internal\
+    \ service-to-service calls without browser-based CSRF requirements\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1189\n  - cwe.352\n  - cve.2024-43787"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-43787 CSRF
+    POST Without Token - Profile/Account State Change"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(?:name|email|username|user_email)=[^&\r\n]+/Pi";
+    content:!"csrf_token"; http_client_body; content:!"_token"; http_client_body;
+    content:!"csrfmiddlewaretoken"; http_client_body; content:!"X-CSRF-Token"; http_header;
+    content:!"X-CSRFToken"; http_header; classtype:web-application-attack; sid:9003586;
+    rev:1; reference:cve,2024-43787; reference:cwe,352;)
+  - "title: CVE-2024-48913 CSRF State-Changing POST Without Token - Financial Transfer\n\
+    id: ead76cdc-53eb-566b-8410-c10ec979b68f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects Cross-Site Request Forgery (CSRF) exploitation matching\
+    \ CVE-2024-48913.\n  A forged POST request is submitted to a state-changing endpoint\
+    \ (e.g., fund transfer,\n  account action) with financial or user-action parameters\
+    \ (amount, to/recipient, action)\n  but without any recognizable CSRF token in\
+    \ the request body or headers.\n  A successful HTTP 200 JSON response indicates\
+    \ the application processed the forged\n  request, matching CWE-352 pattern.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_method:\n    cs-method:\
+    \ POST\n  selection_financial_params:\n    cs-body|re: '(?i)(amount|transfer|to|recipient|withdraw|send|pay)\\\
+    s*=[^&\\r\\n]+'\n  filter_csrf_body:\n    cs-body|contains:\n      - csrf_token\n\
+    \      - _token\n      - csrfmiddlewaretoken\n      - authenticity_token\n  filter_csrf_header:\n\
+    \    cs-headers|contains:\n      - X-CSRF-Token\n      - X-CSRFToken\n      -\
+    \ X-Requested-With\n  condition: (selection_method and selection_financial_params)\
+    \ and not (filter_csrf_body or filter_csrf_header)\nfalsepositives:\n  - API endpoints\
+    \ using Bearer/JWT token authentication instead of CSRF tokens\n  - Legitimate\
+    \ AJAX requests with custom anti-CSRF headers not listed in filter\n  - Internal\
+    \ service-to-service calls without browser-based CSRF requirements\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1189\n  - cwe.352\n  - cve.2024-48913"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-48913 CSRF
+    POST Without Token - Financial State-Changing Request"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(?:amount|transfer|withdraw|send|pay|recipient)\s*=[^&\r\n]+/Pi";
+    content:!"csrf_token"; http_client_body; content:!"_token"; http_client_body;
+    content:!"csrfmiddlewaretoken"; http_client_body; content:!"X-CSRF-Token"; http_header;
+    content:!"X-CSRFToken"; http_header; classtype:web-application-attack; sid:9058211;
+    rev:1; reference:cve,2024-48913; reference:cwe,352;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43787
+  level: 2
+  techniques:
+  - csrf_bypass_via_mixed_case_content_type
+  - cross_origin_post_without_csrf_token
+  - persistent_state_changes_via_csrf
+  - all_mixed_case_variants_tested
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T20:19:48.692809'
+- cve_id: CVE-2024-48913
+  level: 2
+  techniques:
+  - csrf_bypass_via_missing_content_type_header
+  - cross_origin_post_without_content_type
+  - persistent_state_changes_via_csrf
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T02:16:29.422472'

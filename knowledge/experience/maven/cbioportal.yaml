@@ -1,0 +1,65 @@
+package: cbioportal
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Repeated exploit script runs indicate potential command execution vulnerability
+  - HTTP 500 responses with consistent 'dtCookie' header may indicate a WAF or load
+    balancer
+  - Successful GET requests with varying response codes suggest potential probing
+    opportunities
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via Proxy Endpoint Path Manipulation - CVE-2024-41668\nid: b4a1275b-c730-5534-8126-87bd04225f3d\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects Server-Side Request\
+    \ Forgery (SSRF) exploitation targeting CVE-2024-41668.\n  A Spring Boot application\
+    \ exposes a /proxy endpoint that forwards requests using\n  RestTemplate. Attackers\
+    \ craft URI paths containing internal/loopback addresses\n  with bypass techniques\
+    \ such as semicolon-encoded slashes (http:;/;/), single-slash\n  schemes (http:/),\
+    \ double-encoded slashes (%252F%252F), or direct internal IP\n  references to\
+    \ reach internal services. Successful exploitation triggers HTTP 500\n  responses\
+    \ as the server attempts to proxy to internal targets.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_proxy_internal_ip:\n    cs-uri|re: '/proxy/.*(?:127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n  selection_proxy_private_range:\n\
+    \    cs-uri|re: '/proxy/.*(?:10\\.\\d+\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_proxy_metadata:\n    cs-uri|re:\
+    \ '/proxy/.*(?:169\\.254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_proxy_scheme_bypass:\n    cs-uri|re: '/proxy/https?:[;%]'\n  selection_proxy_encoded_slashes:\n\
+    \    cs-uri|re: '/proxy/.*%252[Ff]'\n  selection_proxy_dangerous_scheme:\n   \
+    \ cs-uri|re: '/proxy/(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar)[:/%]'\n  condition:\
+    \ >\n    selection_proxy_internal_ip or selection_proxy_private_range or\n   \
+    \ selection_proxy_metadata or selection_proxy_scheme_bypass or\n    selection_proxy_encoded_slashes\
+    \ or selection_proxy_dangerous_scheme\nfalsepositives:\n  - Legitimate reverse\
+    \ proxy configurations forwarding to internal services via documented endpoints\n\
+    \  - Developer testing environments with internal URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-41668\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41668 SSRF
+    - Proxy Endpoint Internal Address or Scheme Bypass"; flow:to_server,established;
+    content:"/proxy/"; http_uri; nocase; pcre:"/\/proxy\/(?:https?:[;%2F]|file:|gopher:|dict:|ftp:|[a-z0-9.%_-]*(?:127\.0\.0\.1|localhost|0\.0\.0\.0|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2[0-9]|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|.*%252[Ff])/Ui";
+    classtype:web-application-attack; sid:9044470; rev:1; reference:cve,2024-41668;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41668
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T15:35:28.221550'

@@ -1,0 +1,27 @@
+title: SSRF - Outbound Connection to Internal Network
+id: forge-cwe918-net-001
+status: experimental
+level: high
+description: Detects web server making connections to internal/metadata IPs
+logsource:
+  product: zeek
+  category: network_connection
+detection:
+  selection_metadata:
+    dst_ip:
+      - "169.254.169.254"
+  selection_internal:
+    dst_ip|startswith:
+      - "10."
+      - "172.16."
+      - "172.17."
+      - "172.18."
+      - "192.168."
+      - "127."
+  condition: selection_metadata or selection_internal
+falsepositives:
+  - Legitimate internal service communication
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.918

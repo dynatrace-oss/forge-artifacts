@@ -1,0 +1,32 @@
+title: CVE-2024-37153 IBC Transfer Caller/Origin Mismatch (CWE-670)
+id: a74efbe4-6c4d-557b-9103-0bd1e95c9ad3
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-37153, a control-flow logic flaw (CWE-670)
+  in Evmos EVM precompile IBC transfer handling. The vulnerability allows a smart
+  contract to initiate an IBC transfer using its own address as both caller and sender,
+  bypassing origin validation (msg.sender vs tx.origin confusion). Exploitation is
+  characterised by POST requests to IBC transfer endpoints where a contract address
+  (0x-prefixed) appears as the caller in a cross-chain transfer.
+logsource:
+  category: webserver
+detection:
+  selection_contract_caller:
+    cs-body|re: '"caller_address"\s*:\s*"0x[0-9a-fA-F]{40}"'
+  selection_cross_chain_receiver:
+    cs-body|re: '"receiver"\s*:\s*"cosmos1[a-z0-9]{38,}"'
+  selection_ibc_fields:
+    cs-body|contains:
+    - '"source_port"'
+    - '"source_channel"'
+  condition: selection_contract_caller and selection_cross_chain_receiver and selection_ibc_fields
+falsepositives:
+- Legitimate IBC transfers initiated by smart contracts with proper authorization
+- Automated bridge relayer services using contract addresses
+tags:
+- attack.initial_access
+- attack.t1190
+- cve.2024-37153
+- cwe.670
+source: generated
+quality: 1.0

@@ -1,0 +1,76 @@
+package: lakejason0/mediawiki-skins-lakeus
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - lakejason0/mediawiki-skins-lakeus
+  env_requirements: []
+  dockerfile_notes:
+  - Ensure PHP version compatibility (using php:8.2-cli as base).
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts.
+  - Configure Composer properly to avoid dependency issues.
+  - Check for native dependencies like liberror-perl.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_system_message_edit
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  failed_techniques: []
+  payload_hints:
+  - Cookie exfiltration via fetch indicates potential for sensitive user data theft.
+  - Multiple XSS techniques succeeded, suggesting broad input handling issues.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25287 Lakeus MediaWiki Skin Stored XSS via Footer Message Setting\
+    \ (CWE-79)\nid: 68002962-b85a-545d-a637-f71f921d0aa7\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2025-25287, a stored Cross-Site\
+    \ Scripting vulnerability\n  in the Lakeus MediaWiki skin. Attackers POST to a\
+    \ settings/configuration endpoint\n  with the 'key=lakeus-footermessage' parameter\
+    \ and inject unsanitised HTML/JavaScript\n  payloads into the 'value' field. The\
+    \ payload is stored and later rendered in victim\n  browsers, enabling cookie\
+    \ exfiltration and arbitrary JavaScript execution.\n  Covers script tag injection,\
+    \ HTML event handlers, javascript: URIs, and URL-encoded variants.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_key_script_tag:\n    cs-body|re:\
+    \ '(?i)(^|&)key=lakeus-[^&]*&value=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_key_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)key=lakeus-[^&]*&value=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_key_javascript_uri:\n    cs-body|re: '(?i)(^|&)key=lakeus-[^&]*&value=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_key_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)key=lakeus-[^&]*&value=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_key_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)key=lakeus-[^&]*&value=[^&]*(%3Cscript|%3C[^%]*%20on\\\
+    w+%3D)'\n  selection_value_generic_script:\n    cs-body|re: '(?i)(^|&)value=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n    cs-body|contains: 'key=lakeus-'\n  condition: >\n    selection_key_script_tag\
+    \ or selection_key_event_handler or\n    selection_key_javascript_uri or selection_key_cookie_exfil\
+    \ or\n    selection_key_encoded_xss or selection_value_generic_script\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in MediaWiki\
+    \ skin settings\n  - Security scanners performing XSS probing against MediaWiki\
+    \ configuration endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2025-25287"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25287
+    Lakeus MediaWiki Skin Stored XSS via Footer Message Setting (CWE-79)"; flow:to_server,established;
+    content:"key=lakeus-"; http_client_body; nocase; pcre:"/(?:^|&)key=lakeus-[^&]*&value=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)key=lakeus-[^&]*&value=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9019852; rev:1; reference:cve,2025-25287;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25287
+  level: 2
+  techniques:
+  - stored_xss_via_system_message_edit
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T22:22:03.459330'

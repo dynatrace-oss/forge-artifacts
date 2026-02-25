@@ -1,0 +1,28 @@
+title: Session Fixation Attack - Client-Supplied Session Cookie Accepted (CVE-2024-38513)
+id: cc47aa75-3dc7-5d48-a58a-f7004f10e18e
+status: experimental
+level: high
+description: Detects session fixation attempts where an attacker supplies a crafted
+  session identifier via a cookie and the server accepts it without regenerating a
+  new session. Characteristic of CWE-384 as seen in CVE-2024-38513.
+logsource:
+  category: webserver
+detection:
+  attacker_supplied_session:
+    cs-headers|re: Cookie:.*session[_-]?id\s*=\s*[a-zA-Z0-9_\-]{10,}
+    sc-headers|re: set-cookie:.*session[_-]?id\s*=\s*[a-zA-Z0-9_\-]{10,}
+  session_accepted_response:
+    sc-status: 200
+    sc-body|re: (?i)(session.*accepted|session.*client.supplied|admin.*executed|privilege)
+  condition: attacker_supplied_session or session_accepted_response
+falsepositives:
+- Legitimate session management where session IDs are echoed back in responses
+- Load balancer health checks with static session tokens
+tags:
+- attack.initial_access
+- attack.persistence
+- attack.t1563
+- cwe.384
+- cve.2024-38513
+source: generated
+quality: 1.0

@@ -1,0 +1,31 @@
+title: CVE-2024-55950 Incorrect Default Permissions - TCC Bypass via Dylib Injection
+id: f69ff401-2bec-5359-a5ad-50edb8bf33a4
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-55950, an incorrect default permissions
+  vulnerability (CWE-276) that allows privilege escalation via dynamic library injection
+  from world-writable temp paths (e.g. /tmp) to bypass macOS TCC (Transparency, Consent,
+  and Control) access controls. Indicators include API requests specifying dylib paths
+  under /tmp or /var/tmp and reads of sensitive application configuration files.
+
+  '
+logsource:
+  product: linux
+  category: file_event
+detection:
+  selection_file_read:
+    TargetFilename|re: (?i)(\/tmp\/|\/var\/tmp\/|\/dev\/shm\/).*\.dylib
+  selection_config_access:
+    TargetFilename|re: (?i)(secrets\.(ini|cfg|conf|env|yaml|json)|\.env|config\/(secrets|credentials|auth))
+  condition: selection_file_read or selection_config_access
+falsepositives:
+- Legitimate dylib loading from temp directories during development or testing
+- Authorized configuration file access by application processes
+tags:
+- attack.privilege_escalation
+- attack.defense_evasion
+- attack.T1574.006
+- cwe.276
+- cve.2024-55950
+source: generated
+quality: 1.0

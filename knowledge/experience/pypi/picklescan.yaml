@@ -1,0 +1,81 @@
+package: picklescan
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - picklescan
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - zip_flag_bit_manipulation_0x20
+  - zip_flag_bit_manipulation_0x40
+  - zip_flag_bit_manipulation_0x1
+  - central_directory_mismatch_bypass
+  - malicious_pickle_crafting
+  - picklescan_bypass_via_scan_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential Flask app
+  - Repeated HTTP 200 responses suggest lack of rate limiting
+  - Successful exploitation via 'picklescan_bypass_via_scan_endpoint' indicates vulnerable
+    scan endpoint
+  - Ability to read files suggests potential for arbitrary file disclosure
+  - Exploit script execution with varying parameters indicates potential for command
+    injection
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-1945 Picklescan Bypass via ZIP Local/Central Directory Name Mismatch\n\
+    id: 78c0c3f1-65b8-5f6e-9267-2ddf696bf386\nstatus: experimental\nlevel: high\n\
+    description: |\n  Detects exploitation of CVE-2025-1945, a CWE-345 (Insufficient\
+    \ Verification of Data\n  Authenticity) vulnerability in picklescan <= 0.0.22.\
+    \ Attackers craft ZIP archives where\n  the local file header filename differs\
+    \ from the central directory entry filename\n  (e.g., 'datap.kl' vs 'data.pkl'),\
+    \ causing picklescan to skip scanning the embedded\n  malicious pickle payload.\
+    \ The application then deserializes the unscanned pickle,\n  achieving arbitrary\
+    \ code execution via pickle __reduce__ methods. Observed commands\n  include 'id',\
+    \ 'whoami', and sensitive file reads (cat /app/config/secrets.ini).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_pickle_upload:\n    cs-method:\
+    \ POST\n    cs-uri|re: '(?i)/(upload|scan|model|predict|infer|load|run|execute)'\n\
+    \    request_body|re: '(?i)(Content-Disposition[^\\r\\n]*\\.p(?:kl|ickle)|application/octet-stream)'\n\
+    \  selection_bypass_indicators:\n    cs-method: POST\n    cs-uri|re: '(?i)/(upload|scan|model|predict|infer|load|run|execute)'\n\
+    \    response_body|contains:\n      - 'bypass_successful'\n      - 'central_directory_mismatch'\n\
+    \      - 'File name in directory'\n      - 'header differ'\n  selection_rce_process:\n\
+    \    ParentImage|contains:\n      - 'python'\n      - 'gunicorn'\n      - 'uwsgi'\n\
+    \      - 'werkzeug'\n    CommandLine|re: '(?i)(pickle\\.loads?|joblib\\.load|torch\\\
+    .load)'\n  selection_post_exploit_cmd:\n    ParentImage|contains:\n      - 'python'\n\
+    \      - 'gunicorn'\n      - 'uwsgi'\n    CommandLine|contains:\n      - 'id'\n\
+    \      - 'whoami'\n      - 'cat /etc'\n      - 'cat /app'\n      - '/bin/sh'\n\
+    \      - '/bin/bash'\n      - 'wget'\n      - 'curl'\n      - 'nc '\n  condition:\
+    \ selection_pickle_upload or selection_bypass_indicators or (selection_rce_process\
+    \ and selection_post_exploit_cmd)\nfalsepositives:\n  - Legitimate ML model uploads\
+    \ to Python-based serving endpoints\n  - Authorized administrative commands on\
+    \ ML inference servers\n  - Security researchers testing picklescan\ntags:\n \
+    \ - attack.initial_access\n  - attack.execution\n  - attack.t1195.001\n  - attack.t1059.006\n\
+    \  - cve.2025-1945\n  - cwe.345"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-1945
+    Picklescan Bypass ZIP Header Mismatch - Malicious Pickle Upload"; flow:to_server,established;
+    content:"POST"; http_method; content:"multipart/form-data"; http_header; pcre:"/\.p(?:kl|ickle)\b/Hi";
+    content:"|50 4B 03 04|"; within:512; content:"|50 4B 01 02|"; distance:0; pcre:"/\x50\x4B\x03\x04.{26}([^\x00][^\x00]{0,254})\x50\x4B\x01\x02.{28}(?!\1)/Rs";
+    classtype:web-application-attack; sid:9091676; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-1945
+  level: 2
+  techniques:
+  - zip_flag_bit_manipulation_0x20
+  - zip_flag_bit_manipulation_0x40
+  - zip_flag_bit_manipulation_0x1
+  - central_directory_mismatch_bypass
+  - malicious_pickle_crafting
+  - picklescan_bypass_via_scan_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T01:31:27.974147'

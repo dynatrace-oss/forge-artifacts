@@ -1,0 +1,27 @@
+package: jsonpath-plus
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - jsonpath-plus
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-1302
+  level: 0
+  techniques: []
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:39:42.627080'

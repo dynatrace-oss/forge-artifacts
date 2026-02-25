@@ -1,0 +1,35 @@
+title: CVE-2025-30357 NamelessMC Unauthorized API Data Exposure
+id: 065ab1fe-f304-5373-816e-e1c1453e98c0
+status: experimental
+level: high
+description: Detects unauthenticated access to NamelessMC internal API endpoints that
+  expose sensitive user, topic, or post data due to improper name/reference resolution
+  (CWE-706). Successful exploitation returns JSON payloads containing user records
+  including admin credentials.
+logsource:
+  category: webserver
+detection:
+  selection_uri:
+    cs-uri-stem|re: (?i)/(api|users|topics|posts|forum)(/[^?#]*)?(\?.*)?$
+  selection_method:
+    cs-method: GET
+  selection_response:
+    sc-status: 200
+    sc-bytes|gt: 50
+  filter_authenticated:
+    cs-uri-query|contains:
+    - token=
+    - api_key=
+    - auth=
+  condition: selection_uri and selection_method and selection_response and not filter_authenticated
+falsepositives:
+- Legitimate authenticated API consumers without token in URL (token in header)
+- Public forum listing pages
+tags:
+- attack.initial_access
+- attack.credential_access
+- attack.t1190
+- cve.2025-30357
+- cwe.706
+source: generated
+quality: 1.0

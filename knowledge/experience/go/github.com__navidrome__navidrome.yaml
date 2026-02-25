@@ -1,0 +1,103 @@
+package: github.com/navidrome/navidrome
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use golang:1.23-alpine as base image for Navidrome
+  - Install gcc and musl-dev for CGO_ENABLED builds
+  - Set CGO_ENABLED=1 for Navidrome build
+  - Ensure 'github.com/navidrome/navidrome' is declared in go.mod
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - plaintext_jwt_secret_extraction_from_navidrome_db
+  - sqlite_property_table_query_via_api
+  - raw_db_file_download_and_binary_analysis
+  - jwt_token_forgery_with_admin_claims
+  - user_credential_exfiltration
+  - subsonic_api_auth_bypass_nonexistent_username_empty_password_hash
+  - user_enumeration_via_getUsers
+  - playlist_exfiltration_via_getPlaylists
+  - multi_username_bypass_verification
+  failed_techniques: []
+  payload_hints:
+  - API endpoints return JSON data, consider JSON manipulation
+  - Raw database file is downloadable, exposing sensitive data
+  - Securing JWT secret is critical to prevent privilege escalation
+  - User data is accessible, consider data protection measures
+  - GET requests to vulnerable endpoints return JSON data
+  - Empty password hash allows auth bypass for nonexistent users
+  - User enumeration possible via getUsers endpoint
+  - Playlist data exfiltrated using getPlaylists endpoint
+  - Multiple usernames can bypass verification
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56362 Navidrome JWT Secret Cleartext Exposure\nid: 1e06dfca-5b59-5418-bc31-43ab47960c9b\n\
+    status: experimental\nlevel: high\ndescription: Detects API responses from Navidrome\
+    \ that expose JWT secrets or token material in cleartext JSON bodies, indicative\
+    \ of CWE-312 (Cleartext Storage of Sensitive Information) as exploited in CVE-2024-56362.\
+    \ The application stores its JWT signing secret in plaintext in navidrome.db and\
+    \ may return it via API endpoints.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_api_response_jwt:\n    cs-uri|re: '(?i)(\\/api\\/|\\/rest\\/|\\/auth|\\\
+    /user|\\/admin|\\/settings)'\n    sc-status: 200\n    sc-body|re: '(?i)\"(jwt[_\\\
+    -]?secret|token[_\\-]?secret|signing[_\\-]?key|secret[_\\-]?key|jwt[_\\-]?key)\"\
+    \\s*:\\s*\"[A-Za-z0-9+/=_\\-]{8,}'\n  selection_db_access:\n    cs-uri|re: '(?i)(navidrome\\\
+    .db|\\.db\\b)'\n    sc-status: 200\n  condition: selection_api_response_jwt or\
+    \ selection_db_access\nfalsepositives:\n  - Intentional credential management\
+    \ APIs with proper authorization controls\n  - Automated security scanning tools\n\
+    tags:\n  - attack.credential_access\n  - attack.t1552.001\n  - attack.t1552.004\n\
+    \  - cwe.312\n  - cve.2024-56362"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-56362 Navidrome
+    CWE-312 JWT Secret Cleartext in JSON API Response"; flow:to_client,established;
+    content:"application/json"; http_header; content:"\"jwt"; nocase; http_server_body;
+    pcre:"/\"jwt[_\-]?(?:secret|key|token)[_\-]?\w*\"\s*:\s*\"[A-Za-z0-9+\/=_\-]{8,}/i";
+    classtype:policy-violation; sid:9005187; rev:1;)
+  - "title: Subsonic API Authentication Bypass - CVE-2025-27112\nid: 28c823ba-e896-50d9-9ac0-782460b84bd8\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-27112,\
+    \ an authentication bypass in a Subsonic-compatible\n  media server API. Attackers\
+    \ issue unauthenticated or minimally-authenticated GET requests\n  to protected\
+    \ API endpoints and receive privileged data (user lists, private playlists)\n\
+    \  with an empty or absent 'authenticated_as' field in the JSON response (CWE-287).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_api_endpoint:\n   \
+    \ cs-uri|re: '(?i)/rest/(getPlaylists|getUsers|getUser|getPlaylist|getSongs|getAlbum|getArtist|getMusicDirectory|getIndexes|getNowPlaying|getStarred)\\\
+    b'\n    cs-method: GET\n  selection_no_auth:\n    cs-uri|re: '(?i)[?&](u|username)=(&|$)'\n\
+    \    cs-uri|contains:\n      - '/rest/'\n  condition: selection_api_endpoint or\
+    \ selection_no_auth\nfalsepositives:\n  - Legitimate unauthenticated health-check\
+    \ endpoints (e.g., /rest/ping)\n  - Misconfigured clients sending empty username\
+    \ parameters\ntags:\n  - attack.initial_access\n  - attack.t1078\n  - attack.t1530\n\
+    \  - cwe.287\n  - cve.CVE-2025-27112"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27112
+    Subsonic API Auth Bypass - Privileged Endpoint Access Without Credentials"; flow:to_server,established;
+    content:"/rest/"; http_uri; pcre:"/\/rest\/(getUsers|getUser|getPlaylists|getPlaylist|getStarred|getNowPlaying|getMusicDirectory|getIndexes|getAlbum|getArtist)\b/Ui";
+    pcre:"/[?&](u|username)=(&|%26|$|\s)/Ui"; classtype:web-application-attack; sid:9053677;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56362
+  level: 2
+  techniques:
+  - plaintext_jwt_secret_extraction_from_navidrome_db
+  - sqlite_property_table_query_via_api
+  - raw_db_file_download_and_binary_analysis
+  - jwt_token_forgery_with_admin_claims
+  - user_credential_exfiltration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T14:08:03.950811'
+- cve_id: CVE-2025-27112
+  level: 2
+  techniques:
+  - subsonic_api_auth_bypass_nonexistent_username_empty_password_hash
+  - user_enumeration_via_getUsers
+  - playlist_exfiltration_via_getPlaylists
+  - multi_username_bypass_verification
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:27:51.563934'

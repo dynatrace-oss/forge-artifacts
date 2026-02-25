@@ -1,0 +1,31 @@
+package: '@auth0/nextjs-auth0'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: @types/express. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | b"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nno"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-46344
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T13:59:32.955252'

@@ -1,0 +1,70 @@
+package: nextcloud/mail
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - guzzlehttp/guzzle
+  - nextcloud/mail
+  env_requirements: []
+  dockerfile_notes:
+  - Use --ignore-platform-reqs with composer install to bypass platform checks
+  - Copy composer.json before running composer install to leverage Docker caching
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts during apt-get
+    install
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - mock_mx_injection_to_trigger_vulnerable_fallback_path
+  - attacker_controlled_https_autoconfig_server_setup
+  - email_address_exfiltration_via_x_email_header_capture
+  - malicious_autoconfig_xml_injection_redirecting_imap_smtp_to_attacker_servers
+  - nip_io_dns_resolution_for_attacker_ip_domain
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52508 Unauthenticated User Data Disclosure via PHP JSON Endpoint\n\
+    id: 5af07b3d-63d0-5d16-be3e-ed07546081fc\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-52508, a CWE-200 information\
+    \ disclosure vulnerability\n  in a PHP application. Unauthenticated HTTP GET requests\
+    \ to user/account endpoints return\n  JSON responses containing sensitive user\
+    \ data such as email addresses. The PHP version\n  banner (X-Powered-By) is also\
+    \ exposed in responses. Covers unauthenticated enumeration\n  of user account\
+    \ data via JSON API endpoints.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_php_json_user_disclosure:\n    cs-method: GET\n    sc-status: 200\n\
+    \    rs-headers|re: 'X-Powered-By:\\s*PHP/[0-9]+\\.[0-9]+'\n    rs-content-type|contains:\
+    \ application/json\n    cs-uri-stem|re: '(?i)/(user[s]?|account[s]?|profile[s]?|member[s]?|people|contact[s]?|email[s]?)(/|\\\
+    ?|$)'\n  selection_json_email_leak:\n    cs-method: GET\n    sc-status: 200\n\
+    \    rs-content-type|contains: application/json\n    rs-body|re: '\"email\"\\\
+    s*:\\s*\"[^@\"]+@[^\".]+'  \n  selection_php_version_banner:\n    cs-method: GET\n\
+    \    sc-status: 200\n    rs-headers|re: 'X-Powered-By:\\s*PHP/[0-9]+\\.[0-9]+'\n\
+    \    rs-content-type|contains: application/json\n    sc-bytes|gte: 100\n  condition:\
+    \ selection_php_json_user_disclosure or selection_json_email_leak or selection_php_version_banner\n\
+    falsepositives:\n  - Authenticated API endpoints returning user profile data to\
+    \ authorized callers\n  - Internal monitoring or health-check systems\ntags:\n\
+    \  - attack.discovery\n  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n\
+    \  - cwe.200\n  - cve.2024-52508"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-52508
+    PHP Application User Data Disclosure via Unauthenticated JSON Endpoint"; flow:to_client,established;
+    content:"application/json"; http_header; content:"X-Powered-By|3a 20|PHP/"; http_header;
+    pcre:"/\"email\"\s*:\s*\"[^@\"]+@[^\"]+\.[^\"]+\"/Pi"; classtype:web-application-attack;
+    sid:9058921; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52508
+  level: 2
+  techniques:
+  - mock_mx_injection_to_trigger_vulnerable_fallback_path
+  - attacker_controlled_https_autoconfig_server_setup
+  - email_address_exfiltration_via_x_email_header_capture
+  - malicious_autoconfig_xml_injection_redirecting_imap_smtp_to_attacker_servers
+  - nip_io_dns_resolution_for_attacker_ip_domain
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T08:50:10.373207'

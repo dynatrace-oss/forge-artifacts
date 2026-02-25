@@ -1,0 +1,75 @@
+package: github.com/gohugoio/hugo
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - javascript_uri_href_injection
+  - cookie_exfiltration_payload_via_fetch
+  - event_handler_injection
+  - file_read_credential_exfiltration
+  failed_techniques: []
+  payload_hints:
+  - HTML responses indicate vulnerability to injection
+  - File read exploits can lead to data exposure
+  - Script execution capabilities can be leveraged for further exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-55601 Hugo Markdown Attribute XSS Injection Attempt\nid: 878ae796-ad2f-5811-baae-e2366cc35255\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-55601,\
+    \ a Cross-Site Scripting vulnerability in Hugo\n  where Markdown-rendered attributes\
+    \ (link title, image alt, table id, etc.) are not\n  properly HTML-escaped. Attackers\
+    \ inject attribute-breakout payloads containing\n  \"><script> or event handlers\
+    \ into Markdown content submitted to Hugo rendering\n  endpoints. Covers script\
+    \ tag injection, HTML event handlers, javascript: URIs,\n  and cookie exfiltration\
+    \ patterns in both raw and URL-encoded form.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_attr_breakout_script:\n    cs-body|re: '(?i)[\"''>]\\\
+    s*>\\s*(<script[\\s>]|<\\/script>)'\n  selection_attr_breakout_event:\n    cs-body|re:\
+    \ '(?i)[\"''>][^<]*(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_markdown_link_title_xss:\n    cs-body|re: '(?i)\\[([^\\]]*)\\\
+    ]\\([^)]*\\s+\"[^\"]*(<script[\\s>]|javascript\\s*:|on(error|load|click|focus|mouseover)\\\
+    s*=|\"><)'\n  selection_markdown_img_alt_xss:\n    cs-body|re: '(?i)!\\[([^\\\
+    ]]*(<script[\\s>]|javascript\\s*:|on(error|load|click|focus|mouseover)\\s*=|\"\
+    ><)[^\\]]*)\\]'\n  selection_script_tag_body:\n    cs-body|re: '(?i)(<script[\\\
+    s>]|<\\/script>|javascript\\s*:)'\n  selection_event_handler_body:\n    cs-body|re:\
+    \ '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_cookie_exfil:\n    cs-body|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_url_encoded_xss:\n\
+    \    cs-body|re: '(?i)(%3Cscript|%3C[^%]*%20on\\w+%3D|javascript%3A|%22%3E%3C)'\n\
+    \  condition: >\n    selection_attr_breakout_script or selection_attr_breakout_event\
+    \ or\n    selection_markdown_link_title_xss or selection_markdown_img_alt_xss\
+    \ or\n    selection_script_tag_body or selection_event_handler_body or\n    selection_cookie_exfil\
+    \ or selection_url_encoded_xss\nfalsepositives:\n  - Legitimate HTML content submitted\
+    \ via rich-text or Markdown editors\n  - Security scanners performing XSS probing\
+    \ against Hugo rendering endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2024-55601"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55601
+    Hugo Markdown Attribute Breakout XSS Injection (CWE-79)"; flow:to_server,established;
+    pcre:"/(\x22\x3E|'>\s*)(<script[\s>]|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:)/Pi";
+    classtype:web-application-attack; sid:9021940; rev:1; reference:cve,2024-55601;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-55601
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - javascript_uri_href_injection
+  - cookie_exfiltration_payload_via_fetch
+  - event_handler_injection
+  - file_read_credential_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T11:35:38.599468'

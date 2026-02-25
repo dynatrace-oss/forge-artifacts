@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-39919-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-39919 Information Disclosure via JSON Response with Internal Agent Metadata"; flow:to_client,established; content:"application/json"; http_header; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi"; classtype:web-application-attack; sid:9029847; rev:1;)

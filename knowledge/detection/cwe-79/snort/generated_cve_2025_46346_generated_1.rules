@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46346-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46346 Stored XSS via JSON Comment Field in PHP App (CWE-79)"; flow:to_server,established; content:"\"comment\""; http_client_body; nocase; pcre:"/\"comment\"\s*:\s*\"[^\"]*((<script[\s>]|<\/script>|javascript\s*:)|(<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)|(%3Cscript|%3C[^%]*%20on\w+%3D|javascript%3A))/Pi"; http_client_body; classtype:web-application-attack; sid:9028403; rev:1; reference:cve,2025-46346; reference:cwe,79;)

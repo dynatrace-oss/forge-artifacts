@@ -1,0 +1,47 @@
+title: CVE-2024-53255 BoidCMS Reflected XSS Attempt (CWE-79)
+id: b7f40a05-5dfc-5b6f-97ec-7f4a37793877
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-53255, a reflected Cross-Site Scripting
+  vulnerability in BoidCMS v2.1.1 (PHP). Attackers inject XSS payloads (script tags,
+  JavaScript URI schemes, HTML event handlers) into GET or POST request parameters
+  that are reflected unsanitised into HTML responses. Covers raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_script_tag_uri:
+    cs-uri|re: (?i)(<script[\s>]|%3Cscript[\s%]|<\/script>|%3C%2Fscript)
+  selection_event_handler_uri:
+    cs-uri|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\s*%3D)
+  selection_javascript_uri:
+    cs-uri|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_query_script_tag:
+    cs-uri-query|re: (?i)(<script[\s>]|%3Cscript[\s%]|javascript\s*:|javascript%3A)
+  selection_query_event_handler:
+    cs-uri-query|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)
+  selection_query_cookie_exfil:
+    cs-uri-query|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_body_script:
+    cs-body|re: (?i)(<script[\s>]|<\/script>|javascript\s*:)
+  selection_body_event:
+    cs-body|re: (?i)<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_body_cookie_exfil:
+    cs-body|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: 'selection_script_tag_uri or selection_event_handler_uri or selection_javascript_uri
+    or selection_query_script_tag or selection_query_event_handler or selection_query_cookie_exfil
+    or selection_body_script or selection_body_event or selection_body_cookie_exfil
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors
+- Security scanners performing XSS probing against BoidCMS endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-53255
+source: generated
+quality: 1.0

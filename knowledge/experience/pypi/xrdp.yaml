@@ -1,0 +1,59 @@
+package: xrdp
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Brute-force credential attack via unrestricted login attempts (CWE-307)
+  - MaxLoginRetry enforcement bypass - counter incremented but never checked
+  - New connection counter reset bypass via /reset endpoint
+  - Credential exfiltration via successful authentication after brute-force
+  - Sensitive secrets file read from /app/config/secrets.ini
+  failed_techniques: []
+  payload_hints:
+  - /reset endpoint resets login attempt counter
+  - Werkzeug/3.1.8 server header indicates Python backend
+  - secrets.ini contains sensitive credentials
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39917 xrdp Brute Force - Improper Authentication Attempt Restriction\n\
+    id: 6ebad916-515e-5f7d-82a0-9c895885caaa\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects brute-force authentication attempts against xrdp (CVE-2024-39917)\
+    \ where\n  MaxLoginRetry is not enforced, allowing unlimited credential guessing.\
+    \ Looks for\n  repeated POST authentication requests returning HTTP 401 from the\
+    \ same source,\n  indicative of CWE-307 exploitation (no account lockout).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_auth_endpoint:\n    cs-method:\
+    \ POST\n    cs-uri|contains:\n      - '/login'\n      - '/auth'\n      - '/session'\n\
+    \  selection_failed_auth:\n    sc-status: 401\n  selection_no_lockout:\n    cs-body|re:\
+    \ '(?i)\"(username|user|login)\"\\s*:\\s*\"[^\"]+\"'\n  condition: selection_auth_endpoint\
+    \ and selection_failed_auth and selection_no_lockout\nfalsepositives:\n  - Legitimate\
+    \ users mistyping passwords (low frequency)\n  - Automated integration tests against\
+    \ staging environments\ntags:\n  - attack.credential_access\n  - attack.t1110\n\
+    \  - attack.t1110.001\n  - cve.2024-39917\n  - cwe.307"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-39917 xrdp
+    Brute Force Authentication Attempt - CWE-307 No Lockout"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(login|auth|session|sesman)/Ui"; http_uri;
+    pcre:"/\"(username|user|login)\"\s*:\s*\"[^\"]+\"\s*,\s*\"(password|pass|passwd)\"\s*:\s*\"[^\"]+\"/Pi";
+    http_client_body; classtype:attempted-user; sid:9014673; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39917
+  level: 2
+  techniques:
+  - Brute-force credential attack via unrestricted login attempts (CWE-307)
+  - MaxLoginRetry enforcement bypass - counter incremented but never checked
+  - New connection counter reset bypass via /reset endpoint
+  - Credential exfiltration via successful authentication after brute-force
+  - Sensitive secrets file read from /app/config/secrets.ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T14:14:24.971944'

@@ -1,0 +1,55 @@
+package: puncia
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - puncia
+  - requests
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - /query endpoint exposes API key in cleartext via HTTP GET requests
+  - /api/urls endpoint lists all available API URLs
+  - /inspect endpoint allows vulnerability inspection
+  - API URLs use HTTP instead of HTTPS, enabling MITM attacks
+  - Werkzeug/3.1.8 Python server header indicates potential framework vulnerabilities
+detection:
+  effective_rule_patterns:
+  - "title: Cleartext API Key Transmission - CVE-2024-41124\nid: a29fe656-bc38-50e0-bdca-c240e3bd9f5c\n\
+    status: experimental\nlevel: high\ndescription: Detects cleartext transmission\
+    \ of API keys or authentication tokens in HTTP requests, either embedded in URI\
+    \ query parameters or POST body fields. Indicative of CWE-319/CWE-311 - Missing\
+    \ Encryption of Sensitive Data.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_uri_key:\n        cs-uri|re: '(?i)[?&](auth|akey|api_key|apikey|token|secret|access_key|api_token)=[A-Za-z0-9_\\\
+    -]{8,}'\n    selection_body_key:\n        cs-body|re: '\"(akey|api_key|apikey|auth_key|token|secret|access_key|api_token)\"\
+    \\s*:\\s*\"[A-Za-z0-9_\\-]{8,}\"'\n    condition: selection_uri_key or selection_body_key\n\
+    falsepositives:\n    - Internal development or test environments using HTTP intentionally\n\
+    \    - Legitimate API clients that embed tokens in query strings over HTTPS\n\
+    tags:\n    - attack.credential_access\n    - attack.t1552.001\n    - cwe.319\n\
+    \    - cwe.311\n    - cve.2024-41124"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41124 Cleartext
+    API Key Transmission in HTTP Request"; flow:to_server,established; pcre:"/[?&](auth|akey|api_key|apikey|token|secret|access_key|api_token)=[A-Za-z0-9_\-]{8,}/Ui";
+    classtype:policy-violation; sid:9033213; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41124
+  level: 1
+  techniques:
+  - CWE-319 cleartext HTTP API key exposure via /query endpoint
+  - API URL enumeration via /api/urls endpoint
+  - Vulnerability inspection via /inspect endpoint
+  - MITM simulation demonstrating API key capture in URL query parameters
+  - All 9 API_URLS confirmed using HTTP instead of HTTPS
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T15:02:28.968308'

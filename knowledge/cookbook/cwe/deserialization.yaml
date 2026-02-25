@@ -1,0 +1,27 @@
+language: ""
+cwe_category: deserialization
+tips:
+  - id: deser-001
+    phase: generation
+    tip: >
+      For deserialization CVEs (CWE-502), install the actual vulnerable
+      library version and create an endpoint that deserializes
+      user-controlled input (e.g., POST body parsed with the vulnerable
+      deserializer). Avoid wrapping with input validation.
+    confirmed: 3
+
+  - id: deser-002
+    phase: generation
+    tip: >
+      Java deserialization apps often need specific gadget classes on
+      the classpath. Include commons-collections, spring-core, or
+      other gadget libraries in pom.xml when the CVE advisory mentions them.
+    confirmed: 2
+
+  - id: deser-003
+    phase: exploit
+    tip: >
+      For Java deserialization, use ysoserial-style gadget chains.
+      For Python pickle, craft a __reduce__ payload. For PHP unserialize,
+      use POP chain gadgets from the framework.
+    confirmed: 2

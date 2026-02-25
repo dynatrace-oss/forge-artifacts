@@ -1,0 +1,35 @@
+title: OS Command Injection Attempt in HTTP Request
+id: forge-cwe78-web-001
+status: experimental
+level: high
+description: Detects OS command injection patterns in HTTP parameters
+logsource:
+  category: webserver
+detection:
+  selection_uri:
+    cs-uri-query|contains:
+      - ";id"
+      - "|id"
+      - "`id`"
+      - "$(id)"
+      - ";whoami"
+      - "|whoami"
+      - ";cat "
+      - "|cat "
+      - ";ls"
+      - "%0a"
+  selection_body:
+    cs-body|contains:
+      - ";id"
+      - "|id"
+      - "`id`"
+      - "$(id)"
+      - ";whoami"
+      - ";cat /etc/passwd"
+  condition: selection_uri or selection_body
+falsepositives:
+  - Legitimate commands in API parameters
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.78

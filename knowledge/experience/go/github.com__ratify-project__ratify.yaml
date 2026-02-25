@@ -1,0 +1,28 @@
+package: github.com/ratify-project/ratify
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use golang:1.22-alpine as base image for ratify
+  - Set CGO_ENABLED=0 for go build to avoid native deps
+  - Run go mod tidy before go build to ensure dependencies are up-to-date
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-27403
+  level: 0
+  techniques: []
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T01:53:37.182828'

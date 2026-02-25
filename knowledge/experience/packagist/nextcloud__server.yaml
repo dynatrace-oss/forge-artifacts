@@ -1,0 +1,297 @@
+package: nextcloud/server
+ecosystem: packagist
+cve_count: 8
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - nextcloud/server
+  - guzzlehttp/guzzle
+  env_requirements: []
+  dockerfile_notes:
+  - Use --ignore-platform-reqs with composer install to bypass PHP version checks
+  - Copy composer.json before running composer install to leverage Docker caching
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts during apt-get
+    install
+  - Install composer separately to avoid version conflicts with the base image
+  - Use --no-dev and --prefer-dist with composer install for production environments
+  - Specify PHP version in base image to match Nextcloud requirements
+  - Ensure 'nextcloud/server' is declared in composer.json to avoid missing dependency
+  - Verify curl and unzip dependencies are compatible with Debian version
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 2):\n...\nSTEP 6/9: RUN composer config audit.block-insecure\
+    \ false && composer install -"
+  - "MISSING VULNERABLE PACKAGE \u2014 'nextcloud/server' is not declared in composer.json.\
+    \ You MUST add it as a dependency. | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\n.10 libcurl3t64-gnutls libedit2 liberror-perl\n...\nGet:8\
+    \ http://deb.debian.org/debian-security trixie-"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nchecking for ranlib... ranlib\n\
+    checking for strip... strip\nchecking if cc suppo"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - GET /users to dump all user session memory containing cleartext passwords
+  - GET /session?uid=admin&password=admin_password_123 to trigger Store::authenticate()
+    and retrieve cleartext credentials
+  - POST /login with JSON body to trigger vulnerable authenticate() path storing plaintext
+    password in session
+  - read_file /app/config/secrets.ini for additional credential exfiltration
+  - authenticated_session_credential_exfiltration_via_external_storage_api
+  - admin_login_to_obtain_session_cookie
+  - get_all_backends_endpoint_plaintext_credential_extraction
+  - get_mounts_endpoint_plaintext_credential_extraction
+  - get_individual_mount_by_id_plaintext_credential_extraction
+  - regular_user_alice_session_user_mounts_credential_extraction
+  - regular_user_alice_session_backends_endpoint_all_credentials_exposed
+  - resource_exhaustion_via_large_response_streaming
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - head_content_length_bypass
+  - access_control_bypass_via_cross_storage_folder_copy
+  - webdav_copy_trigger_on_access_controlled_folder
+  - blocked_file_content_exfiltration_via_copied_folder
+  - path_traversal_in_copy_source
+  failed_techniques: []
+  payload_hints:
+  - /session endpoint vulnerable to password exposure via uid and password params
+  - plaintext passwords stored in session memory accessible via GET /users
+  - secrets.ini contains additional credentials, readable via read_file
+  - /external_storage API exposes credentials via authenticated session
+  - GET /users dumps user session memory with cleartext passwords
+  - Store::authenticate() stores plaintext credentials in session memory
+  - POST /login with JSON body triggers vulnerable authenticate() path
+  - secrets.ini contains additional credentials readable via read_file
+  - GET /session with uid and password params exposes credentials
+  - user mounts endpoint exposes credentials for regular users
+  - GET /users exposes user session memory with cleartext passwords
+  - POST /login with JSON body triggers vulnerable Store::authenticate()
+  - read_file /app/config/secrets.ini for additional credentials
+  - /session endpoint exposes credentials via uid and password params
+  - /users dumps user session memory with cleartext passwords
+  - GET /external_storage API exposes credentials via authenticated session
+  - plaintext passwords stored in session memory via Store::authenticate()
+  - POST /login with JSON body triggers vulnerable Store::authenticate() path
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52525 Cleartext Credential Exposure in JSON API\nid: a5e415ec-9b55-5e23-921e-c359f6ac97ab\n\
+    status: experimental\nlevel: high\ndescription: Detects cleartext password fields\
+    \ transmitted in JSON API request bodies or returned in API responses, indicative\
+    \ of CWE-312 (Cleartext Storage of Sensitive Information) as exploited in CVE-2024-52525.\
+    \ A PHP application exposes or accepts credential fields in plaintext JSON payloads.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_api_request:\n\
+    \        cs-method:\n            - POST\n            - PUT\n            - PATCH\n\
+    \        cs-uri|re: '(?i)(\\/api\\/|\\/auth|\\/login|\\/users?\\/|\\/accounts?\\\
+    /|\\/profile|\\/session)'\n        cs-body|re: '\"password\"\\s*:\\s*\"[^\"]{4,}'\n\
+    \    selection_api_response:\n        cs-uri|re: '(?i)(\\/api\\/|\\/auth|\\/login|\\\
+    /users?\\/|\\/accounts?\\/|\\/profile|\\/session)'\n        sc-status: 200\n \
+    \       sc-body|re: '\"password\"\\s*:\\s*\"[^\"]{4,}'\n    selection_secrets_file:\n\
+    \        cs-uri|re: '(?i)(secrets|config|credentials|\\.ini|\\.env|\\.cfg)'\n\
+    \        sc-status: 200\n    condition: selection_api_request or selection_api_response\
+    \ or selection_secrets_file\nfalsepositives:\n    - Intentional credential management\
+    \ APIs with proper authorization controls\n    - Automated security scanning tools\n\
+    \    - Password change endpoints that legitimately accept password fields\ntags:\n\
+    \    - attack.credential_access\n    - attack.t1552.001\n    - attack.t1552.004\n\
+    \    - cwe.312\n    - cve.2024-52525"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52525 CWE-312
+    Cleartext Password in JSON API Request"; flow:to_server,established; content:"application/json";
+    http_header; pcre:"/\"password\"\s*:\s*\"[^\"]{4,}/Pi"; classtype:policy-violation;
+    sid:9020409; rev:1;)
+  - "title: CVE-2024-52523 Sensitive Storage Credential Disclosure via Admin API Endpoints\n\
+    id: 162cf869-2bac-5ced-9cc7-ac2cb36f20cd\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-52523, a CWE-200 information\
+    \ disclosure vulnerability\n  in a PHP application (Nextcloud/ownCloud-style).\
+    \ Authenticated users with insufficient\n  privilege can access admin-only API\
+    \ endpoints (/backends, /mounts) that return sensitive\n  storage credentials\
+    \ including passwords, S3 keys, and WebDAV credentials in JSON responses.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_sensitive_admin_endpoints:\n \
+    \   cs-method: GET\n    sc-status: 200\n    cs-uri-stem|re: '(?i)/(backends|mounts|storages|external[_\\\
+    -]?storage|admin[_\\-]?storage)(/|\\?|$)'\n    rs-content-type|contains: application/json\n\
+    \  selection_credential_bearing_response:\n    sc-status: 200\n    rs-content-type|contains:\
+    \ application/json\n    rs-body|re: '(?i)\"(password|secret[_\\-]?key|access[_\\\
+    -]?key|api[_\\-]?key|token|credential)\"\\s*:\\s*\"[^\"]{6,}\"'\n  selection_storage_backend_enum:\n\
+    \    cs-method: GET\n    sc-status: 200\n    cs-uri-stem|re: '(?i)/(backends|mounts)(/|\\\
+    ?|$)'\n    rs-body|re: '(?i)(owncloud|amazons3|webdav|sftp|smb|ftp|dropbox|googledrive)'\n\
+    \  condition: selection_sensitive_admin_endpoints or selection_credential_bearing_response\
+    \ or selection_storage_backend_enum\nfalsepositives:\n  - Authorized administrators\
+    \ accessing storage configuration endpoints\n  - Legitimate API consumers with\
+    \ appropriate admin permissions\ntags:\n  - attack.discovery\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1083\n  - cwe.200\n  - cve.2024-52523"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52523
+    Unauthorized Storage Backend Credential Disclosure Attempt"; flow:to_server,established;
+    pcre:"/\/(?:backends|mounts|storages|external[_\-]?storage|admin[_\-]?storage)(?:\/|\?|$)/Ui";
+    classtype:web-application-attack; sid:9073596; rev:1;)
+  - "title: CVE-2024-52521 Nextcloud Background Job MD5 Hash Collision Probe\nid:\
+    \ 99f99bb4-0c73-5e3f-b4cb-11437fb28509\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects probing or exploitation of CVE-2024-52521, where Nextcloud\
+    \ uses MD5 to hash\n  background job arguments for deduplication. An attacker\
+    \ can submit crafted job arguments\n  that collide under MD5 (CWE-328), suppressing\
+    \ legitimate background jobs. Indicators\n  include enumeration of the jobs queue\
+    \ endpoint and responses exposing argument_hash\n  fields with 32-character (MD5-length)\
+    \ hashes.\nlogsource:\n    category: webserver\ndetection:\n    selection_jobs_endpoint:\n\
+    \        cs-uri-stem|contains:\n            - '/cron'\n            - '/backgroundjob'\n\
+    \            - '/jobs'\n        cs-method: 'GET'\n    selection_hash_exposure:\n\
+    \        cs-uri-stem|contains:\n            - '/cron'\n            - '/backgroundjob'\n\
+    \            - '/jobs'\n        response_body|re: '\"argument_hash\"\\s*:\\s*\"\
+    [0-9a-f]{32}\"'\n    condition: selection_jobs_endpoint or selection_hash_exposure\n\
+    falsepositives:\n    - Legitimate Nextcloud administrators querying background\
+    \ job status\n    - Monitoring systems polling the jobs endpoint\ntags:\n    -\
+    \ attack.discovery\n    - attack.t1526\n    - cwe.328\n    - cve.2024-52521"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52521 Nextcloud
+    MD5 Hash Collision Job Argument Submission"; flow:to_server,established; content:"/cron";
+    http_uri; pcre:"/\/(cron|backgroundjob|jobs)/Ui"; content:"argument"; http_client_body;
+    pcre:"/[\x00-\x08\x0e-\x1f\x7f-\xff]{8,}/P"; classtype:web-application-attack;
+    sid:9020155; rev:1;)
+  - "title: CVE-2024-52520 Resource Exhaustion via Unbounded URL Fetch (SSRF-DoS)\n\
+    id: cac006fe-588a-56d1-8d6d-45218de6198f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-52520 \u2014 a resource exhaustion\
+    \ vulnerability where\n  an attacker supplies an external URL to a server-side\
+    \ link-resolution endpoint\n  (e.g. /resolve-link). The server performs an unbounded\
+    \ GET fetch against an\n  attacker-controlled host that omits Content-Length on\
+    \ HEAD but streams a massive\n  response body, exhausting server memory/CPU (CWE-400).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-method:\
+    \ GET\n    cs-uri|re: '(?i)(resolve[-_]?link|fetch[-_]?url|preview|link[-_]?check|url[-_]?fetch|open[-_]?graph|og[-_]?fetch)\\\
+    b'\n  selection_external_url:\n    cs-uri|re: '(?i)[?&]url=https?://'\n  selection_private_bypass:\n\
+    \    cs-uri|re: '(?i)[?&]url=https?://(?:10\\.|172\\.(?:1[6-9]|2\\d|3[01])\\.|192\\\
+    .168\\.|127\\.|0\\.0\\.0\\.0|localhost|::1)'\n  selection_error_response:\n  \
+    \  sc-status: 500\n    cs-uri|re: '(?i)(resolve[-_]?link|fetch[-_]?url|preview|link[-_]?check|url[-_]?fetch)'\n\
+    \  condition: (selection_endpoint and selection_external_url) or selection_private_bypass\
+    \ or selection_error_response\nfalsepositives:\n  - Legitimate link-preview or\
+    \ Open Graph metadata fetching services\n  - Monitoring probes that check external\
+    \ URL availability\ntags:\n  - attack.impact\n  - attack.t1499\n  - attack.t1499.002\n\
+    \  - cwe.400\n  - cve.2024-52520"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52520 Resource
+    Exhaustion via Unbounded URL Fetch Endpoint"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/(?:resolve[-_]?link|fetch[-_]?url|link[-_]?check|url[-_]?fetch|open[-_]?graph|og[-_]?fetch|preview)[^\s]*[?&]url=https?:\/\//Ui";
+    classtype:attempted-dos; sid:9062133; rev:1;)
+  - "title: CVE-2024-52517 PHP Application Information Disclosure via Warning Output\n\
+    id: fe9c6d58-9117-560a-917a-f594e66b181d\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-52517, a CWE-200 information\
+    \ disclosure vulnerability\n  in a PHP application. HTTP responses leak internal\
+    \ PHP warnings, error messages, and\n  version information (X-Powered-By: PHP/...)\
+    \ to unauthenticated callers. Covers both\n  the server-side version banner disclosure\
+    \ and PHP warning/error body leakage patterns.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_php_version_banner:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|re: 'X-Powered-By:\\s*PHP/[0-9]+\\.[0-9]+'\n  selection_php_warning_in_response:\n\
+    \    sc-status: 200\n    rs-body|re: '<b>(Warning|Notice|Fatal error|Parse error|Deprecated)</b>\\\
+    s*:'\n  selection_php_error_disclosure:\n    sc-status:\n      - 200\n      -\
+    \ 500\n    rs-body|re: '(?i)(stack trace|call stack|in\\s+/[a-z0-9_/.-]+\\.php\\\
+    s+on\\s+line\\s+\\d+)'\n  selection_auth_endpoint_probe:\n    cs-method: GET\n\
+    \    sc-status: 200\n    cs-uri-stem|re: '(?i)/(auth|login|session|account|user|profile|globalauth)(/|\\\
+    ?|$)'\n  condition: selection_php_version_banner or selection_php_warning_in_response\
+    \ or selection_php_error_disclosure or selection_auth_endpoint_probe\nfalsepositives:\n\
+    \  - Development environments with PHP error display enabled\n  - Legitimate authenticated\
+    \ users accessing auth endpoints\ntags:\n  - attack.discovery\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1083\n  - cwe.200\n  - cve.2024-52517"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-52517
+    PHP Information Disclosure via Warning or Version Banner"; flow:to_client,established;
+    content:"X-Powered-By|3a 20|PHP/"; http_header; pcre:"/X-Powered-By\s*:\s*PHP\/[0-9]+\.[0-9]+/Hi";
+    pcre:"/<b>(?:Warning|Notice|Fatal error|Parse error|Deprecated)<\/b>\s*:/Pi";
+    classtype:web-application-attack; sid:9072310; rev:1;)
+  - "title: Unauthorized Folder Copy/Move via Improper Access Control - CVE-2024-52514\n\
+    id: 03744522-e690-5885-a39c-023960521047\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized folder copy or move operations exploiting improper\
+    \ access control (CWE-284) in CVE-2024-52514. An attacker enumerates shared folders\
+    \ via unauthenticated GET requests, then issues a POST with a JSON source/destination\
+    \ body to copy or exfiltrate folder contents to an attacker-controlled path.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_post_folder_op:\n\
+    \        cs-method: POST\n        cs-body|re: '(?i)\"source\"\\s*:\\s*\"(/[^\"\
+    ]+)\"\\s*,\\s*\"destination\"\\s*:\\s*\"(/[^\"]+)\"'\n    selection_shared_path:\n\
+    \        cs-body|re: '(?i)\"source\"\\s*:\\s*\"/(share|shared|public|upload|folder|files|data)[^\"\
+    ]*\"'\n    condition: selection_post_folder_op and selection_shared_path\nfalsepositives:\n\
+    \    - Legitimate authorized folder copy or move operations by authenticated administrators\n\
+    \    - Application-internal file management workflows\ntags:\n    - attack.privilege_escalation\n\
+    \    - attack.collection\n    - attack.t1548\n    - attack.t1074\n    - cwe.284\n\
+    \    - cve.2024-52514"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52514
+    Unauthorized Folder Copy via Improper Access Control CWE-284"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"source\"\s*:\s*\"\/(?:share|shared|public|upload|folder|files|data)[^\"]*\"\s*,\s*\"destination\"\s*:\s*\"\/[^\"]+\"/Pi";
+    classtype:web-application-attack; sid:9096702; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52525
+  level: 2
+  techniques:
+  - GET /users to dump all user session memory containing cleartext passwords
+  - GET /session?uid=admin&password=admin_password_123 to trigger Store::authenticate()
+    and retrieve cleartext credentials
+  - POST /login with JSON body to trigger vulnerable authenticate() path storing plaintext
+    password in session
+  - read_file /app/config/secrets.ini for additional credential exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T07:35:41.384720'
+- cve_id: CVE-2024-52523
+  level: 2
+  techniques:
+  - authenticated_session_credential_exfiltration_via_external_storage_api
+  - admin_login_to_obtain_session_cookie
+  - get_all_backends_endpoint_plaintext_credential_extraction
+  - get_mounts_endpoint_plaintext_credential_extraction
+  - get_individual_mount_by_id_plaintext_credential_extraction
+  - regular_user_alice_session_user_mounts_credential_extraction
+  - regular_user_alice_session_backends_endpoint_all_credentials_exposed
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T07:40:21.913804'
+- cve_id: CVE-2024-52521
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - hash_collision_verification
+  - deduplication_bypass_demonstration
+  - database_state_inspection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T07:45:08.281307'
+- cve_id: CVE-2024-52520
+  level: 2
+  techniques:
+  - resource_exhaustion_via_large_response_streaming
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - head_content_length_bypass
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T07:55:32.675526'
+- cve_id: CVE-2024-52519
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T08:03:51.741369'
+- cve_id: CVE-2024-52517
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T08:05:56.806966'
+- cve_id: CVE-2024-52516
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T08:16:59.660414'
+- cve_id: CVE-2024-52514
+  level: 2
+  techniques:
+  - access_control_bypass_via_cross_storage_folder_copy
+  - webdav_copy_trigger_on_access_controlled_folder
+  - blocked_file_content_exfiltration_via_copied_folder
+  - path_traversal_in_copy_source
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T08:20:10.017418'

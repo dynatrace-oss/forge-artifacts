@@ -1,0 +1,65 @@
+package: pi-hole
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_file_protocol_read
+  - ssrf_http_internal_probe
+  - ssrf_dict_protocol_probe
+  - ssrf_gopher_protocol_attempt
+  - authenticated_api_endpoint_abuse
+  failed_techniques: []
+  payload_hints:
+  - api endpoint /api/gravity/download is vulnerable to SSRF
+  - gopher protocol can be used to interact with internal Redis service
+  - internal Redis service accessible at 127.0.0.1:6379
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via Dangerous URL Scheme in Gravity Download Endpoint - CVE-2024-34361\n\
+    id: e70111a7-f98a-5b26-9fb2-93bd34c2a419\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects Server-Side Request Forgery (SSRF) exploitation targeting\
+    \ CVE-2024-34361.\n  Attackers supply internal/loopback addresses or dangerous\
+    \ URI schemes (gopher, file, dict, ftp)\n  in the url parameter of the /api/gravity/download\
+    \ endpoint to pivot to internal services\n  such as Redis. Successful exploitation\
+    \ allows interaction with internal services\n  (e.g., Redis, memcached) via protocol\
+    \ smuggling.\nlogsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n\
+    \    cs-uri|contains: '/api/gravity/download'\n  selection_dangerous_scheme:\n\
+    \    cs-uri-query|re: '(?i)[?&]url=(gopher|dict|file|ftp|ldap|sftp|tftp|jar|php|data|expect)://'\n\
+    \  selection_internal_ip:\n    cs-uri-query|re: '(?i)[?&]url=https?://(127\\.0\\\
+    .0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001|169\\.254\\.169\\.254|metadata\\\
+    .google\\.internal)'\n  selection_private_range:\n    cs-uri-query|re: '(?i)[?&]url=https?://(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n  condition: selection_endpoint and (selection_dangerous_scheme or selection_internal_ip\
+    \ or selection_private_range)\nfalsepositives:\n  - Legitimate gravity list downloads\
+    \ from internal mirrors (should use HTTPS with external hosts)\n  - Developer\
+    \ testing environments with internal URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-34361\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-34361 SSRF
+    - Dangerous Scheme or Internal Host in Gravity Download URL Parameter"; flow:to_server,established;
+    content:"/api/gravity/download"; http_uri; nocase; pcre:"/[?&]url=(?:gopher|dict|file|ftp|ldap|sftp|tftp|jar|php|data|expect):\/\//Ui";
+    classtype:web-application-attack; sid:9072018; rev:1; reference:cve,2024-34361;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-34361
+  level: 2
+  techniques:
+  - ssrf_file_protocol_read
+  - ssrf_http_internal_probe
+  - ssrf_dict_protocol_probe
+  - ssrf_gopher_protocol_attempt
+  - authenticated_api_endpoint_abuse
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T11:53:35.716023'

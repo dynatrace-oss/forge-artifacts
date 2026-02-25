@@ -1,0 +1,67 @@
+package: jupyterlab-git
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - jupyterlab-git
+  env_requirements: []
+  dockerfile_notes:
+  - Ensure git is installed in the base image for jupyterlab-git
+  - Use python:3.11-slim as base image for jupyterlab-git builds
+  - Order apt-get update and install commands together for caching
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - command_injection_via_shell_command_substitution_in_git_repo_path
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - arbitrary_command_execution_as_root_in_container
+  - environment_variable_dumping
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server version may be exploitable
+  - Git repo path parameter vulnerable to shell command substitution
+  - Container environment allows root command execution
+  - Exfiltration of secrets.ini indicates potential for sensitive data exposure
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-30370 JupyterLab-Git Command Injection via Subshell in cd Argument\n\
+    id: ba0dc072-9e99-5e32-99df-cd44ed77cb07\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects OS command injection attempts targeting CVE-2025-30370\
+    \ in jupyterlab-git.\n  Attackers inject shell subshell expressions ($(...)) or\
+    \ other metacharacters into\n  the 'command' field of the jupyterlab-git API endpoint.\
+    \ The injected payload is\n  executed as root inside a cd argument, enabling arbitrary\
+    \ command execution.\n  Targets the vulnerability class (subshell/metacharacter\
+    \ injection), not a specific payload.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_subshell_cmd:\n    cs-body|re: '(?i)\"command\"\\s*:\\s*\"[^\"]*\\\
+    $\\([^)]*\\)'\n  selection_metachar_cmd:\n    cs-body|re: '(?i)\"command\"\\s*:\\\
+    s*\"[^\"]*[;&|`]\\s*(id|whoami|cat\\s+|ls\\s+|wget\\s+|curl\\s+|bash\\s+|sh\\\
+    s+|nc\\s+|chmod\\s+|python|/etc/|/proc/|/root/|/tmp/)'\n  selection_git_endpoint:\n\
+    \    cs-uri-stem|contains:\n      - '/git/'\n      - '/jupyterlab_git/'\n    \
+    \  - '/api/git/'\n  condition: (selection_subshell_cmd or selection_metachar_cmd)\
+    \ and selection_git_endpoint\nfalsepositives:\n  - Legitimate git commands containing\
+    \ parentheses or special characters in branch/path names\n  - Authorized CI/CD\
+    \ pipelines using jupyterlab-git API\ntags:\n  - attack.execution\n  - attack.t1059.004\n\
+    \  - attack.t1190\n  - cve.CVE-2025-30370\n  - cwe.78"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-30370 JupyterLab-Git
+    Command Injection via Subshell"; flow:to_server,established; content:"/git/";
+    http_uri; nocase; content:"command"; http_client_body; nocase; pcre:"/\"command\"\s*:\s*\"[^\"]*(\$\([^)]*\)|[;&|`]\s*(id|whoami|cat|ls|wget|curl|bash|sh|nc|chmod|python|\/etc\/|\/proc\/|\/tmp\/))/Pi";
+    classtype:web-application-attack; sid:9042624; rev:1; reference:cve,2025-30370;
+    reference:cwe,78;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30370
+  level: 3
+  techniques:
+  - command_injection_via_shell_command_substitution_in_git_repo_path
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - arbitrary_command_execution_as_root_in_container
+  - environment_variable_dumping
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T10:02:08.838070'

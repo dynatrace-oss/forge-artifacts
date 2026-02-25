@@ -1,0 +1,32 @@
+title: CVE-2024-51478 - PHP Application Information Disclosure via Error Leakage
+id: 542b92e6-c765-572f-90ff-65c06a9b25a4
+status: experimental
+level: medium
+description: 'Detects HTTP responses from PHP applications that expose internal file
+  paths and stack traces via unhandled PHP warnings or fatal errors. This pattern
+  is associated with CVE-2024-51478 (CWE-327), where a broken cryptographic or authentication
+  initialization failure causes PHP to emit verbose error output disclosing server
+  internals. Attackers can use this information to map application structure and identify
+  further attack vectors.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_php_error:
+    cs-response-body|re: '(?i)<b>(Warning|Fatal error|Notice|Parse error)<\/b>\s*:'
+  selection_path_leak:
+    cs-response-body|re: (?i)(require_once|include_once|require|include)\s*\([^)]*\.(php|inc)\)
+  selection_internal_path:
+    cs-response-body|re: (?i)in\s+<b>\/[a-z0-9_\-\/]+\.(php|inc)<\/b>\s+on line
+  condition: selection_php_error and (selection_path_leak or selection_internal_path)
+falsepositives:
+- Development or staging environments with display_errors enabled
+- Intentional debug endpoints
+tags:
+- attack.reconnaissance
+- attack.initial_access
+- cwe.327
+- cve.2024-51478
+source: generated
+quality: 1.0

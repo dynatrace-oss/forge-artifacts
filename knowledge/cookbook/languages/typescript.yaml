@@ -1,0 +1,113 @@
+language: typescript
+cwe_category: ''
+tips:
+- id: ts-001
+  phase: generation
+  tip: 'For TypeScript apps, include a tsconfig.json and either compile with tsc before
+    running, or use ts-node directly. Ensure "main" in package.json points to the
+    compiled JS output.
+
+    '
+  confirmed: 3
+- id: ts-002
+  phase: generation
+  tip: Use npm install --force with caution and only when necessary, as it bypasses
+    security checks; instead, try specifying a compatible version range for vulnerable
+    dependencies in package.json.
+  confirmed: 1
+- id: auto-001
+  phase: generation
+  tip: When using npm install --force, ensure that the required package version is
+    available in the npm registry.
+  confirmed: 1
+- id: auto-NNN
+  phase: generation
+  tip: For TypeScript projects, ensure that the tsconfig.json is configured with a
+    supported moduleResolution option, such as 'node16' or 'nodenext', to avoid deprecation
+    warnings and errors.
+  confirmed: 1
+- id: auto-002
+  phase: health
+  tip: For health checks, verify that the endpoint is correctly configured and the
+    server is listening on the expected port.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: For TypeScript applications, specify version ranges for dependencies in package.json
+    instead of fixed versions to avoid npm install failures due to unavailable or
+    incompatible versions.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: For TypeScript projects, ensure all declared dependencies are imported and
+    used in the source code, and that the import paths are correct.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: For Docker-based deployments, ensure that the TERM environment variable is
+    set or configure debconf to use a non-interactive frontend to avoid build failures.
+  confirmed: 1
+- id: auto-006
+  phase: deployment
+  tip: For Docker-based deployments, increase the command timeout or optimize Dockerfile
+    instructions to avoid timeouts during build.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: For TypeScript projects with Docker deployments, verify that the specified
+    package version is available in the npm registry before running npm install.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: For TypeScript projects with Docker deployments, avoid using fixed version
+    numbers for vulnerable dependencies in package.json; instead, specify a compatible
+    version range to ensure availability and compatibility.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: For TypeScript projects with Docker deployments, ensure that vulnerable dependencies
+    are declared in package.json, imported in the application code, and their versions
+    are compatible with the npm registry.
+  confirmed: 1
+- id: auto-010
+  phase: generation
+  tip: For TypeScript projects with Docker deployments using npm install --force,
+    ensure the required vulnerable package version is specified with a compatible
+    version range in package.json.
+  confirmed: 1
+- id: auto-011
+  phase: generation
+  tip: For npm-based projects, run 'npm audit fix' to address known vulnerabilities
+    in dependencies.
+  confirmed: 1
+- id: auto-012
+  phase: generation
+  tip: For TypeScript projects, ensure that the imported package is correctly referenced
+    in the code, matching the 'exports' field in its package.json.
+  confirmed: 1
+- id: auto-013
+  phase: generation
+  tip: For TypeScript projects, ensure that the imported module path matches the actual
+    export in the dependency's package.json.
+  confirmed: 1
+- id: auto-014
+  phase: generation
+  tip: For npm-based projects, specify a compatible version range for dependencies
+    in package.json to avoid 'No matching version found' errors during npm install.
+  confirmed: 1
+- id: auto-015
+  phase: generation
+  tip: For TypeScript projects using Oak, ensure the runtime environment is compatible
+    with Oak's requirements, as Oak may not work under Node.js.
+  confirmed: 1
+- id: auto-016
+  phase: generation
+  tip: For TypeScript projects, verify that the syntax and module loading are compatible
+    with the target Node.js version to avoid 'Unexpected token' errors.
+  confirmed: 1
+- id: auto-017
+  phase: deployment
+  tip: For Docker-based deployments, ensure that required environment variables are
+    set in the Dockerfile or docker-compose configuration to avoid application crashes
+    due to missing variables.
+  confirmed: 1

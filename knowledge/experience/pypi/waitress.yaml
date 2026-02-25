@@ -1,0 +1,62 @@
+package: waitress
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - waitress
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Content-Length header with negative one triggers parse error
+  - HTTP pipelining with invalid first request can smuggle subsequent requests
+  - Race condition in Waitress can be exploited via concurrent requests
+  - Smuggled GET requests can disclose server info
+  - Direct file read possible via crafted input
+  - Waitress processes arbitrary body in smuggled POST requests
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-49768 Waitress HTTP Request Smuggling via Negative Content-Length\n\
+    id: 8a4de116-199c-5f93-8ab1-6e4f78922c8a\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP request smuggling exploitation of CVE-2024-49768\
+    \ against Waitress WSGI servers.\n  The vulnerability is a TOCTOU race condition\
+    \ (CWE-367) combined with HTTP request smuggling\n  (CWE-444) triggered via pipelined\
+    \ requests with a negative or malformed Content-Length header,\n  allowing an\
+    \ attacker to desynchronize the server's request parser and smuggle a second request.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_server:\n    cs-headers|contains:\
+    \ 'waitress'\n  selection_negative_cl:\n    cs-headers|re: 'Content-Length\\s*:\\\
+    s*-[0-9]+'\n  selection_large_padding:\n    cs-bytes|gte: 8000\n    cs-method:\
+    \ 'GET'\n  condition: selection_server and (selection_negative_cl or selection_large_padding)\n\
+    falsepositives:\n  - Legitimate large GET requests to Waitress-backed applications\n\
+    tags:\n  - attack.initial_access\n  - attack.t1190\n  - cwe.367\n  - cwe.444\n\
+    \  - cve.2024-49768"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-49768
+    Waitress HTTP Request Smuggling Negative Content-Length"; flow:to_server,established;
+    content:"waitress"; http_header; nocase; content:"Content-Length"; http_header;
+    nocase; pcre:"/Content-Length\s*:\s*-\d+/Hi"; classtype:web-application-attack;
+    sid:9019688; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49768
+  level: 1
+  techniques:
+  - http_request_smuggling_via_race_condition_cve_2024_49768
+  - invalid_content_length_negative_one_to_trigger_parse_error
+  - exact_recv_bytes_boundary_padding_to_8192_bytes
+  - http_pipelining_with_invalid_first_request
+  - raw_tcp_socket_with_tcp_nodelay
+  - concurrent_threading_to_win_race_window
+  - smuggled_get_info_server_info_disclosure
+  - smuggled_post_echo_arbitrary_body_processing
+  - direct_file_read_of_secrets_ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T04:26:42.167199'

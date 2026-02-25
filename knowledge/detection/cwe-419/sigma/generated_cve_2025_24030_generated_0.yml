@@ -1,0 +1,28 @@
+title: CVE-2025-24030 Envoy Gateway Exposed Admin Interface Access
+id: bf78e55c-cbc0-51a0-bba8-7d3c8b376351
+status: experimental
+level: high
+description: Detects unauthorized access to Envoy Gateway admin endpoints that should
+  not be externally reachable. CVE-2025-24030 involves the admin interface being accessible
+  without authentication, exposing configuration dumps, secrets, cluster info, and
+  server state.
+logsource:
+  category: webserver
+detection:
+  selection_admin_paths:
+    cs-uri-stem|re: ^/admin/(config_dump|stats|clusters|listeners|server_info|certs|runtime|memory|heap_to_file|healthcheck|reset_counters|drain_listeners|quit)
+  selection_stats:
+    cs-uri-stem|startswith: /stats/prometheus
+  condition: selection_admin_paths or selection_stats
+falsepositives:
+- Legitimate internal monitoring systems accessing admin endpoints from trusted networks
+- Health check probes from authorized infrastructure
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1526
+- attack.t1552
+- cve.CVE-2025-24030
+- cwe.419
+source: generated
+quality: 1.0

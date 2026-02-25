@@ -1,0 +1,33 @@
+title: CVE-2024-47616 Pomerium Databroker JWT Authorization Bypass
+id: 3fd3e7c6-eb10-5670-8218-30bfadf4b220
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-47616 in Pomerium, where a service
+  account JWT (containing sub, iat, and exp claims) is incorrectly accepted by the
+  Databroker API, bypassing authorization (CWE-863) and exposing sensitive route and
+  session configuration. Attackers obtain a service account token and use it to query
+  protected Databroker endpoints.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_databroker_api:
+    cs-method: GET
+    cs-uri-stem|re: (?i)/databroker\.(DataBrokerService|v1)/
+  selection_jwt_auth:
+    cs-headers|re: (?i)Authorization:\s*Bearer\s+eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
+  selection_success:
+    sc-status: 200
+    sc-bytes|gte: 500
+  condition: selection_databroker_api and selection_jwt_auth and selection_success
+falsepositives:
+- Legitimate Pomerium internal service-to-service calls using service account tokens
+- Authorized administrative access to the Databroker API
+tags:
+- attack.privilege_escalation
+- attack.t1078
+- cwe.863
+- cve.2024-47616
+source: generated
+quality: 1.0

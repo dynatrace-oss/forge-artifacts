@@ -1,0 +1,77 @@
+package: next
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - next
+  - react
+  - react-dom
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 or compatible version as base image for Next.js
+  - Force install with `--force` may mask dependency issues
+  - Unused dependencies like react-dom should be removed from package.json
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: react-dom. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build="
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nTo address all issues, run:\n  npm\
+    \ audit fix --force\n\nRun `npm audit` for detai"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n   We detected TypeScript in your\
+    \ project and created a tsconfig.json file for"
+  - Health check failed | build=True deploy=True health=False
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n\n2 vulnerabilities (1 moderate,\
+    \ 1 critical)\n\nTo address all issues, run:\n  npm"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - x-middleware-subrequest header injection with repeated middleware name (middleware:middleware:middleware:middleware:middleware)
+  - Next.js middleware authorization bypass via CVE-2025-29927
+  - Protected route access without authentication
+  failed_techniques: []
+  payload_hints:
+  - 307 redirect to /login indicates auth check
+  - 'x-powered-by: Next.js header present on successful requests'
+  - Cache headers observed on successful requests
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-29927 Next.js Middleware Authorization Bypass via x-middleware-subrequest\n\
+    id: 42ed0c7a-f3a5-5910-b552-cae4f2c2aa7f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-29927, a Next.js middleware\
+    \ bypass vulnerability.\n  Attackers inject the internal x-middleware-subrequest\
+    \ header to skip middleware\n  execution (including authentication/authorization\
+    \ checks), gaining unauthorized\n  access to protected routes that would normally\
+    \ redirect to /login.\nlogsource:\n    category: webserver\ndetection:\n    selection:\n\
+    \        cs-headers|contains: 'x-middleware-subrequest'\n    condition: selection\n\
+    falsepositives:\n    - Internal Next.js infrastructure making legitimate subrequest\
+    \ calls (should not originate from external IPs)\ntags:\n    - attack.initial_access\n\
+    \    - attack.defense_evasion\n    - attack.T1190\n    - cve.CVE-2025-29927\n\
+    \    - cwe.285"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-29927
+    Next.js Middleware Authorization Bypass via x-middleware-subrequest Header"; flow:to_server,established;
+    content:"x-middleware-subrequest"; http_header; nocase; classtype:web-application-attack;
+    sid:9011670; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-29927
+  level: 3
+  techniques:
+  - x-middleware-subrequest header injection with repeated middleware name (middleware:middleware:middleware:middleware:middleware)
+  - Next.js middleware authorization bypass via CVE-2025-29927
+  - Protected route access without authentication
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T01:46:37.850221'
+- cve_id: CVE-2024-46982
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T23:13:02.752626'

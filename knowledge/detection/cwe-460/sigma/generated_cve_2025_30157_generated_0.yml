@@ -1,0 +1,42 @@
+title: CVE-2025-30157 WebSocket Upgrade Exception Crash Attempt
+id: 12ed9cab-99c3-59c3-9ecd-366d3ffa16ca
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-30157 (CWE-460 - Improper Cleanup on
+  Thrown Exception) via malformed WebSocket upgrade requests. Attackers send HTTP
+  requests with WebSocket upgrade headers (Upgrade: websocket, Connection: Upgrade)
+  to trigger unhandled exceptions and application crashes. Characteristic indicators
+  include the /websocket-upgrade or /crash-demo endpoints combined with WebSocket
+  protocol upgrade headers.
+
+  '
+logsource:
+  category: webserver
+detection:
+  websocket_upgrade_headers:
+    cs-headers|contains|all:
+    - 'Upgrade: websocket'
+    - 'Connection: Upgrade'
+  websocket_upgrade_path:
+    cs-uri-stem|contains:
+    - /websocket-upgrade
+    - /crash-demo
+  websocket_upgrade_params:
+    cs-uri-query|re: (?i)upstream_code=\d+
+  crash_response:
+    sc-status: 500
+    cs-uri-stem|contains:
+    - /websocket-upgrade
+    - /crash-demo
+  condition: (websocket_upgrade_headers and websocket_upgrade_path) or websocket_upgrade_params
+    or crash_response
+falsepositives:
+- Legitimate WebSocket upgrade requests to supported endpoints
+- Load balancer health checks
+tags:
+- attack.initial_access
+- attack.t1190
+- cve.2025-30157
+- cwe.460
+source: generated
+quality: 1.0

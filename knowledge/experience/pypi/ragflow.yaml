@@ -1,0 +1,112 @@
+package: ragflow
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - ragflow
+  env_requirements: []
+  dockerfile_notes:
+  - Pin flask version to avoid install failures
+  - Unused dependencies (e.g., ragflow-sdk) should be removed from requirements.txt
+  - Use python:3.11-slim as base image for ragflow==0.12.0
+  - Order pip install commands to maximize cache hits
+  - Unused 'requests' dependency detected in requirements.txt
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - insecure_deserialization_pickle_rce
+  - credential_exfiltration_db_password_api_key_admin_token
+  - arbitrary_file_read_etc_passwd_secrets_ini_proc_self_environ
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami
+  - arbitrary_file_read_via_file_protocol_in_web_crawl_url_parameter
+  - credential_exfiltration_from_secrets_ini
+  - environment_variable_exfiltration_via_proc_self_environ
+  - ssrf_probe_via_internal_ip_in_web_crawl
+  - proc_filesystem_enumeration
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential debug mode or insecure config
+  - file:// protocol allowed in web crawl URL parameter
+  - secrets.ini contains sensitive credentials
+  - /proc/self/environ exposes environment variables
+  - SSRF possible via internal IP in web crawl parameter
+  - proc filesystem enumeration successful
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-12433 Python Pickle Deserialization RCE Attempt\nid: 2225a0ee-6abd-58df-a5b1-db9e6f243da0\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2024-12433 \u2014 unsafe Python pickle deserialization\n  in a Werkzeug/Flask\
+    \ application. Attackers POST crafted pickle payloads (protocol\n  bytes \\x80\\\
+    x02\u2013\\x80\\x05) containing posix/system or os/system gadget chains to\n \
+    \ the /exp endpoint to trigger arbitrary code execution. Indicators include pickle\n\
+    \  protocol magic bytes, __reduce__ gadget patterns, and base64-encoded pickle\
+    \ streams.\nlogsource:\n  category: webserver\ndetection:\n  selection_pickle_magic:\n\
+    \    cs-body|contains:\n      - \"__reduce__\"\n      - \"cposix\\nsystem\"\n\
+    \      - \"cos\\nsystem\"\n      - \"csubprocess\\nPopen\"\n      - \"cbuiltins\\\
+    nexec\"\n  selection_pickle_b64:\n    cs-body|re: '(?i)(gAS[VW]|gAJ[VW]|gAN[VW]|gAQ[VW])[A-Za-z0-9+/]{20,}={0,2}'\n\
+    \  selection_target_endpoint:\n    cs-method: POST\n    cs-uri|contains: \"/exp\"\
+    \n    cs-body|re: '(?i)[\\x80][\\x02-\\x05]'\n  condition: selection_pickle_magic\
+    \ or selection_pickle_b64 or selection_target_endpoint\nfalsepositives:\n  - Applications\
+    \ that legitimately accept serialized Python objects (internal APIs only)\n  -\
+    \ Binary file upload endpoints that may contain coincidental byte sequences\n\
+    tags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n  - cwe.502\n\
+    \  - cve.2024-12433"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-12433
+    Python Pickle Deserialization RCE Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:"/exp"; http_uri; pcre:"/[\x80][\x02-\x05](?:c(?:os|posix|subprocess|builtins)\n(?:system|popen|Popen|exec|eval)|.*?__reduce__)/Ps";
+    classtype:web-application-attack; sid:9061734; rev:1; reference:cve,2024-12433;
+    reference:cwe,502;)
+  - "title: CVE-2024-12450 Command Injection and Arbitrary File Read via URI Parameter\n\
+    id: 9050f170-ca46-500a-ad3f-1e79f82b08b3\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-12450, a CWE-77 command injection\
+    \ vulnerability\n  in a Python/Flask application. Attackers inject shell metacharacters\
+    \ or file:// URI\n  schemes into URL parameters to achieve arbitrary file read\
+    \ or command execution.\n  Successful exploitation returns sensitive file contents\
+    \ (e.g., /etc/passwd, credentials)\n  in a JSON \"content\" field. Targets Werkzeug/Flask-based\
+    \ services.\nlogsource:\n  category: webserver\ndetection:\n  selection_file_uri:\n\
+    \    cs-uri-query|re: '(?i)file://[/\\\\]*(etc|proc|var|root|home|app|tmp|usr|bin|sbin|windows)'\n\
+    \  selection_path_traversal:\n    cs-uri-query|re: '(?i)(file:///|%2F%2F%2F|file%3A%2F%2F)[^&\\\
+    s]{1,300}'\n  selection_cmd_injection:\n    cs-uri-query|re: '(?i)[;&|`$()]\\\
+    s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby|env|printenv)'\n\
+    \  selection_proc_read:\n    cs-uri-query|re: '(?i)(\\/proc\\/self\\/|\\/proc\\\
+    /[0-9]+\\/)(fd|environ|cmdline|maps|mem)'\n  condition: selection_file_uri or\
+    \ selection_path_traversal or selection_cmd_injection or selection_proc_read\n\
+    falsepositives:\n  - Legitimate administrative tools that accept file:// URIs\n\
+    \  - Automated security scanners probing for this vulnerability\ntags:\n  - attack.execution\n\
+    \  - attack.t1059\n  - attack.t1059.004\n  - attack.t1083\n  - cwe.77\n  - cve.2024-12450"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-12450
+    CWE-77 Command Injection or File URI Injection Attempt"; flow:to_server,established;
+    pcre:"/(?:file%3A%2F%2F|file:\/\/\/|[;&|`$()]\s*(?:id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|env)|\/proc\/self\/(?:fd|environ|cmdline)|\/etc\/(?:passwd|shadow|hosts|cron)|\/root\/|\/home\/[^\/]+\.)/Ui";
+    classtype:web-application-attack; sid:9042465; rev:1; reference:cve,2024-12450;
+    reference:cwe,77;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-12433
+  level: 3
+  techniques:
+  - insecure_deserialization_pickle_rce
+  - credential_exfiltration_db_password_api_key_admin_token
+  - arbitrary_file_read_etc_passwd_secrets_ini_proc_self_environ
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T05:43:59.816316'
+- cve_id: CVE-2024-12450
+  level: 2
+  techniques:
+  - arbitrary_file_read_via_file_protocol_in_web_crawl_url_parameter
+  - credential_exfiltration_from_secrets_ini
+  - environment_variable_exfiltration_via_proc_self_environ
+  - ssrf_probe_via_internal_ip_in_web_crawl
+  - proc_filesystem_enumeration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T06:49:42.884676'

@@ -1,0 +1,59 @@
+package: github.com/gouniverse/cms
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_alias_parameter
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-8572 Reflected XSS via URI Path Alias (CWE-79)\nid: 2013f64e-a183-551e-b7f4-7c3eb6f563f2\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-8572,\
+    \ a reflected Cross-Site Scripting vulnerability\n  where user-supplied URI path\
+    \ segments (page aliases/slugs) are reflected unsanitised\n  into HTML error responses.\
+    \ Attackers inject script tags, JavaScript URIs, or HTML\n  event handlers into\
+    \ the path, which are echoed back in the response body without\n  encoding. Covers\
+    \ raw and URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_script_tag_uri:\n    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n    cs-uri|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_data_uri:\n    cs-uri|re: '(?i)<[^>]+\\s+(src|href)\\s*=\\s*[\"\\\
+    x27]?\\s*data\\s*:'\n  condition: selection_script_tag_uri or selection_event_handler_uri\
+    \ or selection_javascript_uri or selection_data_uri\nfalsepositives:\n  - Security\
+    \ scanners performing XSS probing\n  - Legitimate rich-text content submitted\
+    \ in URL slugs\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-8572"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-8572
+    Reflected XSS via URI Path Alias (CWE-79)"; flow:to_server,established; pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript|javascript%3A)/Ui";
+    classtype:web-application-attack; sid:9049152; rev:1; reference:cve,2024-8572;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-8572
+  level: 2
+  techniques:
+  - reflected_xss_via_alias_parameter
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T21:41:41.743690'

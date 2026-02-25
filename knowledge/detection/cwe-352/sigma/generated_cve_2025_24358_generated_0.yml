@@ -1,0 +1,41 @@
+title: CVE-2025-24358 CSRF Bypass in Gorilla-Based Web Application
+id: 6a97b958-0fb5-51c1-bc8c-4a6b1504fdbc
+status: experimental
+level: high
+description: 'Detects Cross-Site Request Forgery (CSRF) exploitation matching CVE-2025-24358.
+  A forged POST request is submitted to a Gorilla-framework web application carrying
+  a gorilla.csrf.Token form field but without a matching Origin or Referer header,
+  indicating a cross-origin forged submission. The application processes the request
+  and returns a JSON success response, confirming CSRF protection is absent or bypassable.
+  Matches CWE-352 pattern: state-changing POST lacking valid same-origin validation.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+  selection_gorilla_csrf:
+    cs-body|contains: gorilla.csrf.Token
+  filter_valid_origin:
+    cs-headers|re: (?i)origin:\s*https?://(?:localhost|127\.0\.0\.1|[a-z0-9\-]+\.yourdomain\.com)
+  filter_valid_referer:
+    cs-headers|re: (?i)referer:\s*https?://(?:localhost|127\.0\.0\.1|[a-z0-9\-]+\.yourdomain\.com)
+  filter_csrf_header:
+    cs-headers|contains:
+    - X-CSRF-Token
+    - X-CSRFToken
+  condition: (selection_method and selection_gorilla_csrf) and not (filter_valid_origin
+    or filter_valid_referer or filter_csrf_header)
+falsepositives:
+- Legitimate same-origin POST requests where Origin/Referer headers are stripped by
+  proxies
+- API clients using Bearer/JWT token authentication instead of CSRF tokens
+- Internal service-to-service calls without browser-based CSRF requirements
+tags:
+- attack.initial_access
+- attack.t1189
+- cwe.352
+- cve.2025-24358
+source: generated
+quality: 1.0

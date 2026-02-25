@@ -1,0 +1,69 @@
+package: happy-dom
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - happy-dom
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - backtick_injection_js_template_literal
+  - script_src_url_injection
+  - happy_dom_syncfetchscriptbuilder_rce
+  - child_process_execfilesync_code_injection
+  - url_parameter_injection
+  failed_techniques: []
+  payload_hints:
+  - Express server likely vulnerable to injection via URL params
+  - happy-dom's SyncFetchScriptBuilder allows RCE
+  - x-powered-by header indicates potential Node.js/Express
+  - Successful RCE via child_process.execFileSync injection
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-51757 happy-dom SyncFetch Template Literal Code Injection\nid:\
+    \ fdb461e0-5d51-5278-bc71-04984f5b916e\nstatus: experimental\nlevel: critical\n\
+    description: Detects exploitation of CVE-2024-51757, a server-side code injection\
+    \ vulnerability in happy-dom's SyncFetchScriptBuilder. Attackers supply a URL\
+    \ containing backtick template literal expressions (e.g. `+require('child_process').execSync('cmd')+`)\
+    \ that are evaluated as JavaScript by the Node.js runtime, achieving arbitrary\
+    \ command execution. Covers CWE-94 (code injection) and CWE-79 (XSS via template\
+    \ literal escape) attack vectors.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_template_exec_uri:\n    cs-uri-query|re: '(?i)`[^`]*\\+?\\s*(require\\\
+    s*\\(|eval\\s*\\(|Function\\s*\\(|process\\.binding|execSync|spawnSync|child_process)'\n\
+    \  selection_template_exec_body:\n    cs-body|re: '(?i)`[^`]*\\+?\\s*(require\\\
+    s*\\(|eval\\s*\\(|Function\\s*\\(|process\\.binding|execSync|spawnSync|child_process)'\n\
+    \  selection_url_param_template_uri:\n    cs-uri-query|re: '(?i)(url|href|src|link|fetch|endpoint)=[^&]*`[^`]*\\\
+    $\\{[^}]*(require|process|eval|exec)'\n  selection_url_param_template_body:\n\
+    \    cs-body|re: '(?i)(url|href|src|link|fetch|endpoint)=[^&]*`[^`]*\\$\\{[^}]*(require|process|eval|exec)'\n\
+    \  condition: selection_template_exec_uri or selection_template_exec_body or selection_url_param_template_uri\
+    \ or selection_url_param_template_body\nfalsepositives:\n  - Legitimate Node.js\
+    \ code submitted via developer tools or code editor APIs\n  - Security scanners\
+    \ probing Node.js template literal injection\ntags:\n  - attack.execution\n  -\
+    \ attack.initial_access\n  - attack.t1059.007\n  - attack.t1190\n  - cve.CVE-2024-51757\n\
+    \  - cwe.94\n  - cwe.79\nreferences:\n  - https://github.com/capricorn86/happy-dom/security/advisories"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-51757
+    happy-dom SyncFetch Template Literal Code Injection Attempt"; flow:to_server,established;
+    pcre:"/`[^`]*\+?\s*(require\s*\x28\s*['\"]child_process['\"]|execSync\s*\x28|spawnSync\s*\x28|child_process|process\.binding|eval\s*\x28|Function\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9075781; rev:1; reference:cve,2024-51757;
+    reference:cwe,94; reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-51757
+  level: 2
+  techniques:
+  - backtick_injection_js_template_literal
+  - script_src_url_injection
+  - happy_dom_syncfetchscriptbuilder_rce
+  - child_process_execfilesync_code_injection
+  - url_parameter_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:37:35.943176'

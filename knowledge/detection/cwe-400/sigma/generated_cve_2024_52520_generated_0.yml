@@ -1,0 +1,35 @@
+title: CVE-2024-52520 Resource Exhaustion via Unbounded URL Fetch (SSRF-DoS)
+id: cac006fe-588a-56d1-8d6d-45218de6198f
+status: experimental
+level: high
+description: "Detects exploitation of CVE-2024-52520 \u2014 a resource exhaustion\
+  \ vulnerability where an attacker supplies an external URL to a server-side link-resolution\
+  \ endpoint (e.g. /resolve-link). The server performs an unbounded GET fetch against\
+  \ an attacker-controlled host that omits Content-Length on HEAD but streams a massive\
+  \ response body, exhausting server memory/CPU (CWE-400).\n"
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-method: GET
+    cs-uri|re: (?i)(resolve[-_]?link|fetch[-_]?url|preview|link[-_]?check|url[-_]?fetch|open[-_]?graph|og[-_]?fetch)\b
+  selection_external_url:
+    cs-uri|re: (?i)[?&]url=https?://
+  selection_private_bypass:
+    cs-uri|re: (?i)[?&]url=https?://(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|127\.|0\.0\.0\.0|localhost|::1)
+  selection_error_response:
+    sc-status: 500
+    cs-uri|re: (?i)(resolve[-_]?link|fetch[-_]?url|preview|link[-_]?check|url[-_]?fetch)
+  condition: (selection_endpoint and selection_external_url) or selection_private_bypass
+    or selection_error_response
+falsepositives:
+- Legitimate link-preview or Open Graph metadata fetching services
+- Monitoring probes that check external URL availability
+tags:
+- attack.impact
+- attack.t1499
+- attack.t1499.002
+- cwe.400
+- cve.2024-52520
+source: generated
+quality: 1.0

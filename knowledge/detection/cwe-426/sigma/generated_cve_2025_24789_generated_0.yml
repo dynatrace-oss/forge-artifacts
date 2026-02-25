@@ -1,0 +1,66 @@
+title: CVE-2025-24789 Snowflake JDBC PATH Hijacking via Malicious xdg-open
+id: a92e9d7b-d590-5a54-846b-775c745937bd
+status: experimental
+level: high
+description: 'Detects PATH hijacking exploitation of CVE-2025-24789 in the Snowflake
+  JDBC driver. An attacker writes a malicious xdg-open (or similar trusted binary)
+  to a user-writable directory that appears earlier in $PATH than the legitimate binary,
+  causing the JDBC driver to execute attacker-controlled code when it invokes xdg-open
+  for browser-based SSO flows.
+
+  '
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection_malicious_xdg:
+    Image|endswith:
+    - /xdg-open
+    - /xdg-email
+    - /xdg-mime
+    CurrentDirectory|contains:
+    - /tmp/
+    - /var/tmp/
+    - /dev/shm/
+    - /home/
+    - /usr/local/bin/
+  selection_suspicious_parent:
+    ParentImage|contains:
+    - java
+    - snowflake
+    Image|endswith:
+    - /xdg-open
+    - /xdg-email
+    - /xdg-mime
+  selection_hijack_write:
+    Image|endswith:
+    - /bash
+    - /sh
+    - /python3
+    - /python
+    CommandLine|re: (?i)(xdg-open|xdg-email|xdg-mime)\s*(>|tee|install|cp|mv|chmod)
+  selection_recon_after_xdg:
+    ParentImage|endswith:
+    - /xdg-open
+    - /xdg-email
+    Image|endswith:
+    - /id
+    - /whoami
+    - /cat
+    - /curl
+    - /wget
+    - /bash
+    - /sh
+  condition: selection_malicious_xdg or selection_suspicious_parent or selection_hijack_write
+    or selection_recon_after_xdg
+falsepositives:
+- Legitimate xdg-open invocations from Java-based desktop applications
+- System administrators writing wrapper scripts for xdg utilities
+tags:
+- attack.persistence
+- attack.privilege_escalation
+- attack.t1574.007
+- cwe.426
+- cve.2025-24789
+source: generated
+quality: 1.0

@@ -1,0 +1,35 @@
+package: nilsonlazarin/wegia
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  - file_read
+  - log_analysis
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-22133
+  level: 0
+  techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  - file_read
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T15:35:02.984541'

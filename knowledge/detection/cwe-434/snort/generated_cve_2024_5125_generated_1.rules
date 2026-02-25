@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-5125-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5125 LoLLMS WebUI Unrestricted SVG Upload Attempt"; flow:to_server,established; content:"POST"; http_method; content:".svg"; http_uri; pcre:"/Content-Disposition\s*:[^\r\n]*filename\s*=\s*[^\r\n]*\.svgz?/Pi"; classtype:web-application-attack; sid:9047213; rev:1;)

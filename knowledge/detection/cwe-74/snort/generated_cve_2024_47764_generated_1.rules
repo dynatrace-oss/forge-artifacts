@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-47764-generated-1
+# quality: 1.0
+alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-47764 Cookie Header Injection - Injected Directives in Set-Cookie"; flow:to_client,established; content:"Set-Cookie|3a 20|"; http_header; pcre:"/Set-Cookie\s*:\s*[^=]+=(?:[^;]*);[^\r\n]*;\s*(?:HttpOnly|Secure|SameSite|Path)\s*=[^\r\n]*;\s*(?:HttpOnly|Secure|SameSite|Path)/Hi"; classtype:web-application-attack; sid:9081278; rev:1;)

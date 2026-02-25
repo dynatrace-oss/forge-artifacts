@@ -1,0 +1,23 @@
+title: Code Injection via Interpreter Process
+id: forge-cwe94-host-001
+status: experimental
+level: high
+description: Detects suspicious interpreter execution from web application context
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains:
+      - "python -c 'import os"
+      - "python3 -c 'import os"
+      - "node -e 'require("
+      - "ruby -e 'system("
+      - "perl -e 'system("
+  condition: selection
+falsepositives:
+  - Legitimate one-liner scripts
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.94

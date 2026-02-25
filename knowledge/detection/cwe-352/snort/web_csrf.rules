@@ -1,0 +1,1 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-352 Potential CSRF - POST without Referer"; flow:to_server,established; content:"POST"; http_method; content:!"Referer"; http_header; classtype:web-application-attack; sid:9000070; rev:1; reference:cwe,352;)

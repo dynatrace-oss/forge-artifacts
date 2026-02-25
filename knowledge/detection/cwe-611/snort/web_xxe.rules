@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-611 XXE - DOCTYPE ENTITY"; flow:to_server,established; content:"<!ENTITY"; nocase; http_client_body; classtype:web-application-attack; sid:9000080; rev:1; reference:cwe,611;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-611 XXE - SYSTEM file"; flow:to_server,established; content:"SYSTEM"; nocase; http_client_body; content:"file://"; nocase; http_client_body; classtype:web-application-attack; sid:9000081; rev:1; reference:cwe,611;)

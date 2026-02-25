@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-42485-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42485 Filament Excel Path Traversal Arbitrary File Read"; flow:to_server,established; content:"/filament-excel/"; http_uri; pcre:"/\/filament-excel\/[^\s]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui"; classtype:web-application-attack; sid:9031051; rev:1; reference:cve,2024-42485; reference:cwe,22;)

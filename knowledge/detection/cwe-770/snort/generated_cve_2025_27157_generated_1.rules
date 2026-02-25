@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27157-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-27157 Missing Rate Limit Auth Setup Endpoint Abuse Attempt"; flow:to_server,established; content:"PUT"; http_method; content:"/auth/setup"; http_uri; nocase; pcre:"/\x22user\x22\s*:\s*\{[^\}]*\x22email\x22\s*:\s*\x22[^\x22@]+@[^\x22]+\x22/P"; classtype:attempted-dos; reference:cve,2025-27157; sid:9027157; rev:1;)

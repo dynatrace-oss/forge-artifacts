@@ -1,0 +1,35 @@
+package: github.com/consensys/gnark
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - gnark package exposes /health endpoint
+  - file read possible via path traversal
+  - command execution achievable through exploit script
+  - gnark installation path contains marshal.go
+  - go.mod file found in /app/ directory
+  - go binary located via 'which go' or in /usr/local/go/bin
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-50354
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T04:56:12.398150'

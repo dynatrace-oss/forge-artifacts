@@ -1,0 +1,63 @@
+package: symfony/validator
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - symfony/validator
+  - symfony/translation
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Trailing newline bypasses regex validation
+  - Email validator can be bypassed
+  - Date validator is vulnerable to bypass
+  - URL validator can be circumvented
+  - Regex constraints can be evaded
+  - Version fingerprinting successful
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-50343 Symfony Validator Regex Bypass via Trailing Newline\nid:\
+    \ 3f9308e4-594e-58de-b899-a55c96cd1ddb\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-50343, a Symfony symfony/validator regex\
+    \ bypass\n  (CWE-20). Affected versions (e.g. 6.4.10) fail to strip or reject\
+    \ trailing newline\n  characters (\\n / %0a) from validated input fields (email,\
+    \ date, URL, etc.), allowing\n  attackers to bypass regex-based constraints by\
+    \ appending a newline. Detection targets\n  HTTP requests whose body or query\
+    \ string contains a validated field value followed\n  by a raw or URL-encoded\
+    \ newline character.\nlogsource:\n  category: webserver\ndetection:\n  selection_body_newline_bypass:\n\
+    \    cs-method:\n      - POST\n      - PUT\n      - PATCH\n    cs-body|re: '(?i)(email|date|url|phone|username|value|input)\\\
+    s*[=:]\\s*[^\\s&\"'']+(%0[aA]|\\\\n|\\x0a)'\n  selection_query_newline_bypass:\n\
+    \    cs-uri-query|re: '(?i)(email|date|url|phone|username|value|input)=[^&]*(%0[aA]|\\\
+    \\n)'\n  condition: selection_body_newline_bypass or selection_query_newline_bypass\n\
+    falsepositives:\n  - Legitimate multiline form submissions where newlines are\
+    \ intentionally part of textarea fields\n  - API clients that URL-encode newlines\
+    \ in non-validated free-text fields\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - cwe.20\n  - cve.2024-50343"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-50343
+    Symfony Validator Trailing Newline Bypass Attempt"; flow:to_server,established;
+    pcre:"/(?:email|date|url|phone|username|value|input)\s*[=:]\s*[^\s&\"']+(?:%0[aA]|\x0a)/Pi";
+    classtype:web-application-attack; sid:9022381; rev:1; reference:cve,2024-50343;
+    reference:cwe,20;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-50343
+  level: 1
+  techniques:
+  - regex_dollar_anchor_bypass_via_trailing_newline
+  - email_validator_bypass
+  - date_validator_bypass
+  - url_validator_bypass
+  - regex_constraint_bypass
+  - version_fingerprinting
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:48:46.271813'

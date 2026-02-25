@@ -1,0 +1,54 @@
+package: github.com/theupdateframework/go-tuf/v2
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Demo endpoint vulnerable to non-deterministic map iteration
+  - Repeated invocations reveal delegation order inconsistencies
+  - Terminating role order can be exploited for supply chain bypass
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47534 go-tuf Non-Deterministic Delegation Order Race Condition\n\
+    id: 2e094ccc-20ea-547f-8291-a37e07c72e1c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-47534 in go-tuf v2.0.0 where\
+    \ GetRolesForTarget\n  returns a map[string]bool causing non-deterministic TUF\
+    \ delegation order (CWE-362).\n  Attackers can abuse the race condition to influence\
+    \ which delegated role is evaluated,\n  potentially bypassing trust verification.\
+    \ Indicators include JSON responses exposing\n  delegation ordering anomalies\
+    \ or probing of vuln-demo/delegation endpoints.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_endpoint:\n    cs-uri-stem|contains:\n      - '/vuln-demo'\n\
+    \      - '/delegation'\n      - '/roles'\n      - '/tuf'\n  selection_body_race:\n\
+    \    cs-body|re: '(?i)(non.?deterministic|delegation.order|GetRolesForTarget|map\\\
+    [string\\]bool|expected_order|RoleResult)'\n  selection_response_race:\n    sc-body|re:\
+    \ '(?i)(non.?deterministic|delegation.order|GetRolesForTarget|expected_order|RoleResult|roles.list)'\n\
+    \  condition: selection_endpoint or selection_body_race or selection_response_race\n\
+    falsepositives:\n  - Legitimate TUF client libraries querying delegation metadata\n\
+    \  - Internal health-check or debug endpoints exposing role state\ntags:\n  -\
+    \ attack.defense_evasion\n  - attack.t1562\n  - cve.2024-47534\n  - cwe.362"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47534 go-tuf
+    Non-Deterministic TUF Delegation Race Condition Probe"; flow:to_server,established;
+    content:"/vuln-demo"; http_uri; nocase; classtype:web-application-attack; sid:9028826;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47534
+  level: 1
+  techniques:
+  - non_deterministic_map_iteration_exploitation_via_vuln_demo_endpoint
+  - repeated_invocation_to_demonstrate_delegation_order_inconsistency
+  - terminating_role_wrong_order_supply_chain_bypass_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T00:28:40.555389'

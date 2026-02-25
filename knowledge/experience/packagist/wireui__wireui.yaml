@@ -1,0 +1,103 @@
+package: wireui/wireui
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - wireui/wireui
+  - laravel/framework
+  - illuminate/http
+  - illuminate/routing
+  - illuminate/view
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Webshell creation attempt in /tmp directory
+  - Reflected XSS via label parameter in /wireui/button endpoint
+  - img onerror event handler XSS
+  - SVG onload XSS
+  - script tag injection
+  - Cookie exfiltration payload
+  - Keylogger injection
+  - DOM manipulation/fake login form injection
+  - BeEF hook injection
+  - Multi-parameter XSS (color, icon, rightIcon, size)
+  - 'Script tag injection: <script>alert(1)</script>'
+  - 'Event handler injection: <img src=x onerror=alert(document.domain)>'
+  - 'SVG onload injection: <svg onload=alert(1)>'
+  - Session cookie exfiltration via document.cookie
+  - HTML injection for page content manipulation
+  - JavaScript redirect for phishing
+  - Keylogger injection via addEventListener
+  - DOM-based credential harvesting form injection
+  - localStorage/sessionStorage exfiltration
+  - BeEF browser hook injection
+  failed_techniques: []
+  payload_hints:
+  - Inject raw PHP tags (<?php ... ?>) into label to force execution during Blade
+    template compilation
+  - Writable /tmp allows writing artifacts or webshells; try creating small probe
+    files there first
+  - Reading composer.json via payloads reveals package versions to map further vulnerable
+    dependencies
+  - Audit WireUI components for raw Blade echoes (e.g., {!! $var !!}) as a likely
+    root cause
+  - Start with short function calls (id, whoami, env) in label to confirm RCE before
+    larger payloads
+  - Server returns HTTP 200 for payload execution attempts, indicating lack of server-side
+    blocking
+  - If label is filtered, test alternate injectable params (color, size) as backup
+    server-side sinks
+  - /wireui/button endpoint vulnerable to multi-param XSS (label, color, size)
+  - Lack of CSP enables XSS exploitation
+  - Server-side Blade rendering executes injected PHP
+  - Inject raw PHP tags (<?php ... ?>) into label for RCE
+  - Use short function calls (id, whoami) in label to confirm RCE
+  - 'Alternate injectable params: color, size if label is filtered'
+  - HTTP 200 response indicates lack of server-side blocking
+  - Writable /tmp allows writing artifacts or webshells
+  - /wireui/button endpoint vulnerable to multi-param XSS
+  - Inject raw PHP tags into label for RCE
+  - Use short function calls in label to confirm RCE
+  - 'Alternate injectable params: color, size'
+  - Inject <?php ... ?> into label for RCE via Blade rendering
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45803 WireUI Cross-Site Scripting Attempt\nid: c837f082-360a-5178-b960-13493c2624d3\n\
+    status: experimental\nlevel: high\ndescription: Detects XSS exploitation attempts\
+    \ targeting WireUI components (CVE-2024-45803). WireUI is a Laravel/Livewire UI\
+    \ component library; this CVE allows injection of unsanitized HTML attributes\
+    \ or script content via component parameters rendered server-side.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_script_uri:\n        cs-uri-query|re:\
+    \ '(?i)(<script[\\s>]|javascript\\s*:|on(error|load|focus|click|mouseover|input|keyup|keydown)\\\
+    s*=)'\n    selection_script_body:\n        cs-body|re: '(?i)(<script[\\s>]|javascript\\\
+    s*:|on(error|load|focus|click|mouseover|input|keyup|keydown)\\s*=|document\\.cookie|\\\
+    .innerHTML\\s*=)'\n    selection_wireui_context:\n        cs-uri-stem|contains:\n\
+    \            - '/wireui/'\n            - '/livewire/'\n            - '/components/'\n\
+    \    condition: (selection_script_uri or selection_script_body) and selection_wireui_context\n\
+    falsepositives:\n    - Legitimate rich-text editor submissions containing HTML\n\
+    \    - Security scanners performing XSS probing\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1189\n    - attack.t1059.007\n    - cve.2024-45803\n    - cwe.79"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45803
+    WireUI XSS Injection Attempt"; flow:to_server,established; content:"/"; http_uri;
+    pcre:"/(?:<script[\s>]|javascript\s*:|on(?:error|load|focus|click|mouseover|input|keyup|keydown)\s*=)/Ui";
+    classtype:web-application-attack; sid:9088748; rev:1; reference:cve,2024-45803;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45803
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:12:46.496246'

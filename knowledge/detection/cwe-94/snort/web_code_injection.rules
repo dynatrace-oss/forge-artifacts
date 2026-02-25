@@ -1,0 +1,1 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-94 Code Injection - eval/exec"; flow:to_server,established; content:"/"; http_uri; pcre:"/(eval|exec|compile|__import__)\s*\(/i"; classtype:web-application-attack; sid:9000040; rev:1; reference:cwe,94;)

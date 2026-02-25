@@ -1,0 +1,41 @@
+title: CVE-2024-52803 LlamaFactory Training API Command Injection (CWE-79/CWE-78)
+id: 765abc0e-58c1-548b-b9e3-afe04750fa9f
+status: experimental
+level: critical
+description: 'Detects exploitation of CVE-2024-52803, a command injection vulnerability
+  in the LlamaFactory training API (Werkzeug/Python). Attackers inject shell metacharacters
+  (semicolons, pipes, redirects, comment markers) into training parameters such as
+  model_name_or_path or output_dir that are passed unsanitised to a shell command.
+  The response body echoes the constructed command string, enabling OS command execution
+  as root. Covers GET and POST requests to LlamaFactory training/run endpoints.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_shell_metachar_uri:
+    cs-uri-query|re: (?i)(model_name_or_path|output_dir|dataset|template|finetuning_type)[^&]*[;|`&$><!]
+  selection_shell_metachar_body:
+    cs-body|re: (?i)(model_name_or_path|output_dir|dataset|template|finetuning_type)[^&"]*[;|`&$><!]
+  selection_cmd_injection_recon:
+    cs-uri-query|re: (?i)(;|\||`|>)\s*(id|whoami|uname|cat\s+/etc|ls\s+/|wget|curl|nc|bash|sh|python|perl)\b
+  selection_cmd_injection_body:
+    cs-body|re: (?i)(;|\||`|>)\s*(id|whoami|uname|cat\s+/etc|ls\s+/|wget|curl|nc|bash|sh|python|perl)\b
+  selection_comment_bypass:
+    cs-uri-query|re: (?i)(model_name_or_path|output_dir)[^&]*#\s*--
+  selection_comment_bypass_body:
+    cs-body|re: (?i)(model_name_or_path|output_dir)[^&"]*#\s*--
+  condition: selection_shell_metachar_uri or selection_shell_metachar_body or selection_cmd_injection_recon
+    or selection_cmd_injection_body or selection_comment_bypass or selection_comment_bypass_body
+falsepositives:
+- Legitimate LlamaFactory training jobs with unusual model paths
+- Security scanners probing ML training API endpoints
+tags:
+- attack.execution
+- attack.t1059.004
+- attack.t1190
+- cwe.79
+- cwe.78
+- cve.2024-52803
+source: generated
+quality: 1.0

@@ -1,0 +1,37 @@
+package: graphql-ruby
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - graphql
+  - json
+  - webrick
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'graphql-ruby' is not declared in Gemfile.\
+    \ You MUST add it as a gem dependency. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-27407
+  level: 0
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T18:04:20.760052'

@@ -1,0 +1,59 @@
+package: windmill
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.75-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Add 'windmill' to Cargo.toml as a dependency.
+  - Use rust:1.75-slim or later as base image.
+  - Copy Cargo.toml before src/ for Docker caching.
+  - Rebuild after copying src/ to include latest code.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - brute_force_credential_attack_via_unrestricted_login_attempts_cwe_307
+  - token_enumeration_via_bearer_header_brute_force
+  - credential_exfiltration_via_successful_authentication_after_brute_force
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-8462 Brute Force Authentication - No Account Lockout (CWE-307)\n\
+    id: e9b49086-67c4-57b8-8e89-1f3f109bd38c\nstatus: experimental\nlevel: high\n\
+    description: Detects brute-force credential stuffing attempts against services\
+    \ vulnerable to CVE-2024-8462 (CWE-307 - Improper Restriction of Excessive Authentication\
+    \ Attempts). The vulnerability allows unlimited login attempts without lockout,\
+    \ enabling password guessing attacks. Looks for repeated POST requests to authentication\
+    \ endpoints with JSON credential bodies returning HTTP 401 or 403 responses.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_method:\n    cs-method:\
+    \ POST\n  selection_auth_path:\n    cs-uri|re: '(?i)\\/(login|auth|signin|session|token|api\\\
+    /auth|api\\/login)'\n  selection_json_creds:\n    cs-body|re: '(?i)\"(username|user|email|login)\"\
+    \\s*:\\s*\"[^\"]{1,64}\"\\s*,\\s*\"(password|pass|passwd|secret)\"\\s*:\\s*\"\
+    [^\"]{1,128}\"'\n  selection_failed:\n    sc-status:\n      - 401\n      - 403\n\
+    \  condition: selection_method and selection_auth_path and selection_json_creds\
+    \ and selection_failed\nfalsepositives:\n  - Legitimate users mistyping passwords\
+    \ at low frequency\n  - Automated integration tests against staging environments\n\
+    tags:\n  - attack.credential_access\n  - attack.t1110\n  - attack.t1110.001\n\
+    \  - cve.2024-8462\n  - cwe.307"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-8462 Brute
+    Force Auth Attempt - CWE-307 No Lockout"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(login|auth|signin|session|token)(\/|$)/Ui"; http_uri; pcre:"/\"(username|user|email|login)\"\s*:\s*\"[^\"]{1,64}\"\s*,\s*\"(password|pass|passwd|secret)\"\s*:\s*\"[^\"]{1,128}\"/Pi";
+    http_client_body; threshold:type threshold, track by_src, count 5, seconds 60;
+    classtype:attempted-user; sid:9033724; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-8462
+  level: 2
+  techniques:
+  - brute_force_credential_attack_via_unrestricted_login_attempts_cwe_307
+  - token_enumeration_via_bearer_header_brute_force
+  - credential_exfiltration_via_successful_authentication_after_brute_force
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T21:33:36.657679'

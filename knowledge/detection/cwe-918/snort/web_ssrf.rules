@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-918 SSRF - Internal IP in Parameter"; flow:to_server,established; content:"/"; http_uri; pcre:"/(127\.0\.0\.1|localhost|169\.254\.169\.254|0\.0\.0\.0)/i"; classtype:web-application-attack; sid:9000060; rev:1; reference:cwe,918;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-918 SSRF - file protocol"; flow:to_server,established; content:"file://"; nocase; http_uri; classtype:web-application-attack; sid:9000061; rev:1; reference:cwe,918;)

@@ -1,0 +1,126 @@
+package: github.com/redis/go-redis/v9
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - go-redis v9.7.0-beta.1 is vulnerable to out-of-order response injection via stale
+    SETINFO +OK
+  - CLIENT SETINFO pipeline timeout can cause unread data in TCP buffer
+  - SETINFO response delay can trigger timeout in go-redis
+  - Lower ClientOptions.ReadTimeout and PoolTimeout so connections are returned while
+    server SETINFO reply remains unread
+  - After issuing CLIENT SETINFO, pipeline an identifiable command (ECHO 'tag') to
+    detect if a late +OK is consumed out-of-order
+  - Use the /test-timeout endpoint repeatedly to force timeouts and increase probability
+    of pooled connections with unread buffers
+  - Create a mock Redis that delays +OK for SETINFO to produce reproducible stale
+    bytes for testing and exploitation
+  - Run a TCP proxy that can replay or inject delayed SETINFO responses into other
+    client streams to induce desync
+  - Detect misalignment by sending sequenced, tagged commands and checking for tag
+    values in unexpected responses
+  - Queue harmless pipelined commands after SETINFO; verify response mismatch as confirmation
+    before injecting payloads
+  - Use network timing (delay handshakes or accept) to provoke reconnects that reuse
+    sockets with unread TCP data
+  - Monitor responses for logical value mismatches (wrong reply for command) rather
+    than transport errors as desync indicators
+  - Combine TCP proxy replay with targeted endpoints (/vuln, /vuln-pipeline) to escalate
+    from desync to observable response injection
+  - Pipelining identifiable commands (e.g., ECHO 'tag') can detect out-of-order responses
+  - Lowering ClientOptions.ReadTimeout and PoolTimeout increases likelihood of connections
+    with unread buffers
+  - CLIENT SETINFO with delayed +OK can cause stale bytes in TCP buffer
+  - Forcing timeouts via /test-timeout endpoint increases probability of pooled connections
+    with unread data
+  - Monitoring for logical value mismatches can indicate desync
+  - TCP proxy replay with targeted endpoints can escalate desync to response injection
+  - Queuing harmless commands after SETINFO can verify response mismatch
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-29923 go-redis CLIENT SETINFO Pipeline Response Desynchronization\n\
+    id: 14d5a363-e136-5ca6-aa6d-b2ac7c3c4f16\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-29923 in github.com/redis/go-redis/v9\
+    \ where\n  CLIENT SETINFO times out during connection establishment, causing pipeline\n\
+    \  responses to arrive out of order (improper input validation / response\n  desynchronization).\
+    \ Indicators include HTTP 500 responses referencing CLIENT\n  SETINFO timeout\
+    \ errors and application-level Redis connection errors exposed\n  in API responses,\
+    \ as well as reconnaissance of Redis ports.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_redis_error_response:\n    cs-status: '500'\n    cs-body|re:\
+    \ '(?i)(CLIENT\\s+SETINFO|setinfo.*timed?\\s*out|pipeline.*out.of.order|go-redis)'\n\
+    \  selection_redis_conn_error:\n    cs-body|re: '(?i)(dial\\s+tcp.*6379|redis.*connection\\\
+    s+refused|redis.*timeout|SETINFO.*timeout)'\n  selection_redis_recon:\n    cs-uri-stem|re:\
+    \ '(?i)(redis|health|status|debug|metrics|info)'\n    cs-body|re: '(?i)(CLIENT\\\
+    s+SETINFO|pipeline|go-redis|6379)'\n  condition: selection_redis_error_response\
+    \ or selection_redis_conn_error or selection_redis_recon\nfalsepositives:\n  -\
+    \ Legitimate Redis connection failures surfaced in debug or health-check endpoints\n\
+    \  - Monitoring systems that expose Redis connectivity status\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cve.2025-29923\n  - cwe.20\nreferences:\n  - https://github.com/redis/go-redis/security/advisories"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-29923
+    go-redis CLIENT SETINFO Pipeline Response Desync"; flow:to_server,established;
+    content:"6379"; pcre:"/(?:CLIENT[\x20\t]+SETINFO|SETINFO[\x20\t]+lib(?:name|ver)|pipeline.*out.of.order|go-redis)/i";
+    classtype:web-application-attack; sid:9077893; rev:1;)
+  - ''
+  - "title: CVE-2025-29923 go-redis Silent SETINFO Error - Vulnerable Endpoint Probe\n\
+    id: 14d5a363-e136-5ca6-aa6d-b2ac7c3c4f16\nstatus: experimental\nlevel: high\n\
+    description: |\n  Detects probing of go-redis vulnerable endpoints exposed by\
+    \ CVE-2025-29923.\n  The vulnerability (CWE-20) exists in go-redis v9 where CLIENT\
+    \ SETINFO errors\n  during initConn() are silently discarded (_, _ = p.Exec(ctx)),\
+    \ leaving unread\n  data in the read buffer and causing out-of-order Redis responses.\
+    \ Attackers\n  probe /vuln or /demo endpoints to confirm the DisableIndentity=false\
+    \ code path\n  and trigger response desynchronisation.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_endpoint:\n        cs-uri-stem|contains:\n\
+    \            - '/vuln'\n            - '/demo'\n    selection_identity_flag:\n\
+    \        cs-uri-query|contains: 'DisableIndentity'\n    condition: selection_endpoint\
+    \ or selection_identity_flag\nfalsepositives:\n    - Legitimate health-check or\
+    \ demo endpoints named /vuln or /demo in internal tooling\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - cwe.20\n    - cve.2025-29923"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-29923 go-redis
+    CLIENT SETINFO Out-of-Order Response Probe"; flow:to_server,established; pcre:"/\/(vuln|demo)\b/Ui";
+    content:"GET"; http_method; classtype:web-application-attack; sid:9077894; rev:1;)
+  - "title: CVE-2025-29923 go-redis CLIENT SETINFO Response Desynchronisation Probe\n\
+    id: 14d5a363-e136-5ca6-aa6d-b2ac7c3c4f16\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects probing of go-redis vulnerable endpoints associated\
+    \ with CVE-2025-29923 (CWE-20).\n  In affected go-redis v9 versions, CLIENT SETINFO\
+    \ errors during initConn() are silently\n  discarded via \"_, _ = p.Exec(ctx)\"\
+    , leaving unread data in the read buffer and causing\n  out-of-order Redis responses.\
+    \ Attackers probe /redis/setinfo, /redis/pipeline, /redis/info,\n  and similar\
+    \ endpoints to trigger and confirm response desynchronisation. Reconnaissance\n\
+    \  commands (netstat, /proc/net/tcp parsing, port scanning) are also characteristic\
+    \ of this\n  exploitation pattern.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_redis_endpoints:\n    cs-uri-stem|contains:\n      - /redis/setinfo\n\
+    \      - /redis/pipeline\n      - /redis/info\n      - /vuln\n      - /demo\n\
+    \  selection_query_flag:\n    cs-uri-query|contains:\n      - DisableIndentity\n\
+    \      - DisableIdentity\n  condition: selection_redis_endpoints or selection_query_flag\n\
+    falsepositives:\n  - Legitimate internal health-check or demo endpoints named\
+    \ /vuln or /demo\n  - Internal Redis management dashboards exposing /redis/* paths\n\
+    tags:\n  - attack.initial_access\n  - attack.t1190\n  - cwe.20\n  - cve.2025-29923"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-29923 go-redis
+    CLIENT SETINFO Response Desync Probe"; flow:to_server,established; content:"/redis/";
+    http_uri; pcre:"/\/redis\/(setinfo|pipeline|info)\b/Ui"; classtype:web-application-attack;
+    sid:9077894; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-29923
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:41:34.805972'

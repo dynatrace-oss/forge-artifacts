@@ -1,0 +1,69 @@
+title: CVE-2024-45041 External Secrets Operator Privilege Escalation - Cross-Namespace
+  Secret Enumeration
+id: c43b69ca-8c2b-5e7e-b9b0-8603d5a040e2
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-45041 (CWE-269) in External Secrets
+  Operator where the cert-controller ServiceAccount abuses unrestricted get/list RBAC
+  permissions to enumerate Kubernetes Secrets across ALL namespaces or to list/patch
+  ValidatingWebhookConfigurations without resourceNames restrictions. Successful exploitation
+  enables secret exfiltration and cluster-level DoS via webhook manipulation.
+
+  '
+logsource:
+  product: kubernetes
+  service: audit
+detection:
+  selection_secret_list_all_ns:
+    verb:
+    - get
+    - list
+    - watch
+    resource: secrets
+    user|contains:
+    - cert-controller
+    - external-secrets
+    objectRef.namespace: ''
+  selection_secret_list_cross_ns:
+    verb:
+    - get
+    - list
+    resource: secrets
+    user|contains:
+    - cert-controller
+    - external-secrets
+    objectRef.namespace|contains:
+    - kube-system
+    - default
+  selection_webhook_abuse:
+    verb:
+    - get
+    - list
+    - patch
+    - update
+    resource: validatingwebhookconfigurations
+    user|contains:
+    - cert-controller
+    - external-secrets
+  selection_sa_token_use:
+    verb:
+    - get
+    - list
+    resource: secrets
+    requestURI|re: (?i)/api/v1/secrets(\?|$)
+    user|contains:
+    - cert-controller
+    - external-secrets
+  condition: selection_secret_list_all_ns or selection_secret_list_cross_ns or selection_webhook_abuse
+    or selection_sa_token_use
+falsepositives:
+- Legitimate External Secrets Operator reconciliation within its own namespace
+- Authorized cluster administrators performing secret audits
+tags:
+- attack.privilege_escalation
+- attack.t1078.001
+- attack.t1552.007
+- cve.CVE-2024-45041
+- cwe.269
+source: generated
+quality: 1.0

@@ -1,0 +1,34 @@
+package: io.onedev:onedev
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use Maven local repo stub for non-redistributable deps
+  - Split Maven deps resolution from app code with `dependency:go-offline`
+  - Order Dockerfile COPY to maximize cache hits
+  - Separate build and runtime images for smaller footprint
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Server responds with 'dtCookie' header regardless of endpoint existence
+  - HTTP 400 triggered by malformed requests, content-type header is set to 'text/html;chars'
+  - Repeated exploit script runs indicate potential for brute-force or iterative exploitation
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-45309
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T03:25:51.261377'

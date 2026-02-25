@@ -1,0 +1,38 @@
+package: zipfile36
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - zipfile36
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential debug mode
+  - Python3 command execution via '-c' flag successful
+  - zipfile36 module importable via python3 command
+  - Local installation check via 'pip show' effective
+  - File read possible via 'read_file' function
+  - Path traversal possible to read files containing 'zipfile36'
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-8088
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T20:23:07.715509'

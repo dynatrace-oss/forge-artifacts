@@ -1,0 +1,37 @@
+title: CVE-2025-46730 ZIP Bomb Upload to MobSF - Highly Compressed Archive DoS
+id: 7f7c5ef8-d5f0-5819-9919-4752b1bb1919
+status: experimental
+level: high
+description: 'Detects upload of highly compressed ZIP archive files (ZIP bombs) to
+  MobSF upload endpoints that may cause excessive disk consumption upon decompression.
+  CVE-2025-46730 affects MobSF <= 4.3.2. Attackers upload small compressed files (<
+  2MB) that expand to hundreds of MB or GB, exhausting disk space. Covers CWE-409
+  (Improper Handling of Highly Compressed Data).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_upload_endpoint:
+    cs-method: POST
+    cs-uri-stem|re: (?i)^/(upload|u|api/v1/upload|scan)(/|$)
+  selection_small_compressed_body:
+    cs-bytes|lt: 2097152
+    cs-headers|re: (?i)content-type\s*:\s*(application/(zip|x-zip|x-zip-compressed|octet-stream|java-archive|vnd\.android\.package-archive)|multipart/form-data)
+  selection_mobsf_server:
+    cs-headers|re: (?i)server\s*:\s*Werkzeug
+  selection_zip_magic_bytes:
+    cs-uri-stem|re: (?i)\.(zip|apk|ipa|jar|aab)$
+    cs-bytes|lt: 2097152
+  condition: (selection_upload_endpoint and selection_small_compressed_body) or (selection_upload_endpoint
+    and selection_mobsf_server) or (selection_upload_endpoint and selection_zip_magic_bytes)
+falsepositives:
+- Legitimate small APK/ZIP uploads to MobSF for analysis
+- Compressed API payloads within normal size bounds
+tags:
+- attack.impact
+- attack.t1499
+- cwe.409
+- cve.CVE-2025-46730
+source: generated
+quality: 1.0

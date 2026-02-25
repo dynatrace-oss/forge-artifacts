@@ -1,0 +1,27 @@
+title: Anomalous SQL Query Pattern
+id: forge-cwe89-app-001
+status: experimental
+level: medium
+description: Detects anomalous SQL query patterns indicating injection
+logsource:
+  category: database
+detection:
+  selection:
+    query|contains:
+      - "UNION SELECT"
+      - "UNION ALL SELECT"
+      - "' OR '1'='1"
+      - "1=1--"
+      - "information_schema"
+      - "sqlite_master"
+      - "pg_catalog"
+      - "SLEEP("
+      - "BENCHMARK("
+      - "WAITFOR DELAY"
+  condition: selection
+falsepositives:
+  - Database administration queries
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.89

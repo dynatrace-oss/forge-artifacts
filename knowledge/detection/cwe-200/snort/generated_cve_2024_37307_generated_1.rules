@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-37307-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37307 Cilium Bugtool Envoy Secrets Disclosure Attempt"; flow:to_server,established; pcre:"/^\/(?:bugtool(?:\/envoy[_-]dump)?|config_dump|certs|secrets|clusters|listeners|runtime)(?:\/|\?|$)/Ui"; classtype:web-application-attack; sid:9023640; rev:1;)

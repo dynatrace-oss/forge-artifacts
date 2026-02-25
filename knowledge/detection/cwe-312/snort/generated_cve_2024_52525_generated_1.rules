@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52525-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52525 CWE-312 Cleartext Password in JSON API Request"; flow:to_server,established; content:"application/json"; http_header; pcre:"/\"password\"\s*:\s*\"[^\"]{4,}/Pi"; classtype:policy-violation; sid:9020409; rev:1;)

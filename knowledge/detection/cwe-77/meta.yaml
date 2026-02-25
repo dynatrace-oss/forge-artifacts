@@ -1,0 +1,10 @@
+cwe_id: CWE-77
+cwe_name: Command Injection
+detection_strategy: 'Tier 1 (Web): Match shell metacharacters and command separators
+
+  '
+tier_coverage:
+- web
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 7

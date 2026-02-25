@@ -1,0 +1,80 @@
+package: plane
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - node-fetch
+  - plane
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node.js 20 or compatible version for plane package
+  - Be cautious of dependency conflicts when installing plane package dependencies
+  - Ensure application code is correct as it may crash on startup
+  - Copy package.json before npm install to leverage Docker cache
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server detected via 'x-powered-by' header
+  - HTTP 502 response indicates potential proxy or gateway issue
+  - Successful command execution with 'hostname -I' and '/etc/hosts' access
+  - Localhost ports 52423 and 8080 are potentially open
+  - Network interface info available via 'ip addr show' or 'ifconfig'
+  - Proc filesystem accessible for network info gathering
+detection:
+  effective_rule_patterns:
+  - "title: SSRF Exploitation Attempt - CVE-2024-47830\nid: 9d7735f0-8976-505f-91c8-66739f4dd0a8\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Request Forgery\
+    \ (SSRF) exploitation targeting CVE-2024-47830 in an Express.js application. Attackers\
+    \ supply internal/loopback addresses, private IP ranges, cloud metadata endpoints,\
+    \ or dangerous URI schemes in URL-bearing request parameters, causing the server\
+    \ to proxy requests to internal services. Successful exploitation is indicated\
+    \ by HTTP 502 responses as the server attempts to reach internal targets.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_internal_ip_query:\n    cs-uri-query|re:\
+    \ '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path|webhook|callback|link|href|location|next|return|to|from|ref|referrer|site|domain|service|server|addr|address)=https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n  selection_private_range_query:\n\
+    \    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path|webhook|callback|link|href|location|next|return|to|from|ref|referrer|site|domain|service|server|addr|address)=https?://(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n  selection_metadata_query:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path|webhook|callback)=https?://(169\\\
+    .254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_dangerous_scheme_query:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path|webhook|callback)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n\
+    \  selection_internal_ip_body:\n    cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource|webhook|callback|href|link|location|addr|address)\"\
+    ?\\s*[=:]\\s*\"?https?://(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|169\\.254\\\
+    .169\\.254)'\n  selection_private_range_body:\n    cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource|webhook|callback|href|link|location|addr|address)\"\
+    ?\\s*[=:]\\s*\"?https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_dangerous_scheme_body:\n \
+    \   cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource|webhook|callback|href|link|location|addr|address)\"\
+    ?\\s*[=:]\\s*\"?(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n  selection_502_response:\n\
+    \    sc-status: 502\n    cs-uri|contains:\n      - '/api/'\n      - '/webhook'\n\
+    \      - '/fetch'\n      - '/proxy'\n      - '/callback'\n      - '/redirect'\n\
+    \  condition: selection_internal_ip_query or selection_private_range_query or\
+    \ selection_metadata_query or selection_dangerous_scheme_query or selection_internal_ip_body\
+    \ or selection_private_range_body or selection_dangerous_scheme_body or selection_502_response\n\
+    falsepositives:\n  - Legitimate internal service proxying through documented API\
+    \ endpoints\n  - Developer testing environments with internal URLs\n  - Load balancer\
+    \ health checks returning 502 on legitimate endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-47830\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47830 SSRF
+    - Internal/Loopback Address or Dangerous Scheme in URL Parameter (Express.js)";
+    flow:to_server,established; pcre:"/[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path|webhook|callback|href|link|location|addr)=(?:https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect):\/\/)/Ui";
+    classtype:web-application-attack; sid:9067722; rev:1; reference:cve,2024-47830;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47830
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T01:27:25.381654'

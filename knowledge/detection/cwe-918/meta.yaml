@@ -1,0 +1,13 @@
+cwe_id: CWE-918
+cwe_name: Server-Side Request Forgery
+detection_strategy: 'Tier 1 (Web): Match internal IP addresses and protocols in parameters
+
+  Tier 3 (Network): Detect outbound connections to internal/metadata services
+
+  '
+tier_coverage:
+- web
+- network
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 22

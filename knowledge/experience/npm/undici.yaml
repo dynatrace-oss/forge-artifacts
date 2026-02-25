@@ -1,0 +1,74 @@
+package: undici
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - undici
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server likely used, check 'x-powered-by' header
+  - Successful command execution via 'exec' allowed file listing
+  - 'Undici fetch endpoint potentially vulnerable: ''/fetch-arraybuffer'''
+  - Leak demo endpoint available at '/leak-demo'
+  - Response-arraybuffer endpoint available at '/response-arraybuffer'
+  - Health check endpoint available at '/health'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-38372 Undici Sensitive Data Disclosure via Response Body Leak\n\
+    id: f5b33f72-dc1c-51f0-b2dd-bc62656d49fd\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-38372, a CWE-201 sensitive\
+    \ information disclosure\n  vulnerability in Node.js applications using the undici\
+    \ HTTP client. Attackers probe\n  endpoints that expose internal fetch/ArrayBuffer\
+    \ response data, leaking sensitive\n  content from proxied HTTP responses. Matches\
+    \ GET requests to known leak-triggering\n  endpoint patterns combined with JSON\
+    \ responses containing raw buffer or response body data.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_uri:\n    cs-uri-stem|re: '(?i)\\/(fetch-arraybuffer|response-arraybuffer|leak-demo|arraybuffer|fetch-body|raw-response)'\n\
+    \  selection_method:\n    cs-method: 'GET'\n  selection_response:\n    sc-status:\
+    \ 200\n    cs-content-type|contains: 'application/json'\n  condition: selection_uri\
+    \ and selection_method and selection_response\nfalsepositives:\n  - Legitimate\
+    \ internal diagnostic endpoints exposing buffer data\n  - Developer debug routes\
+    \ in non-production environments\ntags:\n  - attack.collection\n  - attack.t1552\n\
+    \  - cwe.201\n  - cve.2024-38372\n\n---\n\ntitle: CVE-2024-38372 Undici Node.js\
+    \ Module Reconnaissance via Process Execution\nid: a1c44e81-9f3d-4b20-8e55-dc72456d49fd\n\
+    status: experimental\nlevel: medium\ndescription: >\n  Detects host-level reconnaissance\
+    \ activity consistent with CVE-2024-38372 exploitation.\n  Attackers enumerate\
+    \ Node.js undici module internals (fetch/body handling code) and\n  read /proc\
+    \ filesystem entries to identify running Node.js processes, a pattern\n  associated\
+    \ with CWE-201 sensitive data disclosure research and exploitation.\nlogsource:\n\
+    \  product: linux\n  category: process_creation\ndetection:\n  selection_undici_recon:\n\
+    \    CommandLine|re: '(?i)find\\s+.*node_modules[/\\\\]undici.*\\.(js|json)'\n\
+    \  selection_proc_node_enum:\n    CommandLine|re: '(?i)(cat\\s+/proc/[0-9\\*]+/cmdline|grep\\\
+    s+[\"\\x27]?node[\"\\x27]?\\s)'\n  selection_curl_leak_probe:\n    CommandLine|re:\
+    \ '(?i)curl\\s+.*/(fetch-arraybuffer|response-arraybuffer|leak-demo|arraybuffer|raw-response)'\n\
+    \  condition: selection_undici_recon or selection_proc_node_enum or selection_curl_leak_probe\n\
+    falsepositives:\n  - Legitimate Node.js application debugging or dependency auditing\n\
+    \  - Security scanning tools enumerating installed npm packages\n  - System administrators\
+    \ inspecting running Node.js processes\ntags:\n  - attack.discovery\n  - attack.t1082\n\
+    \  - attack.collection\n  - attack.t1552\n  - cwe.201\n  - cve.2024-38372"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-38372 Undici
+    Sensitive Data Disclosure Probe"; flow:to_server,established; content:"GET"; http_method;
+    pcre:"/\/(fetch-arraybuffer|response-arraybuffer|leak-demo|arraybuffer|fetch-body|raw-response)/Ui";
+    classtype:policy-violation; sid:9016135; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-38372
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:41:42.004830'

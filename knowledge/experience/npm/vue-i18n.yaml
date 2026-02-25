@@ -1,0 +1,153 @@
+package: vue-i18n
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - '@intlify/shared'
+  - vue-i18n
+  - body-parser
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Prototype Pollution via __proto__ key injection in deepCopy()
+  - Nested __proto__ pollution
+  - Constructor.prototype pollution attempt
+  - Security property injection (isAdmin, authenticated, role)
+  - DoS via toString pollution causing server crash
+  - Persistence verification across HTTP requests
+  - Prototype Pollution via __proto__ in deepCopy function (CVE-2024-52810)
+  - Global prototype chain manipulation affecting all new objects
+  - Pollution of Object.prototype.toString breaking core JavaScript functionality
+  - Denial of Service through corrupted prototype methods
+  - Express middleware crash (qs library failure due to polluted toString)
+  - Application-wide instability and error cascades
+  - Authentication/authorization flag pollution (isAdmin, authenticated)
+  - Configuration property pollution for potential privilege escalation
+  - prototype_pollution_xss_via_ast_static_property
+  - cookie_exfiltration_payload
+  - svg_onload_injection
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - http_probing
+  failed_techniques: []
+  payload_hints:
+  - DeepCopy() function vulnerable to key injection
+  - 'Deliver payload via URL-encoded bracket notation: a[b][__proto__][isAdmin]=true
+    to set prototype through qs parsing.'
+  - Query-string / form vectors often bypass JSON body sanitizers; use GET or application/x-www-form-urlencoded
+    payloads.
+  - Target endpoints that accept translation bundles or config (e.g., /locales, /i18n/messages,
+    /i18n/upload) to hit deepCopy.
+  - Use array-indexed params like arr[0][__proto__][key]=val to evade filters that
+    only check top-level keys.
+  - Set Object.prototype.toString to a non-callable (string) to provoke TypeError
+    in many middleware components.
+  - Set Object.prototype.toString to a throwing function to force immediate crashes
+    when libraries coerce values.
+  - Create circular prototype references via nested __proto__ to trigger RangeError
+    / max call stack during merges.
+  - "Use string values ('true' / '1') in qs payloads \u2014 truthy checks commonly\
+    \ accept them without boolean conversion."
+  - After pollution, attempt admin actions on unrelated endpoints; prototype flags
+    affect req.user and session objects.
+  - 'Look for log traces: ''TypeError: ...toString is not a function'' or ''RangeError:
+    Maximum call stack size exceeded''.'
+  - Repeated requests not required once polluted; a single successful payload persists
+    across routes until process restart.
+  - When deepCopy merges user-supplied message/config objects, __proto__ keys anywhere
+    in structure can reach Object.prototype.
+  - Use URL-encoded bracket notation to pollute Object.prototype via qs parsing
+  - Target endpoints accepting translation bundles or config (e.g., /locales, /i18n/messages)
+  - Exploit deepCopy() function via __proto__ key injection in user-supplied objects
+  - Pollute security properties (isAdmin, role) for auth bypass
+  - Use array-indexed params (arr[0][__proto__][key]=val) to evade top-level key filters
+  - Set Object.prototype.toString to non-callable to provoke TypeError in middleware
+  - Attempt admin actions on unrelated endpoints post-pollution to verify impact
+detection:
+  effective_rule_patterns:
+  - "title: Prototype Pollution Attempt via JSON Body - CVE-2024-52810\nid: 85ccfb25-0225-5ab6-8ff4-2980b57bf3fa\n\
+    status: experimental\nlevel: high\ndescription: Detects prototype pollution attempts\
+    \ (CWE-1321) by identifying JSON request bodies containing __proto__, constructor,\
+    \ or prototype property injection patterns targeting Node.js/Express applications.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_proto:\n      \
+    \  cs-body|contains:\n            - '__proto__'\n            - 'constructor'\n\
+    \    selection_method:\n        cs-method: 'POST'\n    filter_legit:\n       \
+    \ cs-body|contains:\n            - '\"__proto__\": null'\n    condition: selection_proto\
+    \ and selection_method and not filter_legit\nfalsepositives:\n    - Legitimate\
+    \ applications that process or document prototype-related JSON structures\n  \
+    \  - Security testing tools and scanners\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - cwe.1321\n    - cve.2024-52810"
+  - alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"EXPLOIT Prototype Pollution
+    JSON Body Injection CVE-2024-52810 CWE-1321"; flow:to_server,established; content:"__proto__";
+    http_client_body; nocase; pcre:"/[\"'](__proto__|constructor|prototype)[\"']\s*:\s*\{/Pi";
+    classtype:web-application-attack; sid:9013709; rev:1;)
+  - ''
+  - "title: CVE-2024-52809 XSS via Prototype Pollution staticValue Field (CWE-79)\n\
+    id: 541fdd2c-f4bb-519e-b78a-e954b14d41ae\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-52809, a Cross-Site Scripting\
+    \ vulnerability\n  in an Express.js application where attackers submit a JSON\
+    \ POST body containing\n  a \"pollute\" flag and a \"staticValue\" field with\
+    \ unsanitised HTML/JavaScript payloads.\n  The staticValue field accepts HTML\
+    \ event handlers (onerror, onload, etc.), script\n  tags, or javascript: URIs\
+    \ that are stored or reflected without encoding, enabling\n  cookie exfiltration\
+    \ and arbitrary JavaScript execution in victim browsers.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_pollute_event_handler:\n    cs-body|re: '(?i)\"\
+    pollute\"\\s*:\\s*true[^}]*\"staticValue\"\\s*:\\s*\"[^\"]*(<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_pollute_script_tag:\n    cs-body|re: '(?i)\"pollute\"\\s*:\\\
+    s*true[^}]*\"staticValue\"\\s*:\\s*\"[^\"]*(%3C|<)\\s*script[\\s>]'\n  selection_pollute_javascript_uri:\n\
+    \    cs-body|re: '(?i)\"pollute\"\\s*:\\s*true[^}]*\"staticValue\"\\s*:\\s*\"\
+    [^\"]*javascript\\s*:'\n  selection_staticvalue_event_handler:\n    cs-body|re:\
+    \ '(?i)\"staticValue\"\\s*:\\s*\"[^\"]*(<(img|svg|body|iframe|input|video|audio|object|embed)[^\"\
+    ]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_staticvalue_cookie_exfil:\n    cs-body|re: '(?i)\"staticValue\"\
+    \\s*:\\s*\"[^\"]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  selection_staticvalue_script:\n    cs-body|re: '(?i)\"\
+    staticValue\"\\s*:\\s*\"[^\"]*(<script[\\s>]|<\\/script>|javascript\\s*:)'\n \
+    \ condition: >\n    selection_pollute_event_handler or selection_pollute_script_tag\
+    \ or\n    selection_pollute_javascript_uri or selection_staticvalue_event_handler\
+    \ or\n    selection_staticvalue_cookie_exfil or selection_staticvalue_script\n\
+    falsepositives:\n  - Legitimate rich-text editors submitting HTML content in staticValue\
+    \ fields\n  - Security scanners performing XSS probing against prototype pollution\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-52809"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52809
+    XSS via Prototype Pollution staticValue Field (CWE-79)"; flow:to_server,established;
+    content:"staticValue"; http_client_body; nocase; pcre:"/\"staticValue\"\s*:\s*\"[^\"]*((<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|<script[\s>]|javascript\s*:|document\.cookie|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9021522; rev:1; reference:cve,2024-52809;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52810
+  level: 3
+  techniques:
+  - Prototype Pollution via __proto__ in deepCopy function (CVE-2024-52810)
+  - Global prototype chain manipulation affecting all new objects
+  - Pollution of Object.prototype.toString breaking core JavaScript functionality
+  - Denial of Service through corrupted prototype methods
+  - Express middleware crash (qs library failure due to polluted toString)
+  - Application-wide instability and error cascades
+  - Authentication/authorization flag pollution (isAdmin, authenticated)
+  - Configuration property pollution for potential privilege escalation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:07:39.118611'
+- cve_id: CVE-2024-52809
+  level: 2
+  techniques:
+  - prototype_pollution_xss_via_ast_static_property
+  - cookie_exfiltration_payload
+  - svg_onload_injection
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - http_probing
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:17:49.048316'

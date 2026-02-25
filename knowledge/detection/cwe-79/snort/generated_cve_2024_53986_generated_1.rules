@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-53986-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53986 XSS via MathML Namespace Confusion HTML Injection Bypass (CWE-79)"; flow:to_server,established; pcre:"/<math[^>]*>|%3Cmath)[^\x00]*((<mtext|<mglyph|<malignmark|%3Cmtext|%3Cmglyph)[^\x00]*(<style[\s>]|%3Cstyle|<img[^>]*\s+on(error|load|click|focus|mouseover)\s*=|%3Cimg[^>]*on(error|load|click|focus|mouseover)%3D))/Ui"; classtype:web-application-attack; sid:9049047; rev:1; reference:cve,2024-53986; reference:cwe,79;)

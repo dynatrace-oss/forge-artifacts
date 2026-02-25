@@ -1,0 +1,296 @@
+package: directus
+ecosystem: npm
+cve_count: 10
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - directus
+  - express
+  - follow-redirects
+  - graphql
+  - node-cache
+  - pino
+  - pino-http
+  - ws
+  - jsonwebtoken
+  - better-sqlite3
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: directus. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=F"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: nanoid. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=Fal"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: axios, ip-matching. You MUST import and use the\
+    \ REAL library, not build mocked/simulated code."
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nno"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\npm warn   1 more (rollup-plugin-esbuild)\nnpm warn\nnpm\
+    \ warn Could not resolve dependency:\n...\nnpm warn"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: better-sqlite3. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | b"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_http_internal_probe
+  - graphql_field_duplication_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - Response cache poisoning via SSO callback endpoint
+  - 'Unauthenticated GET to /auth/login/openid/callback with X-Cache: HIT'
+  - 'Unauthenticated GET to /auth/login/oauth2/callback with X-Cache: HIT'
+  - JWT payload decoding of stolen access tokens
+  - send_access_token_in_query_string_to_trigger_log_entry
+  - read_logs_endpoint_to_extract_unredacted_access_tokens
+  - validate_extracted_tokens_for_authentication
+  - unauthenticated_rest_websocket_crud_data_exfiltration
+  - accountability_null_admin_privilege_escalation
+  - http_rest_endpoint_collection_enumeration
+  - websocket_unauthenticated_connection_probe
+  - user_credential_exfiltration_via_null_accountability
+  - secrets_collection_read_via_admin_null_accountability
+  - privilege_escalation_via_share_role_injection
+  - share_token_authentication_with_elevated_role
+  - sensitive_field_exfiltration_via_share_token
+  failed_techniques: []
+  payload_hints:
+  - Concurrent requests can exhaust worker resources, causing denial of service.
+  - /auth/login/openid/callback is vulnerable to unauthenticated GET with cache hit
+  - 'X-Cache: HIT observed with unauthenticated GET to /auth/login/oauth2/callback'
+  - SSO callback endpoints are susceptible to response cache poisoning
+  - Express server responds with X-Powered-By header, indicating potential tech stack
+  - SSO callback endpoints vulnerable to response cache poisoning
+  - /auth/login/openid/callback allows unauthenticated GET with cache hit
+  - Express server responds with X-Powered-By header
+  - Internal endpoint access possible via HTTP probes and SSRF
+  - GraphQL field duplication causes DoS due to lack of query validation
+  - Concurrent requests can exhaust worker resources
+  - Express server responds to GET/POST with HTTP 200, masking endpoint behavior
+  - Unauthenticated access to SSO callback endpoints (/auth/login/openid/callback)
+    possible
+  - X-Powered-By header reveals tech stack (Express)
+  - 'SSO callback endpoints vulnerable to response cache poisoning (X-Cache: HIT)'
+  - /auth/login/openid/callback allows unauthenticated GET
+  - SSO callback endpoints (/auth/login/openid/callback, /auth/login/oauth2/callback)
+    vulnerable to response cache poisoning
+  - Express server responds with X-Powered-By header, revealing tech stack
+  - HTTP 200 responses mask endpoint behavior for GET/POST requests
+  - 'X-Cache: HIT observed with unauthenticated GET to SSO callback endpoints'
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via JSON URL Parameter with Internal/Loopback Target - CVE-2024-39699\n\
+    id: cdb9421c-43eb-5017-92d9-f8e2d662f1ae\nstatus: experimental\nlevel: high\n\
+    description: Detects Server-Side Request Forgery (SSRF) exploitation targeting\
+    \ CVE-2024-39699. Attackers supply a JSON body with a 'url' field pointing to\
+    \ internal/loopback addresses or private IP ranges, including open-redirect chaining\
+    \ patterns (e.g., /redirect?target=) to pivot to internal services. The application\
+    \ is Express-based.\nlogsource:\n  category: webserver\ndetection:\n  selection_loopback:\n\
+    \    cs-body|re: '\"url\"\\s*:\\s*\"https?://(127\\.0\\.0\\.1|localhost|0\\.0\\\
+    .0\\.0|::1|0x7f000001)'\n  selection_private_range:\n    cs-body|re: '\"url\"\\\
+    s*:\\s*\"https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\\
+    .\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_metadata:\n    cs-body|re: '\"url\"\
+    \\s*:\\s*\"https?://(169\\.254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_dangerous_scheme:\n    cs-body|re: '\"url\"\\s*:\\s*\"(file|gopher|dict|ftp|ldap|sftp|tftp|jar)://'\n\
+    \  selection_redirect_chain:\n    cs-body|re: '\"url\"\\s*:.*[?&]target=https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|10\\.\\d+\\.\\d+\\.\\d+|169\\.254\\.169\\.254)'\n\
+    \  condition: selection_loopback or selection_private_range or selection_metadata\
+    \ or selection_dangerous_scheme or selection_redirect_chain\nfalsepositives:\n\
+    \  - Legitimate internal service proxying through documented API endpoints\n \
+    \ - Developer testing environments with internal URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-39699\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-39699 SSRF
+    - Internal/Loopback Address in JSON URL Field"; flow:to_server,established; content:"\"url\"";
+    http_client_body; nocase; pcre:"/\"url\"\s*:\s*\"(?:https?:\/\/)?(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)/Pi";
+    classtype:web-application-attack; sid:9059919; rev:1; reference:cve,2024-39699;
+    reference:cwe,918;)
+  - "title: GraphQL Field Duplication DoS Attempt - CVE-2024-39895\nid: 5bb4c046-d6c2-520c-966c-19b068a241a5\n\
+    status: experimental\nlevel: high\ndescription: Detects GraphQL queries with massively\
+    \ duplicated field selections indicative of a resource exhaustion (DoS) attack\
+    \ against Directus or similar GraphQL endpoints. Attackers repeat field names\
+    \ hundreds or thousands of times within a single query to exhaust server CPU/memory\
+    \ (CWE-400).\nlogsource:\n    category: webserver\ndetection:\n    selection_endpoint:\n\
+    \        cs-uri|contains: '/graphql'\n        cs-method: 'POST'\n    selection_body_duplication:\n\
+    \        cs-body|re: '(?i)\\b(\\w+)(\\s+\\1){19,}'\n    selection_body_aggregated:\n\
+    \        cs-body|contains:\n            - '_aggregated'\n            - 'max {'\n\
+    \            - 'min {'\n            - 'sum {'\n            - 'count {'\n    condition:\
+    \ selection_endpoint and (selection_body_duplication or selection_body_aggregated)\n\
+    falsepositives:\n    - Legitimate large GraphQL queries with repeated fields (rare\
+    \ in production)\ntags:\n    - attack.impact\n    - attack.t1499.002\n    - cwe.400\n\
+    \    - cve.2024-39895"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-39895 GraphQL
+    Field Duplication DoS Attempt"; flow:to_server,established; content:"POST"; http_method;
+    content:"/graphql"; http_uri; content:"_aggregated"; http_client_body; pcre:"/(\b\w+\b)(?:\s+\1){9,}/Pi";
+    classtype:attempted-dos; sid:9013062; rev:1;)
+  - "title: Directus Response Cache Credential Disclosure - CVE-2024-45596\nid: 8cd46de3-d9bd-57aa-9c39-406eba8742eb\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-45596\
+    \ in Directus CMS where unauthenticated\n  requests to authentication endpoints\
+    \ receive cached responses (x-cache: HIT)\n  containing sensitive credential or\
+    \ session data. This indicates the response\n  cache is leaking authenticated\
+    \ user data to unauthenticated requestors.\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_uri:\n        cs-uri-stem|re: '^/(auth|users/me|users/[0-9a-f\\\
+    -]{36})'\n        cs-method: 'GET'\n    selection_cache_hit:\n        sc-response-header-x-cache:\
+    \ 'HIT'\n    selection_app:\n        sc-response-header-x-directus-version|contains:\
+    \ '.'\n    condition: selection_uri and selection_cache_hit and selection_app\n\
+    falsepositives:\n    - Legitimate CDN-cached public API responses (verify endpoint\
+    \ sensitivity)\n    - Load balancer health checks against non-sensitive endpoints\n\
+    tags:\n    - attack.credential_access\n    - attack.t1552\n    - cve.2024-45596\n\
+    \    - cwe.524"
+  - 'alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-45596
+    Directus Cache HIT on Auth Endpoint - Credential Disclosure"; flow:to_client,established;
+    content:"x-cache: HIT"; http_header; nocase; content:"x-directus-version:"; http_header;
+    nocase; pcre:"/^HTTP\/\d\.\d\s+200/smi"; pcre:"/x-cache:\s*HIT/smi"; content:"/auth";
+    http_uri; classtype:web-application-attack; sid:9049193; rev:1;)'
+  - "title: CVE-2024-47822 Directus Access Token Exposure in Logs\nid: 40fd2815-9631-547b-ba3a-b1cfb9beab22\n\
+    status: experimental\nlevel: high\ndescription: Detects HTTP GET requests to Directus\
+    \ API endpoints that may expose access tokens or sensitive credentials in server\
+    \ logs (CWE-532). CVE-2024-47822 affects Directus where access tokens are written\
+    \ to application logs.\nlogsource:\n    category: webserver\ndetection:\n    selection_api:\n\
+    \        cs-method: GET\n        cs-uri-stem|re: '^/(?:auth|users|items|activity|logs|server|settings|flows|operations|permissions|roles|fields|collections|relations|presets|webhooks|dashboards|panels|notifications|shares|translations|extensions|utils|assets|files)(/|$)'\n\
+    \    selection_token_in_uri:\n        cs-uri-query|re: '(?i)(access_token|token|bearer|api_key|apikey|secret|auth)\\\
+    s*[=:]\\s*[A-Za-z0-9\\-_\\.]{20,}'\n    selection_token_in_header:\n        cs-headers|re:\
+    \ '(?i)Authorization:\\s*(Bearer|Token)\\s+[A-Za-z0-9\\-_\\.]{20,}'\n    condition:\
+    \ selection_api and (selection_token_in_uri or selection_token_in_header)\nfalsepositives:\n\
+    \    - Legitimate authenticated Directus API calls\n    - Automated integration\
+    \ or provisioning scripts\ntags:\n    - attack.credential_access\n    - attack.t1552\n\
+    \    - attack.t1552.001\n    - cwe.532\n    - cve.2024-47822"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47822 Directus
+    Access Token Exposed in Request URI"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/(?:auth|users|items|activity|logs|server|settings|flows|operations|permissions|roles|fields|collections)[\/\?]/Ui";
+    pcre:"/(?:access_token|token|api_key|apikey|secret|auth)\s*[=:]\s*[A-Za-z0-9\-_\.]{20,}/Ui";
+    classtype:policy-violation; sid:9068479; rev:1;)
+  - "title: CVE-2024-54151 Express.js Information Disclosure via ETag and Server-Timing\
+    \ Header Leakage\nid: fb824660-a5ad-54ae-9747-c033cab601e0\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2024-54151, a CWE-200 information\
+    \ disclosure vulnerability in an Express.js application. Unauthenticated HTTP\
+    \ GET requests return JSON responses leaking internal Dynatrace agent metadata\
+    \ (dtagent token) in ETag response headers and distributed trace IDs in server-timing\
+    \ headers.\nlogsource:\n  category: webserver\ndetection:\n  selection_etag_dtagent_leak:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|re: 'ETag[^\\r\\n]*dtagent\\\
+    d{6,}'\n  selection_server_timing_trace_leak:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|contains: 'server-timing'\n    rs-headers|re: 'dtTrId|traceparent|tracestate'\n\
+    \  selection_json_unauthenticated_disclosure:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|contains: 'x-powered-by: Express'\n    rs-content-type|contains:\
+    \ 'application/json'\n    sc-bytes|gte: 300\n  condition: selection_etag_dtagent_leak\
+    \ or selection_server_timing_trace_leak or selection_json_unauthenticated_disclosure\n\
+    falsepositives:\n  - Legitimate Dynatrace-instrumented Express.js applications\
+    \ with intentional ETag metadata exposure\n  - Internal monitoring systems that\
+    \ consume Dynatrace trace headers\n  - Authenticated API endpoints returning large\
+    \ JSON responses\ntags:\n  - attack.discovery\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1083\n  - cwe.200\n  - cve.2024-54151"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-54151
+    Express.js Dynatrace Agent Metadata Disclosure via ETag Header"; flow:to_client,established;
+    content:"application/json"; http_header; content:"x-powered-by|3a 20|Express";
+    http_header; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi"; classtype:web-application-attack;
+    sid:9088040; rev:1;)
+  - "title: CVE-2025-24353 Directus Privilege Escalation via Share Feature\nid: 6e58b5d0-3623-5d53-a456-15dc3f920066\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-24353\
+    \ in Directus where a low-privileged user creates a share object with an elevated\
+    \ role ID via the /shares endpoint, bypassing role-based access controls. This\
+    \ is a CWE-269 improper privilege management vulnerability.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_share_create:\n    cs-method: POST\n    cs-uri-stem|contains:\
+    \ /shares\n  selection_role_field:\n    cs-body|re: '\"role\"\\s*:\\s*\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\"\
+    '\n  condition: selection_share_create and selection_role_field\nfalsepositives:\n\
+    \  - Legitimate admin users creating shares with explicit role assignments\n \
+    \ - Automated provisioning scripts that POST to /shares with role fields\ntags:\n\
+    \  - attack.privilege_escalation\n  - attack.t1548\n  - attack.t1078.001\n  -\
+    \ cve.CVE-2025-24353\n  - cwe.269"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24353
+    Directus Privilege Escalation via Share Role Assignment"; flow:to_server,established;
+    content:"POST"; http_method; content:"/shares"; http_uri; pcre:"/\"role\"\s*:\s*\"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\"/Pi";
+    classtype:web-application-attack; sid:9069459; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-36128
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T21:28:30.588906'
+- cve_id: CVE-2024-39699
+  level: 2
+  techniques:
+  - ssrf_via_redirect_bypass
+  - direct_internal_endpoint_access
+  - ssrf_http_internal_probe
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:24:49.867061'
+- cve_id: CVE-2024-39895
+  level: 2
+  techniques:
+  - graphql_field_duplication_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:32:08.878550'
+- cve_id: CVE-2024-45596
+  level: 2
+  techniques:
+  - Response cache poisoning via SSO callback endpoint
+  - 'Unauthenticated GET to /auth/login/openid/callback with X-Cache: HIT'
+  - 'Unauthenticated GET to /auth/login/oauth2/callback with X-Cache: HIT'
+  - JWT payload decoding of stolen access tokens
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T22:14:30.425284'
+- cve_id: CVE-2024-46990
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T23:26:04.087744'
+- cve_id: CVE-2024-47822
+  level: 2
+  techniques:
+  - send_access_token_in_query_string_to_trigger_log_entry
+  - read_logs_endpoint_to_extract_unredacted_access_tokens
+  - validate_extracted_tokens_for_authentication
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:20:19.463550'
+- cve_id: CVE-2024-54151
+  level: 2
+  techniques:
+  - unauthenticated_rest_websocket_crud_data_exfiltration
+  - accountability_null_admin_privilege_escalation
+  - http_rest_endpoint_collection_enumeration
+  - websocket_unauthenticated_connection_probe
+  - user_credential_exfiltration_via_null_accountability
+  - secrets_collection_read_via_admin_null_accountability
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T11:29:00.361225'
+- cve_id: CVE-2025-24353
+  level: 2
+  techniques:
+  - privilege_escalation_via_share_role_injection
+  - share_token_authentication_with_elevated_role
+  - sensitive_field_exfiltration_via_share_token
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:57:31.052277'
+- cve_id: CVE-2025-30351
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T08:13:03.708027'
+- cve_id: CVE-2025-30352
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T08:24:13.348733'

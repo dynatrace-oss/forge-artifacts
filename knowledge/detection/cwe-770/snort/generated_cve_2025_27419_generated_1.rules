@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27419-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-27419 WeGIA Installer Endpoint Abuse Missing exit() DoS or Config Takeover Attempt"; flow:to_server,established; content:"/instalador/index.php"; http_uri; nocase; pcre:"/\/instalador\/index\.php(\?[^\r\n]*)?/Ui"; classtype:attempted-dos; reference:cve,2025-27419; sid:9029655; rev:1;)

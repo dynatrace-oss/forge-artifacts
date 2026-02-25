@@ -1,0 +1,63 @@
+package: snappymail
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - math_annotation_xml_namespace_confusion_mxss
+  - img_onerror_event_handler_injection
+  - css_comment_injection_style_block_escape
+  - cookie_exfiltration_payload
+  - persistent_xss_via_view_email_endpoint
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45800 MathML Namespace Confusion XSS Injection\nid: 1a0b1253-85a1-5375-bcf3-ccba6a085773\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-45800,\
+    \ a Cross-Site Scripting vulnerability\n  triggered by MathML namespace confusion.\
+    \ Attackers submit HTML containing\n  <math><annotation-xml encoding=\"text/html\"\
+    > constructs \u2014 optionally combined\n  with <xmp>, <style>, or <iframe> tags\
+    \ \u2014 to break out of the MathML namespace\n  and inject arbitrary HTML/JavaScript\
+    \ into the rendered output. Covers both\n  raw and URL-encoded variants submitted\
+    \ via POST body parameters (html=,\n  email_html=, input=, etc.).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_mathml_annotation:\n    cs-body|re:\
+    \ '(?i)(annotation-xml\\s[^>]*encoding\\s*=\\s*[\"\\x27]?text/html)'\n  selection_mathml_encoded:\n\
+    \    cs-body|re: '(?i)(annotation-xml[^>]*encoding(%3D|=)(%22|%27|\"|\\x27)?text(%2F|/)html)'\n\
+    \  selection_mathml_xmp_escape:\n    cs-body|re: '(?i)<math[^>]*>.*<annotation-xml[^>]*>.*(<xmp|<mtext|<style)'\n\
+    \  selection_mathml_event_handler:\n    cs-body|re: '(?i)(annotation-xml|%3Cannotation-xml).*(%\
+    \ 3Cimg|<img|%3Csvg|<svg)[^>]*(onerror|onload|onfocus|onmouseover)\\s*='\n  selection_style_comment_escape:\n\
+    \    cs-body|re: '(?i)<style[^>]*>[^<]*<<\\s*!--\\s*/style>'\n  condition: >\n\
+    \    selection_mathml_annotation or\n    selection_mathml_encoded or\n    selection_mathml_xmp_escape\
+    \ or\n    selection_mathml_event_handler or\n    selection_style_comment_escape\n\
+    falsepositives:\n  - Legitimate MathML content with annotation-xml elements using\
+    \ text/html encoding\n  - Rich-text editors that allow MathML input\ntags:\n \
+    \ - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2024-45800"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45800
+    MathML annotation-xml Namespace Confusion XSS (CWE-79)"; flow:to_server,established;
+    pcre:"/annotation-xml[^>]*encoding\s*=\s*[\"']?text\x2fhtml/Pi"; classtype:web-application-attack;
+    sid:9027452; rev:1; reference:cve,2024-45800; reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45800
+  level: 2
+  techniques:
+  - math_annotation_xml_namespace_confusion_mxss
+  - img_onerror_event_handler_injection
+  - css_comment_injection_style_block_escape
+  - cookie_exfiltration_payload
+  - persistent_xss_via_view_email_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T22:50:41.358640'

@@ -1,0 +1,35 @@
+title: CVE-2024-45393 Missing Authorization on Webhook Delivery Endpoints
+id: aa5e15f2-158a-5677-8f03-6feb70f3aa14
+status: experimental
+level: high
+description: 'Detects unauthorized GET requests to webhook delivery history endpoints
+  that succeed (HTTP 200) without the requesting user owning any webhooks. Indicative
+  of CVE-2024-45393 Missing Authorization (CWE-862) where a low-privileged user can
+  enumerate another user''s webhook delivery records via unprotected delivery sub-resources.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: GET
+    cs-uri|re: (?i)/webhooks?/[^/]+/deliveries?(/[^/]+)?(\?|$)
+  selection_response:
+    sc-status: 200
+    sc-body|re: '"event"\s*:\s*"[^"]+:[^"]+"'
+  filter_admin:
+    cs-uri|contains:
+    - /admin/
+    - /management/
+  condition: selection_method and selection_response and not filter_admin
+falsepositives:
+- Legitimate webhook owners querying their own delivery history
+- Administrative monitoring of webhook deliveries
+tags:
+- attack.privilege_escalation
+- attack.t1548
+- attack.t1078
+- cve.2024-45393
+- cwe.862
+source: generated
+quality: 1.0

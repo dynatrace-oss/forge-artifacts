@@ -1,0 +1,102 @@
+package: github.com/karmada-io/karmada
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - RBAC enumeration via /rbac/agent-config endpoint
+  - Cluster listing via /clusters endpoint exposing all registered member clusters
+  - Secret exfiltration via /secrets endpoint revealing cluster credentials
+  - Demonstration of CVE-2024-56513 vulnerable RBAC configuration showing system:nodes
+    group bound to wildcard ClusterRole system:karmada:agent
+  - Privilege escalation path enumeration showing agent cert with CN=system:node:<cluster>,
+    O=system:nodes grants full federation admin access
+  - tarslip_path_traversal_via_malicious_tar_gz
+  - arbitrary_file_write_via_upload_endpoint
+  - etc_passwd_overwrite_with_backdoor_root_user
+  - ssh_authorized_keys_injection
+  - application_config_overwrite
+  - arbitrary_file_read_via_read_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Endpoints return JSON content, potentially exposing data or functionality
+  - Chaining exploit scripts can lead to successful privilege escalation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56513 Kubernetes Agent Privilege Escalation via system:node Identity\n\
+    id: 25d0dcfa-bf30-53fb-a0d9-bf76ce4871ff\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-56513 where a Kubernetes multi-cluster\
+    \ agent\n  presents a TLS certificate with a system:node CommonName and system:nodes\
+    \ organization,\n  granting it excessive RBAC permissions (create/get/list/watch/patch/update/DELETE\
+    \ on all clusters).\n  Attackers query /rbac/agent-config and /clusters endpoints\
+    \ to enumerate and abuse these privileges.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_rbac_endpoint:\n    cs-uri-stem|contains:\n      - '/rbac/agent-config'\n\
+    \      - '/clusters'\n  selection_response_indicators:\n    cs-uri-stem|contains:\n\
+    \      - '/rbac/agent-config'\n      - '/clusters'\n    sc-status: 200\n  condition:\
+    \ selection_rbac_endpoint or (selection_response_indicators)\nfalsepositives:\n\
+    \  - Legitimate Kubernetes cluster federation management traffic from authorized\
+    \ administrators\n  - Authorized multi-cluster agent health checks\ntags:\n  -\
+    \ attack.privilege_escalation\n  - attack.t1078.001\n  - attack.t1613\n  - cve.2024-56513\n\
+    \  - cwe.266"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"CVE-2024-56513 Kubernetes system:node
+    Agent Privilege Escalation - RBAC Config Probe"; flow:to_server,established; content:"/rbac/agent-config";
+    http_uri; pcre:"/\/rbac\/agent-config(\?cluster=[^&\s]+)?/Ui"; classtype:web-application-attack;
+    sid:9045423; rev:1;)
+  - "title: CVE-2024-56514 Path Traversal Arbitrary File Read\nid: 4eb79c59-56f3-503f-8975-546fbcc631a8\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-56514,\
+    \ a path traversal vulnerability allowing\n  unauthenticated attackers to read\
+    \ arbitrary files via GET requests containing\n  dot-dot traversal sequences or\
+    \ absolute paths. Successful exploitation returns\n  HTTP 200 with text/plain\
+    \ content containing sensitive file data such as /etc/passwd.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_traversal_uri:\n    cs-uri|re: '(\\.\\.[\\\
+    /\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_path:\n    cs-uri|re:\
+    \ '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/etc\\/hosts|\\/proc\\/self\\/|\\/root\\\
+    /|\\/home\\/[^/]+\\/(\\.env|\\.ssh|\\.bash_history)|\\/app\\/config\\/|secrets\\\
+    .(ini|cfg|env|json|yml)|\\.env[^a-z])'\n  selection_sensitive_response:\n    sc-status:\
+    \ 200\n    sc-content-type|contains: 'text/plain'\n    cs-method: GET\n  condition:\
+    \ selection_traversal_uri or selection_sensitive_path or (selection_sensitive_response\
+    \ and selection_traversal_uri)\nfalsepositives:\n  - Legitimate file download\
+    \ endpoints returning text/plain content\n  - Authorized administrative file inspection\
+    \ utilities\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1083\n\
+    \  - cwe.22\n  - cve.2024-56514"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56514
+    Path Traversal Arbitrary File Read"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/(\.\.[\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui"; pcre:"/(/etc/passwd|/etc/shadow|/etc/hosts|/proc/self/|/root/|secrets\.(ini|cfg|env|json|yml)|\.env[^a-z\/])/Ui";
+    classtype:web-application-attack; sid:9065520; rev:1; reference:cve,2024-56514;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56513
+  level: 2
+  techniques:
+  - RBAC enumeration via /rbac/agent-config endpoint
+  - Cluster listing via /clusters endpoint exposing all registered member clusters
+  - Secret exfiltration via /secrets endpoint revealing cluster credentials
+  - Demonstration of CVE-2024-56513 vulnerable RBAC configuration showing system:nodes
+    group bound to wildcard ClusterRole system:karmada:agent
+  - Privilege escalation path enumeration showing agent cert with CN=system:node:<cluster>,
+    O=system:nodes grants full federation admin access
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:58:00.251724'
+- cve_id: CVE-2024-56514
+  level: 2
+  techniques:
+  - tarslip_path_traversal_via_malicious_tar_gz
+  - arbitrary_file_write_via_upload_endpoint
+  - etc_passwd_overwrite_with_backdoor_root_user
+  - ssh_authorized_keys_injection
+  - application_config_overwrite
+  - arbitrary_file_read_via_read_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T15:04:21.850278'

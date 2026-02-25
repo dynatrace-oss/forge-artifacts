@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-2624-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-2624 lollms-webui Path Traversal Directory Listing Attempt"; flow:to_server,established; pcre:"/[?&]path=([^&]*(%2e%2e|%252e%252e|\.\.)[\/\\%]|\/etc\/|\/proc\/|\/root\/|\/home\/)/Ui"; classtype:web-application-attack; sid:9059469; rev:1;)

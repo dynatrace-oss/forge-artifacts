@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46565-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46565 Vite Dev Server Dot-Segment Path Traversal Attempt"; flow:to_server,established; pcre:"/\/[^\s\/]*\.(env|ini|cfg|key|pem|json|yml|yaml|conf|toml|secret)[\/\\]\./Ui"; classtype:web-application-attack; sid:9090228; rev:1; reference:cve,2025-46565; reference:cwe,22;)

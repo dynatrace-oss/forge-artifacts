@@ -1,0 +1,66 @@
+package: wintercms/winter
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.1-cli
+  working_deps:
+  - php
+  - twig/twig
+  - wintercms/winter
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Twig sandbox bypass via incomplete method blocklist (CWE-184)
+  - Model attribute modification via setAttribute() - not blocked in flat blocklist
+  - Mass model fill via fill() - not blocked in flat blocklist
+  - Model persistence via save() - not blocked in flat blocklist
+  - Model deletion via forceDelete() - not blocked in flat blocklist
+  - Sensitive data exfiltration via getAttribute() (api_key, password_hash, email)
+  - Model state verification via /model-state endpoint
+  failed_techniques: []
+  payload_hints:
+  - /model-state endpoint exposed for model state verification
+  - Inconsistent access control leading to mixed HTTP 200 and 403 responses
+  - Potential for similar endpoint patterns to be exploited (e.g., other model-related
+    endpoints)
+detection:
+  effective_rule_patterns:
+  - "title: SSTI via Template Parameter - CVE-2024-54149\nid: 9560bc4c-da2e-5352-9074-ebbf9d80b381\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Template Injection\
+    \ (SSTI) attempts via a user-supplied 'template' POST parameter using Twig/Blade-style\
+    \ syntax to manipulate ORM model attributes, exfiltrate data, or delete records.\
+    \ Related to CVE-2024-54149 (CWE-184 incomplete input denylist).\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_param:\n        cs-body|contains:\
+    \ 'template='\n    selection_twig_block:\n        cs-body|re: 'template=.*(\\\
+    {%|\\{\\{).*(\\}\\}|%\\})'\n    selection_model_abuse:\n        cs-body|re: '(?i)model\\\
+    .(setAttribute|getAttribute|fill|save|delete|forceDelete|getAttributes)'\n   \
+    \ condition: selection_param and (selection_twig_block or selection_model_abuse)\n\
+    falsepositives:\n    - Legitimate template rendering endpoints that accept trusted\
+    \ template input\n    - Internal tooling that passes Twig/Blade fragments via\
+    \ API\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - cwe.184\n\
+    \    - cve.2024-54149"
+  - alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"SSTI Template Injection via
+    ORM Model Manipulation - CVE-2024-54149"; flow:to_server,established; content:"template=";
+    http_client_body; pcre:"/template=.*(\{%|\{\{).*(\}\}|%\})/Pi"; pcre:"/model\.(setAttribute|getAttribute|fill|save|delete|forceDelete|getAttributes)/Pi";
+    classtype:web-application-attack; sid:9092547; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-54149
+  level: 2
+  techniques:
+  - Twig sandbox bypass via incomplete method blocklist (CWE-184)
+  - Model attribute modification via setAttribute() - not blocked in flat blocklist
+  - Mass model fill via fill() - not blocked in flat blocklist
+  - Model persistence via save() - not blocked in flat blocklist
+  - Model deletion via forceDelete() - not blocked in flat blocklist
+  - Sensitive data exfiltration via getAttribute() (api_key, password_hash, email)
+  - Model state verification via /model-state endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T11:23:28.863673'

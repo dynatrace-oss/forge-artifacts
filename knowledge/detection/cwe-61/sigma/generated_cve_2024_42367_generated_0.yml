@@ -1,0 +1,38 @@
+title: Symlink Following File Disclosure via aiohttp Static File Serving (CVE-2024-42367)
+id: 188d41d2-9929-55be-92fe-2f692855bcfd
+status: experimental
+level: high
+description: Detects exploitation of symlink-following vulnerabilities in aiohttp
+  static file serving (CVE-2024-42367). Attackers enumerate directory listings to
+  identify symlinked files, then request those files to read arbitrary content outside
+  the static root.
+logsource:
+  category: webserver
+detection:
+  listing_recon:
+    cs-uri-stem|endswith:
+    - /
+    - /files
+    - /list
+    cs-method: GET
+  symlink_fetch:
+    cs-uri-stem|re: \.(gz|tar|zip|bz2|ini|conf|cfg|env|key|pem|crt|log|bak|sql)$
+    cs-method: GET
+    sc-status:
+    - 200
+    - 206
+  symlink_octet:
+    sc-content-type|contains: application/octet-stream
+    cs-method: GET
+  condition: listing_recon or symlink_fetch or symlink_octet
+falsepositives:
+- Legitimate file downloads of compressed or configuration files
+- Normal static asset serving
+tags:
+- attack.initial_access
+- attack.t1083
+- attack.t1005
+- cve.2024-42367
+- cwe.61
+source: generated
+quality: 1.0

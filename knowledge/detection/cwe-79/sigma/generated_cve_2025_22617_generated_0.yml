@@ -1,0 +1,43 @@
+title: CVE-2025-22617 Reflected XSS via editar_socio.php Parameter (CWE-79)
+id: c2b33ccc-56b8-5519-b483-aecec09662ff
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-22617, a reflected Cross-Site Scripting
+  vulnerability in a PHP application (WeGIA or similar). Attackers inject XSS payloads
+  into GET parameters of the /editar_socio.php endpoint. The unsanitised parameter
+  value is reflected directly into an HTML attribute context, allowing attribute breakout
+  via "> followed by script tags, event handlers, or javascript: URIs. Covers raw
+  and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains: /editar_socio.php
+  selection_attr_breakout_script:
+    cs-uri-query|re: (?i)(%22|")(%3E|>)\s*(<script[\s>]|%3Cscript[\s%]|<\/script>|%3C%2Fscript)
+  selection_attr_breakout_event:
+    cs-uri-query|re: (?i)(%22|")(%3E|>)[^<]*(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_script_tag:
+    cs-uri-query|re: (?i)(<script[\s>]|%3Cscript[\s%]|<\/script>|%3C%2Fscript)
+  selection_event_handler:
+    cs-uri-query|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)%3D)
+  selection_javascript_uri:
+    cs-uri-query|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_cookie_exfil:
+    cs-uri-query|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_endpoint and (selection_attr_breakout_script or selection_attr_breakout_event
+    or selection_script_tag or selection_event_handler or selection_javascript_uri
+    or selection_cookie_exfil)
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in member edit fields
+- Security scanners performing XSS probing against WeGIA endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2025-22617
+source: generated
+quality: 1.0

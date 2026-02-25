@@ -1,0 +1,27 @@
+package: org.eclipse.edc:transfer-data-plane
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques:
+  - http_probing
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-8642
+  level: 0
+  techniques:
+  - http_probing
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T22:29:35.664946'

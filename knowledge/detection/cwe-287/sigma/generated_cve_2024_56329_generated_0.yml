@@ -1,0 +1,30 @@
+title: OAuth Account Auto-Linking Authentication Bypass - CVE-2024-56329
+id: 5ac08ede-f897-5087-b24c-2656e6b81407
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-56329, an authentication bypass via
+  silent OAuth account auto-linking. An attacker triggers a CSRF-driven OAuth provider
+  link to a victim active session, enabling account takeover without credentials (CWE-287).
+logsource:
+  category: webserver
+detection:
+  oauth_link_body:
+    cs-uri|re: (?i)/(oauth|auth|connect|link|callback|social)[/?]?
+    sc-body|contains: '"status":"linked"'
+  oauth_callback_code:
+    cs-uri|re: (?i)/(oauth|auth|connect|link|callback)[/?].*[?&]code=[A-Za-z0-9_\-]{8,}
+    sc-status:
+    - 200
+    - 302
+  condition: oauth_link_body or oauth_callback_code
+falsepositives:
+- Legitimate users linking OAuth providers to their accounts
+- Normal OAuth authorization code flows with proper CSRF state validation
+tags:
+- attack.initial_access
+- attack.t1078
+- attack.t1556
+- cwe.287
+- cve.CVE-2024-56329
+source: generated
+quality: 1.0

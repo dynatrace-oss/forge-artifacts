@@ -1,0 +1,35 @@
+title: CVE-2025-46553 Open Redirect Filter Bypass and SSRF Attempt
+id: d9d8a222-4c3f-5857-9491-e2f321e20316
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-46553, a redirect filter bypass vulnerability
+  in an Express.js application where the server follows redirects even when followRedirects=false
+  is configured. Attackers supply external or internal URLs (including loopback/RFC-1918
+  addresses) in redirect or callback parameters to achieve Open Redirect (CWE-601)
+  or SSRF (CWE-669) against internal services. Covers common redirect parameter names,
+  protocol-relative URLs, and SSRF-targeted internal address patterns.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_redirect_external:
+    cs-uri-query|re: (?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\s*=\s*(https?:\/\/(?!localhost|127\.|10\.|192\.168\.|::1)[^&\s]+|\/\/[^&\s]+|%2F%2F[^&\s]+)
+  selection_redirect_ssrf:
+    cs-uri-query|re: (?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\s*=\s*(https?:\/\/(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+|::1)|file:\/\/|gopher:\/\/|dict:\/\/)
+  selection_redirect_bypass:
+    cs-uri-query|re: (?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\s*=\s*(https?:\/\/[^@\s]+@|[^&\s]*(127\.0\.0\.1|localhost|0x7f|0177\.0\.0\.1|2130706433))
+  condition: selection_redirect_external or selection_redirect_ssrf or selection_redirect_bypass
+falsepositives:
+- Legitimate SSO or OAuth flows redirecting to known trusted external identity providers
+- Applications explicitly configured to allow external callback or redirect URLs
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1090
+- cwe.601
+- cwe.669
+- cwe.693
+- cve.2025-46553
+source: generated
+quality: 1.0

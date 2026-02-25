@@ -1,0 +1,66 @@
+package: vitest
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - vitest
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - absolute_path_injection
+  - credential_exfiltration_from_secrets_ini
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24963 Vitest __screenshot-error Arbitrary File Read via Path\
+    \ Traversal\nid: d910cc06-4583-57b2-9223-b3222414649c\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-24963, a path\
+    \ traversal / arbitrary file read\n  vulnerability in Vitest's __screenshot-error\
+    \ endpoint. Attackers issue GET requests\n  to the /__screenshot-error/ endpoint\
+    \ with dot-dot traversal sequences or absolute\n  paths to read arbitrary files\
+    \ (e.g. /etc/passwd, /etc/shadow, application secrets).\n  Successful exploitation\
+    \ returns HTTP 200 with content-type text/plain containing\n  raw file content.\
+    \ Vitest's development/test server should never be exposed to\n  untrusted networks.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains:\
+    \ '/__screenshot-error'\n  selection_traversal:\n    cs-uri|re: '/__screenshot-error[^\\\
+    s]*(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_path:\n\
+    \    cs-uri|re: '(?i)/__screenshot-error[^\\s]*(\\/etc\\/passwd|\\/etc\\/shadow|\\\
+    /etc\\/hosts|\\/proc\\/self\\/|\\/root\\/|\\/home\\/[^/]+\\/(\\. env|\\.ssh|\\\
+    .bash_history)|\\/app\\/config\\/|secrets\\.(ini|cfg|env|json|yml)|\\.env[^a-z])'\n\
+    \  selection_absolute_path:\n    cs-uri|re: '(?i)/__screenshot-error[^\\s]*\\\
+    /[a-z]+(\\/[a-z0-9_\\-\\.]+){2,}'\n  condition: selection_endpoint and (selection_traversal\
+    \ or selection_sensitive_path or selection_absolute_path)\nfalsepositives:\n \
+    \ - Legitimate Vitest screenshot error reporting in controlled CI/CD environments\n\
+    \  - Authorized developer tooling accessing the Vitest test server\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2025-24963"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24963
+    Vitest __screenshot-error Path Traversal Arbitrary File Read"; flow:to_server,established;
+    content:"/__screenshot-error"; http_uri; pcre:"/\/__screenshot-error[^\s]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e|\/etc\/|\/proc\/self\/|\/root\/|\/home\/|secrets\.(ini|cfg|env)|\.env[^a-z\/])/Ui";
+    classtype:web-application-attack; sid:9056949; rev:1; reference:cve,2025-24963;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24963
+  level: 2
+  techniques:
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - absolute_path_injection
+  - credential_exfiltration_from_secrets_ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T21:08:59.010097'

@@ -1,0 +1,70 @@
+package: flarum/core
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - flarum/core
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - session_fixation_via_cookie_overwrite
+  - remember_me_token_injection
+  - no_session_rotation_exploitation
+  - admin_account_takeover
+  - sensitive_data_exfiltration
+  failed_techniques: []
+  payload_hints:
+  - Cookie overwrite allows session fixation
+  - Lack of session rotation enables prolonged access
+  - Remember me token injection grants unauthorized login
+  - Admin account takeover via session exploitation
+  - Sensitive data accessible post-authentication bypass
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27794 Session Fixation / Cookie Injection via Remember Token\n\
+    id: 26d3cbf8-7db8-500f-b46c-80dbd065230f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-27794, a CWE-74 injection vulnerability\
+    \ in Flarum\n  (PHP) where the session ID is not rotated upon authentication and\
+    \ an attacker-controlled\n  remember token is injected into the Set-Cookie response\
+    \ header alongside the session\n  cookie. Indicators include a single Set-Cookie\
+    \ header containing both a PHPSESSID\n  and a flarum_remember token, or a remember\
+    \ token whose value contains injection\n  metacharacters (semicolons, newlines,\
+    \ equals signs outside expected format).\nlogsource:\n  category: webserver\n\
+    detection:\n  # Response contains both session cookie and remember token in same\
+    \ Set-Cookie value\n  combined_cookie_injection:\n    sc-set-cookie|re: '(?i)PHPSESSID=[a-f0-9]+[^;\\\
+    r\\n]*,\\s*flarum_remember='\n  # Remember token value contains injection metacharacters\
+    \ or unexpected structure\n  remember_token_injection:\n    sc-set-cookie|re:\
+    \ '(?i)flarum_remember=[^;\\r\\n]*[;\\r\\n%00].*(?:HttpOnly|Secure|Path|expires)'\n\
+    \  # Session cookie issued without rotation marker - same session ID before and\
+    \ after login\n  no_session_rotation:\n    sc-set-cookie|re: '(?i)PHPSESSID=[a-f0-9]{26,32}'\n\
+    \    cs-uri-stem|contains:\n      - '/login'\n      - '/session'\n      - '/auth'\n\
+    \  condition: combined_cookie_injection or remember_token_injection or no_session_rotation\n\
+    falsepositives:\n  - Legitimate Flarum login responses that correctly set both\
+    \ session and remember cookies\n  - Applications that intentionally combine cookie\
+    \ headers\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.credential_access\n\
+    \  - attack.t1539\n  - cwe.74\n  - cve.2025-27794"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-27794
+    Flarum Session Fixation Cookie Injection - Remember Token in Set-Cookie"; flow:to_client,established;
+    content:"Set-Cookie"; http_header; content:"flarum_remember="; http_header; pcre:"/Set-Cookie\s*:[^\r\n]*PHPSESSID=[a-f0-9]+[^\r\n]*,\s*flarum_remember=/Hi";
+    classtype:web-application-attack; sid:9067545; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27794
+  level: 2
+  techniques:
+  - session_fixation_via_cookie_overwrite
+  - remember_me_token_injection
+  - no_session_rotation_exploitation
+  - admin_account_takeover
+  - sensitive_data_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T02:12:01.937969'

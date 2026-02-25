@@ -1,0 +1,62 @@
+package: WeGIA
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - sustained_dos_attack
+  - installer_endpoint_resource_exhaustion
+  - information_disclosure_via_accessible_installer
+  failed_techniques: []
+  payload_hints:
+  - GET requests result in HTTP 200/302
+  - Exploit scripts were successful
+  - Application logs were accessible
+  - Specific files could be read
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27419 WeGIA Installer Endpoint Abuse - Missing exit() Resource\
+    \ Exhaustion\nid: b79750b2-501c-5be9-8dad-76a1bc6ef7ce\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-27419 in WeGIA\
+    \ v3.2.15 where the installer\n  endpoint (instalador/index.php) issues an HTTP\
+    \ 302 redirect without a subsequent\n  exit() call, allowing continued execution.\
+    \ Attackers abuse this to flood the\n  installer with concurrent requests (DoS/resource\
+    \ exhaustion) or POST attacker-\n  controlled database configuration to hijack\
+    \ the installation (CWE-770).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_installer_get:\n    cs-method: GET\n    cs-uri-stem|contains: '/instalador/index.php'\n\
+    \  selection_installer_post:\n    cs-method: POST\n    cs-uri-stem|contains: '/instalador/index.php'\n\
+    \    cs-body|re: '(?i)(step\\s*=\\s*[0-9]+|db_host|db_name|db_user|db_pass|DB_HOST|DB_NAME)'\n\
+    \  selection_302_redirect_loop:\n    cs-uri-stem|contains: '/instalador/'\n  \
+    \  sc-status: 302\n  condition: selection_installer_get or selection_installer_post\
+    \ or selection_302_redirect_loop\nfalsepositives:\n  - Legitimate first-time installation\
+    \ by an administrator\n  - Automated deployment scripts performing a single authorized\
+    \ install\ntags:\n  - attack.impact\n  - attack.t1499.002\n  - cve.2025-27419\n\
+    \  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-27419 WeGIA
+    Installer Endpoint Abuse Missing exit() DoS or Config Takeover Attempt"; flow:to_server,established;
+    content:"/instalador/index.php"; http_uri; nocase; pcre:"/\/instalador\/index\.php(\?[^\r\n]*)?/Ui";
+    classtype:attempted-dos; reference:cve,2025-27419; sid:9029655; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27419
+  level: 2
+  techniques:
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - sustained_dos_attack
+  - installer_endpoint_resource_exhaustion
+  - information_disclosure_via_accessible_installer
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T00:34:43.092063'

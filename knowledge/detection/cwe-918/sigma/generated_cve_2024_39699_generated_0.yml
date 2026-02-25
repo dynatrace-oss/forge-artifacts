@@ -1,0 +1,34 @@
+title: SSRF via JSON URL Parameter with Internal/Loopback Target - CVE-2024-39699
+id: cdb9421c-43eb-5017-92d9-f8e2d662f1ae
+status: experimental
+level: high
+description: Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-39699.
+  Attackers supply a JSON body with a 'url' field pointing to internal/loopback addresses
+  or private IP ranges, including open-redirect chaining patterns (e.g., /redirect?target=)
+  to pivot to internal services. The application is Express-based.
+logsource:
+  category: webserver
+detection:
+  selection_loopback:
+    cs-body|re: '"url"\s*:\s*"https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)'
+  selection_private_range:
+    cs-body|re: '"url"\s*:\s*"https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)'
+  selection_metadata:
+    cs-body|re: '"url"\s*:\s*"https?://(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)'
+  selection_dangerous_scheme:
+    cs-body|re: '"url"\s*:\s*"(file|gopher|dict|ftp|ldap|sftp|tftp|jar)://'
+  selection_redirect_chain:
+    cs-body|re: '"url"\s*:.*[?&]target=https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|10\.\d+\.\d+\.\d+|169\.254\.169\.254)'
+  condition: selection_loopback or selection_private_range or selection_metadata or
+    selection_dangerous_scheme or selection_redirect_chain
+falsepositives:
+- Legitimate internal service proxying through documented API endpoints
+- Developer testing environments with internal URLs
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2024-39699
+- cwe.918
+source: generated
+quality: 1.0

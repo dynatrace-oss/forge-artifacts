@@ -1,0 +1,40 @@
+title: CVE-2025-24882 regclient Unvalidated OCI Reference Submission
+id: 771f4c96-5761-5bd5-9f6b-42feed159863
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-24882 in regclient (CWE-20, CWE-345).
+  manifest.New with WithRef(r) does not validate the supplied OCI image reference,
+  allowing attackers to pass crafted registry references (malformed hostnames, digest
+  bypasses, tag injections) that bypass integrity verification. Detects HTTP requests
+  carrying suspicious OCI reference patterns in URI or body.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_crafted_ref_query:
+    cs-uri-query|re: (?i)(ref|image|manifest|digest|tag)=[^&]*(\.\.[\\/ ]|%2e%2e|@sha256:[a-f0-9]{0,63}[^a-f0-9]|:[^/&]*[;&|`$]|[^a-zA-Z0-9._\-:/]@)
+  selection_crafted_ref_body:
+    cs-method:
+    - POST
+    - PUT
+    cs-body|re: (?i)"(ref|image|reference|manifest|tag)"\s*:\s*"[^"]*(\.\.[/\\]|@sha256:[a-f0-9]{0,63}[^a-f0-9"]|[^a-zA-Z0-9._\-:/]@[^"]*|:[^"/]*[;&|`$][^"]*)"
+  selection_recon_go_env:
+    cs-uri-stem|contains:
+    - /vuln
+    - /exploit
+    - /manifest
+    - /regclient
+    cs-method: GET
+  condition: selection_crafted_ref_query or selection_crafted_ref_body or selection_recon_go_env
+falsepositives:
+- Legitimate OCI registry clients submitting valid image references
+- CI/CD pipelines pulling images with complex tag names
+tags:
+- attack.initial_access
+- attack.t1190
+- cwe.20
+- cwe.345
+- cve.2025-24882
+source: generated
+quality: 1.0

@@ -1,0 +1,62 @@
+package: snipe/snipe-it
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - snipe/snipe-it
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - missing_authorization_group_sync_privilege_escalation
+  - self_escalation_to_superadmin_group_and_data_exfiltration
+  - null_group_sync_to_demote_superadmin_accounts
+  failed_techniques: []
+  payload_hints:
+  - PUT requests can modify sensitive settings
+  - Accessible endpoints may allow privilege escalation
+  - Lack of proper authorization on group sync endpoints
+  - Data exfiltration possible via self-escalation to superadmin
+  - Null group sync can demote superadmin accounts
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-5685 Missing Authorization - Group Membership Privilege Escalation\
+    \ (Snipe-IT)\nid: db452026-c0ea-53cc-ae3e-4a5f10372f09\nstatus: experimental\n\
+    level: high\ndescription: Detects unauthorized PUT requests that modify group\
+    \ membership on user endpoints, indicative of CVE-2024-5685 Missing Authorization\
+    \ (CWE-862) in Snipe-IT. A low-privileged or unauthenticated user issuing a PUT\
+    \ request to a user resource with a groups/roles assignment payload that succeeds\
+    \ (HTTP 200/201) is a strong indicator of privilege escalation exploitation.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_method:\n    cs-method:\
+    \ PUT\n    cs-uri|re: '(?i)/api/(v\\d+/)?(users?|accounts?|members?|profiles?)(/\\\
+    d+)?'\n  selection_body:\n    cs-body|re: '(?i)\"(groups?|roles?|permissions?)\"\
+    \\s*:\\s*\\['\n  selection_response:\n    sc-status:\n      - 200\n      - 201\n\
+    \  filter_admin:\n    cs-uri|contains:\n      - /admin/\n      - /management/\n\
+    \  condition: selection_method and selection_body and selection_response and not\
+    \ filter_admin\nfalsepositives:\n  - Legitimate administrative group assignment\
+    \ by authorized administrators\n  - Provisioning workflows that assign users to\
+    \ groups via API\ntags:\n  - attack.privilege_escalation\n  - attack.t1548\n \
+    \ - attack.t1078\n  - cve.2024-5685\n  - cwe.862"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5685 Missing
+    Authorization Group Membership Escalation - CWE-862"; flow:to_server,established;
+    content:"PUT"; http_method; pcre:"/\/api\/(v[0-9]+\/)?(users?|accounts?|members?|profiles?)(\/[0-9]+)?(\?|$|\x20)/Ui";
+    pcre:"/\"(groups?|roles?|permissions?)\"\s*:\s*\[/Pi"; classtype:web-application-attack;
+    sid:9064419; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-5685
+  level: 3
+  techniques:
+  - missing_authorization_group_sync_privilege_escalation
+  - self_escalation_to_superadmin_group_and_data_exfiltration
+  - null_group_sync_to_demote_superadmin_accounts
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:47:34.038922'

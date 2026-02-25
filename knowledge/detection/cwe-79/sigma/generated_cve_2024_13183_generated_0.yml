@@ -1,0 +1,38 @@
+title: CVE-2024-13183 XSS via HTML Tag Parameter Event Handler Injection (CWE-79)
+id: d724be98-d0ef-5bb5-9ab6-4b92f20c8958
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-13183, a stored/reflected Cross-Site
+  Scripting vulnerability in a PHP application. Attackers inject HTML event handlers
+  into tag-name parameters (title_tag, subtitle_tag) by appending event handler attributes
+  (onerror, onmouseover, onfocus, etc.) directly to the HTML tag value. The unsanitised
+  tag value is rendered into the HTML response, enabling cookie exfiltration and arbitrary
+  JavaScript execution. Covers raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_tag_event_handler:
+    cs-body|re: (?i)(title_tag|subtitle_tag)=[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_tag_encoded_event_handler:
+    cs-body|re: (?i)(title_tag|subtitle_tag)=[^&]*(%20|\+)on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(%3D|=)
+  selection_tag_javascript_uri:
+    cs-body|re: (?i)(title_tag|subtitle_tag)=[^&]*(javascript\s*:|javascript%3A)
+  selection_tag_script_inject:
+    cs-body|re: (?i)(title_tag|subtitle_tag)=[^&]*(%3C|<)\s*script[\s>]
+  selection_tag_cookie_exfil:
+    cs-body|re: (?i)(title_tag|subtitle_tag)=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_tag_event_handler or selection_tag_encoded_event_handler or
+    selection_tag_javascript_uri or selection_tag_script_inject or selection_tag_cookie_exfil
+falsepositives:
+- Legitimate HTML tag customisation fields in CMS or page-builder applications
+- Security scanners performing XSS probing against tag parameter endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-13183
+source: generated
+quality: 1.0

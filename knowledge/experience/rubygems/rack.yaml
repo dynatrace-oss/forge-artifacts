@@ -1,0 +1,304 @@
+package: rack
+ecosystem: rubygems
+cve_count: 4
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - rack
+  - sinatra
+  - puma
+  - webrick
+  - logger
+  - rackup
+  env_requirements: []
+  dockerfile_notes:
+  - Confirm Rack gem version in Gemfile.lock is compatible with the Ruby base image
+    (check ruby version vs gem requirements).
+  - COPY Gemfile and Gemfile.lock before bundle install to lock versions and leverage
+    Docker cache.
+  - Launch the app with bundle exec (e.g., bundle exec ruby app.rb) to ensure the
+    right gems are loaded.
+  - Ensure the Rack server binds to 0.0.0.0 instead of localhost so container health
+    checks can reach it.
+  - Set the PORT environment variable the app expects (e.g., PORT=8080) or use a default
+    in the startup command.
+  - Use a rack server entrypoint (e.g., bundle exec rackup -o 0.0.0.0 -p ${PORT:-8080})
+    to enforce host/port binding.
+  - Install system packages required by native gems (build-essential, libssl-dev,
+    libyaml-dev) before bundle install.
+  - Explicitly set RACK_ENV (production/development) to avoid middleware or config
+    differences causing crashes.
+  - Pin rack and critical dependency versions in Gemfile/Gemfile.lock to prevent unexpected
+    runtime breaks.
+  - On container crash, inspect logs for LoadError or missing native libs; missing
+    bundle exec or system libs are frequent culprits.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - XSS Injection for Web-based Log Viewers
+  - CSV Formula Injection for Spreadsheet Exports
+  - XXE Payloads for XML Log Processing
+  - ANSI Escape Code Injection for Terminal Exploitation
+  - LDAP Injection Payloads
+  - Path Traversal Attempts
+  - NoSQL Injection for Document-based Log Systems
+  - CVE-2025-27610 Rack::Static path traversal via URL-encoded sequences
+  - 'Fully encoded traversal: /static/%2e%2e%2fsecrets%2fsecrets.ini'
+  - 'Mixed encoding traversal: /static/%2e%2e/secrets/secrets.ini'
+  - Credential exfiltration from /app/public/secrets/secrets.ini
+  - 'Path traversal via URL-encoded dot sequences (%2e%2e) in Rack::Static urls: prefix'
+  - GET /static/%2e%2e/config/secrets.ini to exfiltrate database credentials, AWS
+    keys, Stripe API key, and JWT secret
+  - GET /static/%2e%2e/config.ru to read application source code
+  - GET /static/%2e%2e/Gemfile and Gemfile.lock to enumerate dependencies
+  - GET /static/%2e%2e/Dockerfile to read container configuration
+  - timing_analysis_quadratic_confirmation
+  - post_body_parameter_flood
+  - concurrent_request_worker_exhaustion
+  - service_unavailability_verification
+  failed_techniques: []
+  payload_hints:
+  - Forge fake log entries mimicking admin activity
+  - Rack::Static vulnerable to path traversal
+  - Use URL-encoded dot sequences (%2e%2e) to traverse directories in Rack::Static
+  - Exploit Last-Modified headers to validate traversal depth and confirm file existence
+  - Target config files like secrets.ini, config.ru, and Gemfile for sensitive info
+  - Read Dockerfile to understand container configuration and potential env vars
+  - Check for ENV.fetch/ENV[] in exfiltrated source code to identify secret env vars
+  - CRLF via username param in /login affects REMOTE_USER
+  - Log format string injection in Rack::CommonLogger
+  - Forge log entries to obscure admin activity
+  - Log flooding possible via crafted requests
+  - Use URL-encoded sequences to traverse Rack::Static
+  - Last-Modified headers confirm file existence
+  - Rack::Static vulnerable to path traversal via URL-encoded dot sequences (%2e%2e)
+  - Forge log entries to obscure admin activity via log format string injection
+  - Rack::Static path traversal works with URL-encoded dot sequences (%2e%2e)
+  - Last-Modified headers can confirm file existence in Rack::Static
+  - Log format string injection in Rack::CommonLogger allows forging log entries
+  - CRLF injection via REMOTE_USER in /login using username param
+  - Log flooding possible via crafted requests to /logs endpoint
+detection:
+  effective_rule_patterns:
+  - "title: Relative Path Traversal via Static File Endpoint - CVE-2025-27610\nid:\
+    \ 5af4b362-a12b-559c-8298-b0fbc7c71e62\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects relative path traversal attempts against static file serving endpoints\
+    \ in Ruby Rack/Sinatra applications (CVE-2025-27610). Attackers use dot-dot sequences\
+    \ to escape the configured web root and read sensitive files such as credentials,\
+    \ configuration files, or OS files.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    traversal_dotdot:\n        cs-uri|contains: '../'\n    traversal_uri:\n \
+    \       cs-uri|re: '(?i)/static/(?:[^/]*\\.\\.){{1,}}'\n    sensitive_targets:\n\
+    \        cs-uri|re: '(?i)\\.\\.(/|%2f|%5c)(?:etc|proc|var|home|root|usr|windows|boot)'\n\
+    \    condition: traversal_dotdot and (traversal_uri or sensitive_targets)\nfalsepositives:\n\
+    \    - Legitimate relative path resolution in development environments\ntags:\n\
+    \    - attack.initial_access\n    - attack.credential_access\n    - cwe.23\n \
+    \   - cve.CVE-2025-27610"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27610
+    Relative Path Traversal via Static File Endpoint"; flow:to_server,established;
+    content:"/static/"; http_uri; content:"../"; http_uri; pcre:"/\/static\/(?:[^\/]*\/)*(?:\.\.\/){1,}(?:etc|proc|var|home|root|usr|windows|boot)/Ui";
+    classtype:web-application-attack; sid:9099273; rev:1;)
+  - "title: CVE-2025-25184 Rack CommonLogger CRLF Log Injection Attempt\nid: e3e5f34c-1a59-5fd5-9d30-60b5ff78b796\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects CRLF injection attempts\
+    \ targeting Rack::CommonLogger (CVE-2025-25184).\n  Attackers inject carriage-return\
+    \ and line-feed characters (%0d%0a or literal \\r\\n)\n  into HTTP request headers\
+    \ (e.g., Authorization, REMOTE_USER) or URI parameters\n  to forge arbitrary log\
+    \ entries in the application log stream.\n  Covers CWE-93 (CRLF Injection) and\
+    \ CWE-117 (Log Injection).\nlogsource:\n  category: webserver\ndetection:\n  selection_crlf_uri:\n\
+    \    cs-uri-query|re: '(?i)(%0[dD]%0[aA]|%0[aA]%0[dD]|%0[dD]|%0[aA])'\n  selection_crlf_header:\n\
+    \    cs-headers|re: '(?i)(%0[dD]%0[aA]|%0[aA]%0[dD]|%0[dD]|%0[aA]|\\r\\n|\\r|\\\
+    n)'\n  selection_crlf_body:\n    cs-body|re: '(?i)(%0[dD]%0[aA]|%0[aA]%0[dD]|%0[dD]|%0[aA])'\n\
+    \  condition: selection_crlf_uri or selection_crlf_header or selection_crlf_body\n\
+    falsepositives:\n  - Legitimate URL-encoded data that coincidentally contains\
+    \ %0d or %0a sequences\n  - Multipart form data with legitimate newlines in body\n\
+    \  - Log aggregation endpoints that receive raw log data\ntags:\n  - attack.defense_evasion\n\
+    \  - attack.t1565.001\n  - cwe.93\n  - cwe.117\n  - cve.2025-25184"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-25184 Rack
+    CommonLogger CRLF Log Injection Attempt"; flow:to_server,established; pcre:"/(?:%0[dD]%0[aA]|%0[aA]%0[dD]|%0[dD]|%0[aA])/Hi";
+    classtype:web-application-attack; reference:cve,2025-25184; sid:9073784; rev:1;)
+  - "title: Rack Static Path Traversal via Percent-Encoded Sequences\nid: 5af4b362-a12b-559c-8298-b0fbc7c71e62\n\
+    status: experimental\nlevel: high\ndescription: Detects path traversal attempts\
+    \ using percent-encoded dot-dot sequences targeting Rack Static middleware\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection:\n        cs-uri|re: '(?i)(%2e%2e[/\\\
+    \\]|%2e%2e%2f|%2e%2e%5c|\\.\\.[\\/])'\n        cs-uri|contains: '/static/'\n \
+    \   condition: selection\nfalsepositives:\n    - Legitimate relative path resolution\
+    \ in static content\ntags:\n    - attack.initial_access\n    - cve.CVE-2025-27610\n\
+    \    - cwe.23"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"Rack Static Path Traversal
+    via Percent-Encoded Sequences"; flow:to_server,established; content:"/static/";
+    http_uri; pcre:"/(?:%2e%2e[\/\x5c]|\.\.[\x2f\x5c])/Ui"; classtype:web-application-attack;
+    sid:9099273; rev:1;)
+  - "title: CRLF Log Injection Attempt via HTTP Parameters\nid: e3e5f34c-1a59-5fd5-9d30-60b5ff78b796\n\
+    status: experimental\nlevel: high\ndescription: Detects CRLF injection attempts\
+    \ in HTTP request parameters that could allow log forgery or downstream exploitation\n\
+    logsource:\n    category: webserver\ndetection:\n    selection:\n        cs-uri-query|re:\
+    \ '(?i)(%0[ad]|%5[cn]|\\\\r|\\\\n|[\\r\\n])'\n    condition: selection\nfalsepositives:\n\
+    \    - Legitimate newline characters in encoded data\ntags:\n    - attack.initial_access\n\
+    \    - cve.CVE-2025-25184\n    - cwe.93\n    - cwe.117"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25184
+    CRLF Log Injection Attempt"; flow:to_server,established; pcre:"/(%0[ad]|%5[cn]|[\r\n])/Ui";
+    classtype:web-application-attack; sid:9073784; rev:1;)
+  - "title: Relative Path Traversal Attempt via Static File Endpoint - CVE-2025-27610\n\
+    id: 5af4b362-a12b-559c-8298-b0fbc7c71e62\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects relative path traversal attempts (CWE-23) targeting\
+    \ static file serving\n  endpoints. Attackers use dot-dot sequences within URI\
+    \ paths to escape the web root\n  and read sensitive configuration files, credentials,\
+    \ or secrets outside the\n  intended directory. Covers CVE-2025-27610 and similar\
+    \ relative traversal patterns.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    traversal_in_uri:\n        cs-uri-stem|re: '(?i)/[a-z0-9_\\-]+(/(\\.\\./))+[^\\\
+    s]+'\n    sensitive_target:\n        cs-uri-stem|re: '(?i)\\.\\./+(secrets|config|conf|etc|credentials|\\\
+    .env|\\.git|database|passwd|shadow|private|keys|tokens|settings)'\n    condition:\
+    \ traversal_in_uri or sensitive_target\nfalsepositives:\n    - Legitimate relative\
+    \ path resolution in rare legacy applications\n    - URL-encoded traversal sequences\
+    \ that are decoded before logging\ntags:\n    - attack.initial_access\n    - attack.t1083\n\
+    \    - attack.t1552.001\n    - cwe.23\n    - cve.CVE-2025-27610"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27610
+    Relative Path Traversal via Static Endpoint (CWE-23)"; flow:to_server,established;
+    content:".."; http_uri; pcre:"/\/[a-z0-9_\-]+\/(\.\.\/)+(secrets|config|conf|credentials|database|private|keys|tokens|settings|\.env|\.git|passwd|shadow)/Ui";
+    classtype:web-application-attack; sid:9099273; rev:1;)
+  - "title: Log Injection via Newline in HTTP Request Parameter (CVE-2025-25184)\n\
+    id: e3e5f34c-1a59-5fd5-9d30-60b5ff78b796\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects log injection attempts (CWE-93/CWE-117) where HTTP request\
+    \ parameters\n  contain newline characters (%0a, %0d, or literal CRLF sequences)\
+    \ used to forge\n  or poison application log entries. Exploitation of CVE-2025-25184\
+    \ injects a\n  crafted username containing a newline followed by a fake log line.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_newline_encoded:\n\
+    \        cs-uri-query|re: '(?i)(%0[aAdD]|%0[aAdD]%0[aAdD])'\n    selection_body_newline:\n\
+    \        cs-method: 'POST'\n        cs-body|re: '(?i)(username|user|login|name|email)[^&\\\
+    n]*(%0[aAdD]|\\n|\\r)'\n    selection_body_literal:\n        cs-method: 'POST'\n\
+    \        cs-body|contains:\n            - \"\\n\"\n            - \"\\r\\n\"\n\
+    \            - \"%0a\"\n            - \"%0d%0a\"\n    condition: selection_newline_encoded\
+    \ or selection_body_newline or selection_body_literal\nfalsepositives:\n    -\
+    \ Multipart form data with legitimate newlines in non-sensitive fields\n    -\
+    \ Base64-encoded payloads that happen to contain encoded newline sequences\ntags:\n\
+    \    - attack.defense_evasion\n    - attack.t1565.001\n    - cwe.93\n    - cwe.117\n\
+    \    - cve.2025-25184"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25184
+    Log Injection via Newline in Request Parameter"; flow:to_server,established; pcre:"/(?:username|user|login|name|email)=[^&\r\n]*(?:%0[aAdD]|%0[dD]%0[aA])/Pi";
+    classtype:web-application-attack; sid:9073784; rev:1;)
+  - "title: Relative Path Traversal Attempt via Static File Endpoint - CVE-2025-27610\n\
+    id: 5af4b362-a12b-559c-8298-b0fbc7c71e62\nstatus: experimental\nlevel: high\n\
+    description: Detects relative path traversal attempts (CWE-23) targeting static\
+    \ file serving endpoints on WEBrick-based Ruby applications. Attackers use dot-dot\
+    \ sequences within URI paths to escape the web root and read sensitive files outside\
+    \ the intended directory.\nlogsource:\n    category: webserver\ndetection:\n \
+    \   traversal_in_uri:\n        cs-uri-stem|re: '(?i)/[a-z0-9_\\-]+(/(\\.\\./))+[^\\\
+    s]+'\n    sensitive_target:\n        cs-uri-stem|re: '(?i)\\.\\./+(secrets|config|conf|etc|credentials|\\\
+    .env|\\.git|database|passwd|shadow|private|keys|tokens|settings)'\n    condition:\
+    \ traversal_in_uri or sensitive_target\nfalsepositives:\n    - Legitimate relative\
+    \ path resolution in rare legacy applications\n    - URL-encoded traversal sequences\
+    \ decoded before logging\ntags:\n    - attack.initial_access\n    - attack.t1083\n\
+    \    - attack.t1552.001\n    - cwe.23\n    - cve.CVE-2025-27610"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27610
+    Relative Path Traversal via Static File Endpoint (CWE-23)"; flow:to_server,established;
+    content:".."; http_uri; pcre:"/\/[a-z0-9_\-]+\/(\.\.\/)+(secrets|config|conf|credentials|database|private|keys|tokens|settings|\.env|\.git|passwd|shadow|etc)/Ui";
+    classtype:web-application-attack; sid:9099273; rev:1;)
+  - "title: Log Injection via Newline Characters in HTTP Request (CVE-2025-25184)\n\
+    id: e3e5f34c-1a59-5fd5-9d30-60b5ff78b796\nstatus: experimental\nlevel: high\n\
+    description: Detects CRLF/log injection attempts (CWE-93/CWE-117) where HTTP request\
+    \ parameters contain URL-encoded or literal newline characters (%0a, %0d, CRLF)\
+    \ used to forge or poison application log entries. Exploitation of CVE-2025-25184\
+    \ injects a crafted user-controlled field (e.g. username) containing a newline\
+    \ followed by a fake log line.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_query_newline:\n    cs-uri-query|re: '(?i)(%0[aAdD]|%0[dD]%0[aA])'\n\
+    \  selection_body_encoded:\n    cs-method: POST\n    cs-body|re: '(?i)(username|user|login|name|email)[^&\\\
+    n]*(%0[aAdD]|%0[dD]%0[aA])'\n  selection_body_literal:\n    cs-method: POST\n\
+    \    cs-body|re: '(?i)(username|user|login|name|email)[^&]*(\\r\\n|\\n|\\r)'\n\
+    \  condition: selection_query_newline or selection_body_encoded or selection_body_literal\n\
+    falsepositives:\n  - Multipart form data with legitimate newlines in non-sensitive\
+    \ fields\n  - Base64-encoded payloads that incidentally contain encoded newline\
+    \ sequences\ntags:\n  - attack.defense_evasion\n  - attack.t1565.001\n  - cwe.93\n\
+    \  - cwe.117\n  - cve.2025-25184"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25184
+    CRLF Log Injection via User-Controlled Parameter"; flow:to_server,established;
+    pcre:"/(?:username|user|login|name|email)=[^&\r\n]*(?:%0[aAdD]|%0[dD]%0[aA]|\r\n|\n)/Pi";
+    classtype:web-application-attack; sid:9073784; rev:1;)
+  - "title: CVE-2024-39316 Rack ReDoS via Oversized Accept Header\nid: 45637d56-b306-5fb7-b645-bdec42f621f4\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects potential exploitation\
+    \ of CVE-2024-39316, a ReDoS vulnerability in Rack's\n  parse_http_accept_header\
+    \ method. Attackers send abnormally large Accept-Encoding or\n  Accept-Language\
+    \ headers containing many comma-separated values with excessive surrounding\n\
+    \  whitespace, triggering catastrophic backtracking in the /\\s*,\\s*/ and /\\\
+    s*;\\s*/ regexes.\nlogsource:\n    category: webserver\ndetection:\n    selection_large_accept:\n\
+    \        cs-headers|re: '(?i)accept-(?:encoding|language)\\s*:[^\\r\\n]{10000,}'\n\
+    \    selection_redos_pattern:\n        cs-headers|re: '(?i)accept-(?:encoding|language)\\\
+    s*:(?:[^,]{0,50},\\s{20,}){10,}'\n    condition: selection_large_accept or selection_redos_pattern\n\
+    falsepositives:\n    - Automated clients or CDN proxies sending unusually long\
+    \ Accept headers\n    - Load testing tools with large header payloads\ntags:\n\
+    \    - attack.availability\n    - attack.t1499.004\n    - cve.2024-39316\n   \
+    \ - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39316
+    Rack ReDoS Oversized Accept Header"; flow:to_server,established; pcre:"/^Accept-(?:Encoding|Language)\s*:[^\r\n]{5000,}/Hmi";
+    threshold:type limit,track by_src,count 1,seconds 60; classtype:web-application-attack;
+    sid:9008596; rev:1;)
+  - "title: CVE-2025-46727 Rack QueryParser Unbounded Parameter Parsing DoS Attempt\n\
+    id: 53b4aa38-9520-5aed-9678-e11ad34ecbfc\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46727, an uncontrolled resource\
+    \ consumption\n  vulnerability (CWE-400/CWE-770) in Rack::QueryParser. Attackers\
+    \ submit HTTP\n  requests with an abnormally large number of query-string or POST-body\
+    \ parameters\n  (e.g. p0=v&p1=v&...&p9999=v) to exhaust server CPU/memory during\
+    \ parameter\n  parsing, causing a Denial of Service. Detection targets requests\
+    \ whose URI\n  query string or body contains a high density of key=value pairs\
+    \ separated by\n  ampersands, which is the class-level indicator for this attack\
+    \ pattern.\nlogsource:\n  category: webserver\ndetection:\n  selection_many_params_uri:\n\
+    \    cs-uri-query|re: '(?:[^=&]+=[^&]*&){50,}'\n  selection_many_params_body:\n\
+    \    cs-method: POST\n    cs-body|re: '(?:[^=&]+=[^&]*&){50,}'\n  selection_large_query_string:\n\
+    \    cs-uri-query|re: '.{2000,}'\n  selection_urlencoded_large_body:\n    cs-method:\
+    \ POST\n    cs-headers|contains: 'application/x-www-form-urlencoded'\n    cs-headers|re:\
+    \ '(?i)Content-Length:\\s*[1-9]\\d{4,}'\n  condition: selection_many_params_uri\
+    \ or selection_many_params_body or selection_large_query_string or selection_urlencoded_large_body\n\
+    falsepositives:\n  - Legitimate applications that accept large numbers of query\
+    \ parameters (e.g. bulk filter APIs)\n  - Search or reporting endpoints with many\
+    \ optional filter parameters\ntags:\n  - attack.impact\n  - attack.t1499\n  -\
+    \ attack.t1499.002\n  - cwe.400\n  - cwe.770\n  - cve.2025-46727"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-46727 Rack
+    QueryParser Unbounded Parameter Parsing DoS Attempt"; flow:to_server,established;
+    pcre:"/(?:[^=&\s]+=[^&\s]*&){50,}/U"; classtype:attempted-dos; reference:cve,2025-46727;
+    reference:cwe,400; sid:9011510; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27610
+  level: 2
+  techniques:
+  - 'Path traversal via URL-encoded dot sequences (%2e%2e) in Rack::Static urls: prefix'
+  - GET /static/%2e%2e/config/secrets.ini to exfiltrate database credentials, AWS
+    keys, Stripe API key, and JWT secret
+  - GET /static/%2e%2e/config.ru to read application source code
+  - GET /static/%2e%2e/Gemfile and Gemfile.lock to enumerate dependencies
+  - GET /static/%2e%2e/Dockerfile to read container configuration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:59:23.831514'
+- cve_id: CVE-2025-25184
+  level: 1
+  techniques:
+  - CRLF injection via username query parameter mapped to REMOTE_USER
+  - Newline character injection into Rack::CommonLogger log format string
+  - Fake log entry fabrication to forge audit trails
+  - Log flooding to obscure real activity
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T18:07:56.833053'
+- cve_id: CVE-2024-39316
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T11:04:31.595489'
+- cve_id: CVE-2025-46727
+  level: 2
+  techniques:
+  - timing_analysis_quadratic_confirmation
+  - post_body_parameter_flood
+  - concurrent_request_worker_exhaustion
+  - service_unavailability_verification
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T16:24:23.648896'

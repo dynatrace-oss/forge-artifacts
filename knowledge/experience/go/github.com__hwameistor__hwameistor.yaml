@@ -1,0 +1,34 @@
+package: github.com/hwameistor/hwameistor
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 1/6: FROM docker.io/library/golang:1.21-alpine\n\
+    STEP 2/6: WORKDIR /app\n-->"
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/hwameistor/hwameistor' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False heal"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 7cc34ef2e37e\nSTEP 5/7: RUN\
+    \ go mod tidy && CGO_ENABLED=0 go build -o server"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-45054
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T20:47:56.932097'

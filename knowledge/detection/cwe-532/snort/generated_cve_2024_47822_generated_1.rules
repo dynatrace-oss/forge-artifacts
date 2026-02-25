@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-47822-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47822 Directus Access Token Exposed in Request URI"; flow:to_server,established; content:"GET"; http_method; pcre:"/\/(?:auth|users|items|activity|logs|server|settings|flows|operations|permissions|roles|fields|collections)[\/\?]/Ui"; pcre:"/(?:access_token|token|api_key|apikey|secret|auth)\s*[=:]\s*[A-Za-z0-9\-_\.]{20,}/Ui"; classtype:policy-violation; sid:9068479; rev:1;)

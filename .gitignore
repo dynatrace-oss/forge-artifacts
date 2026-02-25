@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
+
+# Secrets
+.env
+
+# Raw (unsanitized) artifacts — kept local only; sanitized copies are tracked
+results/*/result.json
+results/*/otel_spans.json
+
+# Internal tooling — not for public release
+scripts/sanitize_artifacts.py

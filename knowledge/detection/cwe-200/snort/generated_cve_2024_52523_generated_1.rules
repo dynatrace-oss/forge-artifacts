@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52523-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52523 Unauthorized Storage Backend Credential Disclosure Attempt"; flow:to_server,established; pcre:"/\/(?:backends|mounts|storages|external[_\-]?storage|admin[_\-]?storage)(?:\/|\?|$)/Ui"; classtype:web-application-attack; sid:9073596; rev:1;)

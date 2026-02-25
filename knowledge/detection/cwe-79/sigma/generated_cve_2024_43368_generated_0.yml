@@ -1,0 +1,36 @@
+title: CVE-2024-43368 Stored XSS via Trix Rich-Text Editor (CWE-79)
+id: 2ed42492-b0f4-5040-86b0-c3be4acef17f
+status: experimental
+level: high
+description: "Detects exploitation of CVE-2024-43368, a stored Cross-Site Scripting\
+  \ vulnerability in the Trix rich-text editor (used in Express/Node.js applications).\
+  \ Attackers inject XSS payloads into Trix editor content fields \u2014 including\
+  \ script tags, javascript: URI schemes, HTML event handlers, and data: URIs \u2014\
+  \ which are stored and later rendered unsanitised in victim browsers. Covers both\
+  \ raw and URL-encoded variants submitted via POST body to applications serving trix.js.\n"
+logsource:
+  category: webserver
+detection:
+  selection_script_tag:
+    cs-body|re: (?i)(<script[\s>]|<\/script>|javascript\s*:)
+  selection_event_handler:
+    cs-body|re: (?i)<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste|drag|drop)\s*=
+  selection_data_uri:
+    cs-body|re: '(?i)<[^>]+\s+(src|href|action)\s*=\s*["\x27]?\s*data\s*:'
+  selection_cookie_exfil:
+    cs-body|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_url_encoded_xss:
+    cs-body|re: (?i)(%3Cscript|%3C[^%]*%20on\w+%3D|javascript%3A)
+  condition: selection_script_tag or selection_event_handler or selection_data_uri
+    or selection_cookie_exfil or selection_url_encoded_xss
+falsepositives:
+- Legitimate HTML content submitted via Trix or other rich-text editors
+- Security scanners performing XSS probing
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-43368
+source: generated
+quality: 1.0

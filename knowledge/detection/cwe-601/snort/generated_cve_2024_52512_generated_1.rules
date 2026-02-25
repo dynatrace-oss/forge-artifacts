@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52512-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52512 Open Redirect via Login Redirect Parameter"; flow:to_server,established; content:"/login"; http_uri; pcre:"/[?&](red|redirect|next|url|return|returnurl|goto|dest|destination)=(https?%3A%2F%2F|https?:\/\/|%2F%2F|\/\/)/Ui"; classtype:web-application-attack; sid:9060523; rev:1;)

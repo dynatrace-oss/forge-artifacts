@@ -1,0 +1,32 @@
+title: Unauthorized Resource Access via Improper Access Control - CVE-2024-10330
+id: 198ebefc-bf69-5d92-9737-e66577d61408
+status: experimental
+level: high
+description: Detects unauthorized access attempts exploiting improper access control
+  (CWE-284) in CVE-2024-10330. A low-privilege user (e.g., billing_user) authenticates
+  via POST and then issues GET requests to protected resources in an Express.js application,
+  achieving privilege escalation without proper authorization checks.
+logsource:
+  category: webserver
+detection:
+  selection_lowpriv_auth:
+    cs-method: POST
+    cs-body|re: (?i)"username"\s*:\s*"[^"]*_(user|viewer|guest|reader|billing|readonly|limited)[^"]*"
+  selection_protected_get:
+    cs-method: GET
+    cs-uri|re: (?i)/(admin|user|org|project|member|role|setting|config|secret|token|account|profile|permission|invoice|billing|report|dashboard)s?(/[^/]+)?
+    cs-headers|contains: Express
+  selection_express_app:
+    cs-headers|contains: Express
+  condition: selection_lowpriv_auth or (selection_protected_get and selection_express_app)
+falsepositives:
+- Legitimate low-privilege users accessing permitted resources
+- Normal application workflows in Express.js applications
+tags:
+- attack.privilege_escalation
+- attack.initial_access
+- attack.t1548
+- cwe.284
+- cve.2024-10330
+source: generated
+quality: 1.0

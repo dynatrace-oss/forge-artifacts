@@ -1,0 +1,122 @@
+package: github.com/charmbracelet/soft-serve
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use golang:1.22-alpine as base image for go builds
+  - Install git, gcc, and musl-dev for go dependencies
+  - Set CGO_ENABLED=0 for static builds
+  - Use GONOSUMCHECK='*' and GONOSUMDB='*' for private modules
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - environment_variable_injection_via_http_query_params
+  - GIT_TRACE_injection_confirmation
+  - GIT_PAGER_command_execution
+  - GIT_CONFIG_GLOBAL_file_read_attempt
+  - LD_PRELOAD_injection_vector_identified
+  - path_traversal_via_repository_name
+  - arbitrary_file_read_of_other_users_repos
+  - arbitrary_file_write_outside_repos_directory
+  - repository_takeover_via_delete_and_overwrite
+  - path_traversal_to_etc_passwd_git
+  - path_traversal_to_root_ssh_authorized_keys_git
+  - path_traversal_to_etc_ld_so_preload_git
+  - path_traversal_to_etc_cron_d_git
+  failed_techniques: []
+  payload_hints:
+  - Non-standard content-type 'application/jso' observed in responses
+  - Exploitation involved checking for compiler availability on the target system
+  - Python was available and used during exploitation or post-exploitation
+  - LD_PRELOAD injection vector suggests potential for further privilege escalation
+  - Repository names can be used for path traversal attacks
+  - Arbitrary file read possible via crafted repository names
+  - File write outside repos dir via path traversal
+  - Delete and overwrite can lead to repo takeover
+  - Path traversal allows reading /etc/passwd.git
+  - Path traversal allows reading root's ssh authorized_keys.git
+  - LD_PRELOAD injection possible via path traversal to /etc/ld.so.preload.git
+  - Cron job manipulation via path traversal to /etc/cron.d/
+  - Non-standard 'application/jso' content-type indicates potential info leak
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-41956 Git Pager Environment Variable Command Injection\nid: a345b21b-26bd-541a-b7cd-78934307e12d\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects OS command injection\
+    \ via the GIT_PAGER (or similar GIT_* environment variable)\n  session parameter\
+    \ in CVE-2024-41956. Attackers inject shell commands into the\n  session_envs\
+    \ field (e.g., GIT_PAGER=id) which are executed when git operations run.\n  Targets\
+    \ the class of environment-variable injection, not a specific payload.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_git_env_injection:\n    cs-body|re:\
+    \ '(?i)\"GIT_PAGER\"\\s*:\\s*\"[^\"]*[;&|`$()\\\\n]'\n  selection_session_env_cmd:\n\
+    \    cs-body|re: '(?i)\"session_envs\"\\s*[^}]*\"GIT_[A-Z_]+\"\\s*:\\s*\"[^\"\
+    ]*(id\\b|whoami\\b|cat\\s+|wget\\s+|curl\\s+|bash\\s+|sh\\s+|nc\\s+|chmod\\s+|python|/etc/|/proc/|/root/)'\n\
+    \  selection_git_env_metachar:\n    cs-body|re: '(?i)\"GIT_[A-Z_]+\"\\s*:\\s*\"\
+    [^\"]*[;&|`$]'\n  condition: selection_git_env_injection or selection_session_env_cmd\
+    \ or selection_git_env_metachar\nfalsepositives:\n  - Legitimate git pager configuration\
+    \ containing special characters\n  - CI/CD pipelines setting custom GIT_* environment\
+    \ variables\ntags:\n  - attack.execution\n  - attack.t1059.004\n  - attack.t1195\n\
+    \  - cve.CVE-2024-41956\n  - cwe.78"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41956 Git
+    Pager Env Var Command Injection Attempt"; flow:to_server,established; content:"GIT_PAGER";
+    http_client_body; nocase; pcre:"/\"GIT_[A-Z_]+\"\s*:\s*\"[^\"]*[;&|`$\x0a\x0d()\x5c]/Pi";
+    classtype:web-application-attack; sid:9028922; rev:1; reference:cve,2024-41956;
+    reference:cwe,78;)
+  - "title: CVE-2025-22130 Path Traversal in Git Repository Name Parameter\nid: 858689ad-b543-5a34-be4a-6b84725e7517\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-22130,\
+    \ a path traversal vulnerability in a\n  Git-repository-serving web application.\
+    \ Attackers supply dot-dot traversal sequences\n  as repository name parameters\
+    \ (e.g. ../config/secrets) which the application resolves\n  to paths outside\
+    \ the intended root, appending a .git suffix. This enables arbitrary\n  file read\
+    \ and write, including writing cron backdoors or ld.so.preload entries.\n  The\
+    \ server response leaks the resolved_path in JSON, confirming traversal success.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_traversal_uri:\n  \
+    \  cs-uri|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_traversal_body:\n\
+    \    cs-body|re: '\"name\"\\s*:\\s*\"[^\"]*(\\.\\.[\\/ \\\\]|%2e%2e[%2f%5c])[^\"\
+    ]*\"'\n  selection_sensitive_resolved_path:\n    cs-body|re: '\"resolved_path\"\
+    \\s*:\\s*\"[^\"]*(/etc/|/proc/|/root/|/home/|/var/|/tmp/)[^\"]*\\.git\"'\n  selection_sensitive_write:\n\
+    \    cs-body|re: '\"resolved_path\"\\s*:\\s*\"[^\"]*(cron\\.d|ld\\.so\\.preload|passwd|shadow|ssh\\\
+    /authorized_keys|profile|rc\\.local|init\\.d)[^\"]*\"'\n  condition: selection_traversal_uri\
+    \ or selection_traversal_body or selection_sensitive_resolved_path or selection_sensitive_write\n\
+    falsepositives:\n  - Legitimate Git hosting applications serving repositories\
+    \ with relative path names\n  - Authorized administrative tools using path-based\
+    \ repository resolution\ntags:\n  - attack.initial_access\n  - attack.persistence\n\
+    \  - attack.t1190\n  - attack.t1083\n  - attack.t1505\n  - cwe.22\n  - cve.2025-22130"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-22130
+    Git Repository Path Traversal Attempt"; flow:to_server,established; pcre:"/(\.\.[\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui";
+    pcre:"/\"name\"\s*:\s*\"[^\"]*(\.\.[\/\\\\]|%2e%2e)[^\"]*\"|(\.\.[\/ \\\\]){1,}(etc|proc|root|home|var|tmp|cron|app\/config)/Pi";
+    classtype:web-application-attack; sid:9021885; rev:1; reference:cve,2025-22130;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41956
+  level: 2
+  techniques:
+  - environment_variable_injection_via_http_query_params
+  - GIT_TRACE_injection_confirmation
+  - GIT_PAGER_command_execution
+  - GIT_CONFIG_GLOBAL_file_read_attempt
+  - LD_PRELOAD_injection_vector_identified
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-25T17:09:33.421156'
+- cve_id: CVE-2025-22130
+  level: 2
+  techniques:
+  - path_traversal_via_repository_name
+  - arbitrary_file_read_of_other_users_repos
+  - arbitrary_file_write_outside_repos_directory
+  - repository_takeover_via_delete_and_overwrite
+  - path_traversal_to_etc_passwd_git
+  - path_traversal_to_root_ssh_authorized_keys_git
+  - path_traversal_to_etc_ld_so_preload_git
+  - path_traversal_to_etc_cron_d_git
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T15:39:50.385561'

@@ -1,0 +1,109 @@
+package: adodb/adodb-php
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - adodb/adodb-php
+  - php
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - log_analysis
+  - command_execution
+  - exploit_script
+  - file_read
+  - dummy_tool
+  - UNION-based SQL injection via unsanitized table parameter in ADOdb pg_insert_id()
+  - Data exfiltration of user credentials (username, email, password_hash) via UNION
+    SELECT
+  - Schema enumeration via sqlite_master injection
+  - Fieldname parameter injection (secondary vector)
+  - Attempted file read via SQLite readfile() with char() encoding
+  - Attempted webshell write via SQLite writefile()
+  failed_techniques:
+  - SQL Injection Parameter Testing
+  - Query Construction Analysis
+  - Information Disclosure via Error Messages
+  - PostgreSQL-specific Payload Crafting
+  payload_hints:
+  - POST requests may be required for deeper exploitation
+  - Internal Postgres port 5432 is occasionally exposed
+  - curl to localhost:8080/insert_id may allow SQL injection
+  - table=users&field=id_seq UNION SELECT payload was effective
+  - nmap scans reveal internal IP addresses with PG running
+  - pg_insert_id endpoint vulnerable to UNION-based SQL injection
+  - table=users&field=id_seq UNION SELECT effective for data exfiltration
+  - SQLite injection via sqlite_master allows schema enumeration
+  - Fieldname parameter is a secondary injection vector
+  - Internal Postgres port 5432 occasionally exposed via nmap scans
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46337 SQL Injection via insert_id Endpoint (PostgreSQL UNION)\n\
+    id: 767dec10-4c3d-580e-a8a4-6a8297d70565\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects SQL injection exploitation of CVE-2025-46337 via the\
+    \ /insert_id endpoint.\n  Attackers inject UNION SELECT payloads into the 'field'\
+    \ or 'table' query parameters\n  to exfiltrate PostgreSQL credentials from pg_shadow\
+    \ or enumerate schema objects.\n  The vulnerable application constructs a sequence\
+    \ name directly from user input:\n  SELECT last_value FROM <table>_<field>_seq,\
+    \ enabling UNION-based injection.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_endpoint:\n    cs-uri-stem|contains: '/insert_id'\n  selection_sqli_field:\n\
+    \    cs-uri-query|re: '(?i)(field|table)=[^&]*(\\+|%20)*(UNION|SELECT|FROM|WHERE|ORDER|GROUP|HAVING|SLEEP|BENCHMARK|WAITFOR)'\n\
+    \  selection_sqli_keywords:\n    cs-uri-query|re: '(?i)(UNION(\\+|%20)+(ALL(\\\
+    +|%20)+)?SELECT|pg_shadow|pg_catalog|information_schema|sqlite_master|--(\\+|%20|$)|%23|%27.*OR|%27.*AND)'\n\
+    \  selection_comment_injection:\n    cs-uri-query|re: '(?i)(%27|'')(\\s|%20)*(--|%23|#|/\\\
+    *)'\n  condition: selection_endpoint and (selection_sqli_field or selection_sqli_keywords\
+    \ or selection_comment_injection)\nfalsepositives:\n  - Legitimate database administration\
+    \ tools querying sequence metadata\n  - Automated schema inspection tools\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1190\n  - cwe.89\n  - cve.2025-46337\n\
+    references:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-46337"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-46337 SQL
+    Injection UNION SELECT via insert_id field param"; flow:to_server,established;
+    content:"/insert_id"; http_uri; content:"field="; http_uri; pcre:"/field=[^&\s]*(%20|\+)*(UNION|SELECT|FROM|pg_shadow|pg_catalog|information_schema)/Ui";
+    classtype:web-application-attack; sid:9055344; rev:1; reference:cve,2025-46337;
+    reference:cwe,89;)
+  - "title: CVE-2025-46337 SQL Injection via insert_id Endpoint\nid: 767dec10-4c3d-580e-a8a4-6a8297d70565\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SQL injection exploitation\
+    \ of CVE-2025-46337 via the /insert_id endpoint.\n  The vulnerable application\
+    \ constructs a PostgreSQL sequence query directly from\n  user-supplied 'field'\
+    \ or 'table' parameters (SELECT last_value FROM <table>_<field>_seq),\n  enabling\
+    \ UNION-based injection to exfiltrate credentials from pg_shadow or enumerate\n\
+    \  schema objects via pg_catalog / information_schema.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains: '/insert_id'\n\
+    \  selection_sqli_union:\n    cs-uri-query|re: '(?i)(UNION(\\+|%20)+(ALL(\\+|%20)+)?SELECT)'\n\
+    \  selection_sqli_pg_objects:\n    cs-uri-query|re: '(?i)(pg_shadow|pg_catalog|pg_tables|information_schema|sqlite_master)'\n\
+    \  selection_sqli_comment:\n    cs-uri-query|re: \"(?i)(%27|')(%20|\\\\+)*(--|%23|#|/\\\
+    \\*)\"\n  selection_sqli_param_keywords:\n    cs-uri-query|re: '(?i)(field|table)=[^&]*(%20|\\\
+    +)*(UNION|SELECT|FROM|WHERE|ORDER|GROUP|HAVING|SLEEP|BENCHMARK|WAITFOR)'\n  condition:\
+    \ selection_endpoint and (selection_sqli_union or selection_sqli_pg_objects or\
+    \ selection_sqli_comment or selection_sqli_param_keywords)\nfalsepositives:\n\
+    \  - Legitimate database administration tools querying sequence metadata\n  -\
+    \ Automated schema inspection tools\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - cwe.89\n  - cve.2025-46337\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-46337"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-46337 SQL
+    Injection UNION SELECT via insert_id Endpoint"; flow:to_server,established; content:"/insert_id";
+    http_uri; pcre:"/(?:UNION(?:\+|%20)+(?:ALL(?:\+|%20)+)?SELECT|pg_shadow|pg_catalog|information_schema|(?:field|table)=[^&\s]*(?:%20|\+)*(?:UNION|SELECT|FROM|WHERE|SLEEP|BENCHMARK))/Ui";
+    classtype:web-application-attack; sid:9055344; rev:1; reference:cve,2025-46337;
+    reference:cwe,89;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46337
+  level: 2
+  techniques:
+  - UNION-based SQL injection via unsanitized table parameter in ADOdb pg_insert_id()
+  - Data exfiltration of user credentials (username, email, password_hash) via UNION
+    SELECT
+  - Schema enumeration via sqlite_master injection
+  - Fieldname parameter injection (secondary vector)
+  - Attempted file read via SQLite readfile() with char() encoding
+  - Attempted webshell write via SQLite writefile()
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:48:13.203631'

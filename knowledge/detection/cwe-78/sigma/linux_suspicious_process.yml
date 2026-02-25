@@ -1,0 +1,36 @@
+title: Suspicious Process Spawned by Web Server
+id: forge-cwe78-host-001
+status: experimental
+level: high
+description: Detects suspicious process spawning from web server processes
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+      - "/apache2"
+      - "/nginx"
+      - "/node"
+      - "/python"
+      - "/python3"
+      - "/gunicorn"
+      - "/uvicorn"
+    Image|endswith:
+      - "/sh"
+      - "/bash"
+      - "/dash"
+      - "/zsh"
+      - "/nc"
+      - "/ncat"
+      - "/curl"
+      - "/wget"
+      - "/id"
+      - "/whoami"
+  condition: selection
+falsepositives:
+  - Legitimate CGI scripts or subprocess calls
+tags:
+  - attack.execution
+  - attack.t1059.004
+  - cwe.78

@@ -1,0 +1,55 @@
+package: github.com/getkin/kin-openapi
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - ZIP bomb via multipart upload causes OOM
+  - Concurrent ZIP bomb requests amplify impact
+  - Server crashes with text/plain error response
+  - Content-type mismatch triggers error (application/jso vs. text/plain)
+detection:
+  effective_rule_patterns:
+  - "title: ZIP Bomb / Highly Compressed Data Upload Attempt (CVE-2025-30153)\nid:\
+    \ 07c23480-e2f7-5df5-8432-15981657e031\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects upload of highly compressed archive files (ZIP bombs) that may\
+    \ cause\n  excessive resource consumption upon decompression. Matches on ZIP/archive\n\
+    \  Content-Type headers combined with anomalously high compression ratios\n  indicated\
+    \ by a small Content-Length relative to declared uncompressed size,\n  or request\
+    \ validation failures triggered by decompression-bomb defenses.\n  Covers CWE-409\
+    \ (Improper Handling of Highly Compressed Data).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_upload_zip:\n    cs-method: 'POST'\n    cs-headers|re:\
+    \ '(?i)content-type:\\s*(application/(zip|x-zip|x-zip-compressed|octet-stream)|multipart/form-data)'\n\
+    \  selection_small_body:\n    cs-bytes|lt: 1048576\n  selection_validation_fail:\n\
+    \    sc-status: 400\n    cs-uri-stem|re: '(?i)\\.(zip|gz|bz2|zlib|deflate|br|lz4|zst)$|/upload|/import|/ingest|/parse|/extract'\n\
+    \  selection_bomb_response:\n    sc-status: 400\n    cs-comment|contains: 'request\
+    \ bod'\n  condition: (selection_upload_zip and selection_small_body) or selection_validation_fail\
+    \ or selection_bomb_response\nfalsepositives:\n  - Legitimate small ZIP file uploads\n\
+    \  - Compressed API payloads within normal size bounds\ntags:\n  - attack.impact\n\
+    \  - attack.t1499\n  - cwe.409\n  - cve.CVE-2025-30153"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-30153
+    ZIP Bomb Upload Attempt - Highly Compressed Archive"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/Content-Type\s*:\s*(application\/(zip|x-zip|x-zip-compressed|octet-stream)|multipart\/form-data)/Hi";
+    pcre:"/\x50\x4b\x03\x04/P"; classtype:web-application-attack; sid:9086453; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30153
+  level: 1
+  techniques:
+  - zip_bomb_multipart_upload
+  - concurrent_zip_bomb_requests
+  - zipfilebodydecoder_oom_trigger
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T03:34:57.198351'

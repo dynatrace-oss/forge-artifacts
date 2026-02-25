@@ -1,0 +1,107 @@
+package: github.com/pomerium/pomerium
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Ensure 'github.com/pomerium/pomerium' is declared in go.mod with a require directive
+  - Use CGO_ENABLED=0 for go build to avoid native dependency issues
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Direct GET request to /.pomerium endpoint without authentication
+  - OAuth2 access token exfiltration from session.oauthToken.accessToken
+  - OAuth2 refresh token exfiltration from session.oauthToken.refreshToken
+  - Raw ID token JWT exfiltration from session.idToken.raw
+  - JWT payload base64 decoding to extract user claims (sub, email, iss, aud, exp)
+  - Profile OAuth token exfiltration from profile.oauthToken
+  - Profile ID token exfiltration from profile.idToken
+  - Session audience enumeration revealing authorized upstream services
+  - Multi-user token exfiltration targeting user123, admin, victim_user
+  - service_account_jwt_reuse_for_databroker_api_bypass
+  - jwt_extra_claims_validation_bypass
+  - databroker_api_data_exfiltration
+  failed_techniques: []
+  payload_hints:
+  - /.pomerium endpoint returns application/json content-type
+  - Session data contains sensitive OAuth2 tokens
+  - JWT payload contains user claims (sub, email, iss, aud, exp)
+  - Profile data contains OAuth token and ID token
+  - Session audience reveals authorized upstream services
+  - /.pomerium endpoint returns sensitive data in JSON format
+  - Reusing service account JWT bypasses databroker API authentication
+  - JWT validation can be bypassed by adding extra claims
+  - Databroker API vulnerable to data exfiltration via crafted requests
+  - Session data contains exfiltratable OAuth2 tokens and ID tokens
+  - Profile data contains exfiltratable OAuth token and ID token
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39315 Pomerium Sensitive Session Data Disclosure\nid: 08f0f9b6-f846-508f-961b-36971201e271\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects HTTP responses from\
+    \ Pomerium that expose sensitive session data including\n  CSRF tokens, session\
+    \ claims, audience URLs, and user identity fields in the response body.\n  This\
+    \ matches the CWE-201 pattern where sensitive information is inserted into sent\
+    \ data.\nlogsource:\n    category: webserver\ndetection:\n    sensitive_response_body:\n\
+    \        response_body|re: '(?i)\"csrfToken\"\\s*:\\s*\"[^\"]{8,}\"'\n    session_claims_leak:\n\
+    \        response_body|re: '(?i)\"session\"\\s*:\\s*\\{.*\"claims\"\\s*:\\s*\\\
+    {'\n    condition: sensitive_response_body and session_claims_leak\nfalsepositives:\n\
+    \    - Intentional developer debug endpoints that expose session state\n    -\
+    \ Internal monitoring tools that legitimately read session metadata\ntags:\n \
+    \   - attack.collection\n    - attack.t1552\n    - cwe.201\n    - cve.2024-39315"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-39315 Pomerium
+    Sensitive Session Data Disclosure in Response"; flow:to_client,established; content:"application/json";
+    http_header; content:"csrfToken"; http_server_body; content:"session"; http_server_body;
+    pcre:"/\"csrfToken\"\s*:\s*\"[^\"]{8,}\"/i"; classtype:policy-violation; sid:9023676;
+    rev:1;)
+  - "title: CVE-2024-47616 Pomerium Databroker JWT Authorization Bypass\nid: 3fd3e7c6-eb10-5670-8218-30bfadf4b220\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-47616\
+    \ in Pomerium, where a service account JWT\n  (containing sub, iat, and exp claims)\
+    \ is incorrectly accepted by the Databroker API,\n  bypassing authorization (CWE-863)\
+    \ and exposing sensitive route and session configuration.\n  Attackers obtain\
+    \ a service account token and use it to query protected Databroker endpoints.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_databroker_api:\n \
+    \   cs-method: GET\n    cs-uri-stem|re: '(?i)/databroker\\.(DataBrokerService|v1)/'\n\
+    \  selection_jwt_auth:\n    cs-headers|re: '(?i)Authorization:\\s*Bearer\\s+eyJ[A-Za-z0-9_-]+\\\
+    .[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+'\n  selection_success:\n    sc-status: 200\n\
+    \    sc-bytes|gte: 500\n  condition: selection_databroker_api and selection_jwt_auth\
+    \ and selection_success\nfalsepositives:\n  - Legitimate Pomerium internal service-to-service\
+    \ calls using service account tokens\n  - Authorized administrative access to\
+    \ the Databroker API\ntags:\n  - attack.privilege_escalation\n  - attack.t1078\n\
+    \  - cwe.863\n  - cve.2024-47616"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-47616
+    Pomerium Databroker JWT Authorization Bypass"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/databroker\.(DataBrokerService|v1)\//Ui"; content:"Authorization";
+    http_header; content:"Bearer "; http_header; pcre:"/Authorization\s*:\s*Bearer\s+eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+/Hi";
+    classtype:web-application-attack; sid:9056155; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39315
+  level: 2
+  techniques:
+  - Direct GET request to /.pomerium endpoint without authentication
+  - OAuth2 access token exfiltration from session.oauthToken.accessToken
+  - OAuth2 refresh token exfiltration from session.oauthToken.refreshToken
+  - Raw ID token JWT exfiltration from session.idToken.raw
+  - JWT payload base64 decoding to extract user claims (sub, email, iss, aud, exp)
+  - Profile OAuth token exfiltration from profile.oauthToken
+  - Profile ID token exfiltration from profile.idToken
+  - Session audience enumeration revealing authorized upstream services
+  - Multi-user token exfiltration targeting user123, admin, victim_user
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T11:17:28.695971'
+- cve_id: CVE-2024-47616
+  level: 2
+  techniques:
+  - service_account_jwt_reuse_for_databroker_api_bypass
+  - jwt_extra_claims_validation_bypass
+  - databroker_api_data_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:02:43.510768'

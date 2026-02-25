@@ -1,0 +1,72 @@
+package: apollo-router
+ecosystem: crates.io
+cve_count: 4
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n  Downloaded socket2 v0.6.3\n\
+    \  Downloaded tokio-util v0.7.18\n  Downloaded ser"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n[1/2] STEP 1/6: FROM docker.io/library/rust:1.75\
+    \ AS build\n[1/2] STEP 2/6: WO"
+  - "MISSING VULNERABLE PACKAGE \u2014 'apollo-router' is not declared in Cargo.toml.\
+    \ You MUST add it as a dependency. | build=False deploy=False health=False"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n[1/2] STEP 7/7: RUN touch src/main.rs\
+    \ && cargo build --release\n\nerror: rustc"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n[1/2] STEP 6/6: RUN touch src/main.rs\
+    \ && cargo build --release\n\nerror: rustc"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 125):\n...\n[1/2] STEP 1/6: FROM rustlang/rust:nightly-bookworm\
+    \ AS build\n\nError: creatin"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n[1/2] STEP 7/8: COPY src/ src/\n\
+    --> 3570117f7fdd\n[1/2] STEP 8/8: RUN touch sr"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n\n   Compiling vuln-app v0.1.0\
+    \ (/app)\nerror[E0308]: mismatched types\n   --> s"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n\n   Compiling vuln-app v0.1.0\
+    \ (/app)\nerror[E0599]: no method named `values`"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-43783
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T20:37:52.399395'
+- cve_id: CVE-2025-32032
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T10:37:15.280698'
+- cve_id: CVE-2025-32033
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T10:45:23.362303'
+- cve_id: CVE-2025-32380
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T11:16:42.980602'

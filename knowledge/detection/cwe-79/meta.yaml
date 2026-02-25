@@ -1,0 +1,11 @@
+cwe_id: CWE-79
+cwe_name: Cross-site Scripting
+detection_strategy: 'Tier 1 (Web): Match script tags, event handlers, javascript:
+  URIs in parameters
+
+  '
+tier_coverage:
+- web
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 142

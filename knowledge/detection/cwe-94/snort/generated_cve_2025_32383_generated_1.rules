@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32383-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32383 Python Code Injection via JSON Code Field"; flow:to_server,established; content:"\"code\""; http_client_body; content:"POST"; http_method; pcre:"/\"code\"\s*:\s*\"[^\"]*(?:os\.(?:popen|system|exec[vle]*)|subprocess\.(?:call|run|Popen|check_output)|__import__\s*\x28|importlib\.|eval\s*\x28|exec\s*\x28|compile\s*\x28|open\s*\x28\s*['\"][^'\"]*(?:\/etc\/|\/proc\/|\/root\/|\/app\/config))/Pi"; classtype:web-application-attack; sid:9068646; rev:1; reference:cve,2025-32383; reference:cwe,94;)

@@ -1,0 +1,31 @@
+title: Argo CD Cluster Enumeration via Error Message Information Disclosure (CVE-2024-36106)
+id: e418dee6-f986-5cb4-bfc8-7c17c4f95340
+status: experimental
+level: medium
+description: 'Detects exploitation of CVE-2024-36106 in Argo CD where HTTP 403 responses
+  to /api/v1/clusters/* endpoints leak internal cluster names, server URLs, and user
+  identity tokens in the JSON error body. Attackers enumerate clusters by probing
+  the API and harvesting details from verbose permission-denied messages.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_uri:
+    cs-uri-stem|contains: /api/v1/clusters/
+    cs-method: GET
+  selection_response:
+    sc-status: 403
+  selection_body:
+    response_body|re: '"error"\s*:\s*"permission denied:\s*clusters,\s*get,\s*[^"]+https?://'
+  condition: selection_uri and selection_response and selection_body
+falsepositives:
+- Legitimate Argo CD users probing clusters they do not have access to
+- Automated health-check tools querying the Argo CD API
+tags:
+- attack.discovery
+- attack.t1087
+- cve.2024-36106
+- cwe.209
+source: generated
+quality: 1.0

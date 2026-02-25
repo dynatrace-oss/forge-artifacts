@@ -1,0 +1,27 @@
+package: pimcore/pimcore
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - pimcore/pimcore
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-27617
+  level: 0
+  techniques: []
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T01:58:23.866995'

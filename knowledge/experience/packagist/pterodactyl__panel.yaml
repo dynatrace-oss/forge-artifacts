@@ -1,0 +1,61 @@
+package: pterodactyl/panel
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - pterodactyl/panel
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CWE-313 Cleartext Storage in Log Files
+  - DELETE /api/client/account/two-factor?password=<plaintext> query parameter harvesting
+  - Access log reading via /api/logs endpoint
+  - User credential enumeration via /api/users endpoint
+  - Plaintext password extraction from simulated nginx access log at /tmp/access.log
+  failed_techniques: []
+  payload_hints:
+  - /api/logs endpoint exposes sensitive access logs
+  - /api/users endpoint allows user enumeration
+  - /api/client/account/two-factor vulnerable to password exposure via query parameter
+  - Sensitive data stored in /tmp/access.log
+  - DELETE request with password in query parameter bypasses 2FA
+detection:
+  effective_rule_patterns:
+  - "title: Pterodactyl Panel - Plaintext Password in 2FA Disable Request (CVE-2024-49762)\n\
+    id: 28534fa8-9f68-5954-bd00-f1af49dcac4f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects DELETE requests to the Pterodactyl Panel two-factor\
+    \ authentication\n  disable endpoint that include a password query parameter in\
+    \ cleartext.\n  CVE-2024-49762 (CWE-313): the password is logged verbatim in access\
+    \ logs,\n  exposing credentials to anyone with log access.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_method:\n        cs-method: 'DELETE'\n\
+    \        cs-uri-stem|contains: '/api/client/account/two-factor'\n    selection_password_param:\n\
+    \        cs-uri-query|re: '(?i)(^|&)password='\n    condition: selection_method\
+    \ and selection_password_param\nfalsepositives:\n    - Legitimate 2FA disable\
+    \ requests (the vulnerability is in the logging, not the request itself; monitor\
+    \ for log exposure)\ntags:\n    - attack.credential_access\n    - attack.t1552.001\n\
+    \    - cve.2024-49762\n    - cwe.313"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-49762 Pterodactyl
+    Plaintext Password in 2FA Disable URI"; flow:to_server,established; content:"DELETE";
+    http_method; content:"/api/client/account/two-factor"; http_uri; pcre:"/\/api\/client\/account\/two-factor\?[^\"]*password=/Ui";
+    classtype:web-application-attack; sid:9052214; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49762
+  level: 2
+  techniques:
+  - CWE-313 Cleartext Storage in Log Files
+  - DELETE /api/client/account/two-factor?password=<plaintext> query parameter harvesting
+  - Access log reading via /api/logs endpoint
+  - User credential enumeration via /api/users endpoint
+  - Plaintext password extraction from simulated nginx access log at /tmp/access.log
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T03:46:44.764357'

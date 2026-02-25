@@ -1,0 +1,68 @@
+package: xml-crypto
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - xml-crypto
+  - xmldom
+  - xpath
+  env_requirements: []
+  dockerfile_notes:
+  - Use --force with npm install to handle peer dependency conflicts in xml-crypto
+  - Pin Node version to 20 or higher for xml-crypto compatibility
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Server responds with HTTP 500 when processing malformed requests
+  - Express framework is used, potentially exposing Node.js environment
+  - Successful command execution via 'node -e' suggests eval() or similar vulnerability
+  - Path '/app' is a potential deployment directory
+  - Unauthenticated GET probes return 200; use blind endpoint enumeration with wordlists
+  - "Wildcard/root routing returns 200 for unknown paths \u2014 fuzz for hidden API\
+    \ endpoints under /"
+  - "Try query/body params named 'script' and 'timeout' \u2014 exploit script used\
+    \ those argument names"
+  - "x-powered-by: Express present \u2014 target Express middleware behavior (body-parsers,\
+    \ routers)"
+  - Trigger controlled malformed input to force 500 stack traces and reveal JS file
+    paths
+  - After code exec, write files into /app for persistence or to drop a webshell
+  - Craft payloads that execute in Node runtime (child_process or global eval) to
+    gain RCE
+  - "Truncated 'conte' header hints at lenient header parsing\u2014try header smuggling\
+    \ or crafted headers"
+  - Fuzz hidden API endpoints under / due to wildcard routing
+  - Try 'script' and 'timeout' query/body params for potential RCE
+  - Trigger malformed input to force HTTP 500 stack traces
+  - Write files to /app for persistence after code execution
+  - Craft Node runtime payloads using child_process or eval
+  - Exploit lenient header parsing via header smuggling
+  - Try 'script' and 'timeout' query/body params for RCE
+  - Use Node runtime payloads with child_process or eval for RCE
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-29774
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:12:11.372503'
+- cve_id: CVE-2025-29775
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T02:40:37.359092'

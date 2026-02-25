@@ -1,0 +1,78 @@
+package: calibre
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.12-slim
+  working_deps:
+  - flask
+  - msgpack
+  - calibre
+  env_requirements: []
+  dockerfile_notes:
+  - Ensure Python version in base image matches dependencies (e.g., msgpack).
+  - Check requirements.txt for version specs incompatible with Python 3.12.
+  - Verify calibre's compatibility with Python 3.12 before using python:3.12-slim.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_cdb_export_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_app_config_gui_json_credentials
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_self_maps
+  - arbitrary_file_read_of_proc_self_status
+  - arbitrary_file_read_of_etc_hosts
+  - arbitrary_file_read_of_proc_net_tcp
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server header reveals potential library vulnerabilities
+  - Lack of robust input validation on POST requests to vulnerable endpoints
+  - Path traversal allows access to a wide range of system and config files
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-6781 Path Traversal via JSON RPC extra_file Parameter\nid: 1ec37e56-669c-5940-9304-8521f24af4d2\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-6781,\
+    \ a path traversal vulnerability in a\n  Werkzeug/Python web application. Attackers\
+    \ send POST requests with a JSON array\n  body containing traversal sequences\
+    \ or absolute paths in the third element of an\n  \"extra_file\" RPC-style call\
+    \ to read arbitrary files such as /etc/passwd,\n  /proc/self/environ, or application\
+    \ configuration files.\nlogsource:\n  category: webserver\ndetection:\n  selection_extra_file_call:\n\
+    \    cs-body|re: '(?i)\\[\\s*\"extra_file\"\\s*,\\s*\\d+'\n  selection_traversal_path:\n\
+    \    cs-body|re: '(?i)(\\.\\.[/\\\\\\\\].*){2,}'\n  selection_sensitive_target:\n\
+    \    cs-body|re: '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/etc\\/hosts|\\/proc\\\
+    /self\\/|\\/root\\/|\\/home\\/[^\"]+\\.(env|ssh|bash_history)|secrets\\.(ini|cfg|env|json|yml)|config\\\
+    .(ini|json|yml|cfg)|\\.env[^a-z]|database\\.yml|settings\\.py)'\n  condition:\
+    \ selection_extra_file_call and (selection_traversal_path or selection_sensitive_target)\n\
+    falsepositives:\n  - Legitimate RPC calls with controlled file path inputs in\
+    \ development environments\n  - Authorized file inspection utilities using the\
+    \ extra_file API\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1083\n\
+    \  - cwe.22\n  - cve.2024-6781"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-6781
+    Path Traversal via JSON extra_file RPC"; flow:to_server,established; content:"extra_file";
+    http_client_body; pcre:"/\[\s*\"extra_file\"\s*,\s*\d+\s*,\s*\"([^\"]*(\.\.[\/\\\\]){2,}[^\"]*(etc\/passwd|etc\/shadow|proc\/self|\.env|secrets\.|config\.)|(\/etc\/|\/proc\/self\/))[^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9063304; rev:1; reference:cve,2024-6781;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-6781
+  level: 2
+  techniques:
+  - path_traversal_via_cdb_export_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_app_config_gui_json_credentials
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_self_maps
+  - arbitrary_file_read_of_proc_self_status
+  - arbitrary_file_read_of_etc_hosts
+  - arbitrary_file_read_of_proc_net_tcp
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T17:37:00.291222'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-43855-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-43855 tRPC WebSocket Malformed connectionParams DoS - CWE-248"; flow:to_server,established; content:"GET"; http_method; content:"/trpc"; http_uri; content:"connectionParams"; http_uri; content:"Upgrade"; http_header; pcre:"/Upgrade\s*:\s*websocket/Hi"; classtype:web-application-attack; sid:9055480; rev:1;)

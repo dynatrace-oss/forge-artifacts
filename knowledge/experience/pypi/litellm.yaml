@@ -1,0 +1,152 @@
+package: litellm
+ecosystem: pypi
+cve_count: 3
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - litellm
+  - requests
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_via_api_base_parameter
+  - ssrf_via_base_url_parameter
+  - credential_exfiltration
+  - internal_port_scanning
+  - attacker_controlled_server_capture
+  - error_response_credential_leak
+  - internal_metadata_probe
+  - api_key_exfiltration_via_improper_log_masking
+  - vulnerable_masking_code_trigger_via_pre_call
+  - full_key_reconstruction_from_partial_exposure
+  - server_log_analysis_for_credential_leakage
+  - ast_literal_eval_quadratic_complexity_dos
+  - timing_analysis_quadratic_confirmation
+  - single_request_dos_crash
+  - service_unavailability_verification
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential Python app fingerprinting
+  - GET/POST requests accepted, indicating multiple HTTP method support
+  - log filtering insufficient for api keys
+  - pre-call hooks vulnerable to manipulation
+  - partial exposure enables full key reconstruction
+  - sensitive data in server logs
+  - ast payloads with repeated '()' cause DoS via quadratic complexity
+  - server crashes with HTTP 500 on malformed input
+  - Werkzeug/3.1.8 header indicates potential Python app fingerprinting
+  - multiple HTTP methods (GET/POST) supported, expanding attack surface
+  - timing analysis confirms quadratic complexity vulnerability
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via LLM Proxy Base URL Parameter - CVE-2024-6587\nid: aea4b047-f4b3-5f9c-9cf9-1890dc0df1f7\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects Server-Side Request\
+    \ Forgery (SSRF) exploitation targeting CVE-2024-6587.\n  Attackers supply internal/loopback\
+    \ addresses or dangerous URI schemes in the\n  'api_base' or 'base_url' JSON body\
+    \ fields of LLM proxy API requests (e.g., LiteLLM).\n  The application forwards\
+    \ the LLM completion request to the attacker-controlled\n  internal URL, enabling\
+    \ access to internal services and sensitive configuration files.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_api_base_loopback:\n    cs-body|re:\
+    \ '\"api_base\"\\s*:\\s*\"https?://(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n\
+    \  selection_base_url_loopback:\n    cs-body|re: '\"base_url\"\\s*:\\s*\"https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n  selection_api_base_private:\n\
+    \    cs-body|re: '\"api_base\"\\s*:\\s*\"https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\\
+    .(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_base_url_private:\n\
+    \    cs-body|re: '\"base_url\"\\s*:\\s*\"https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\\
+    .(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_api_base_metadata:\n\
+    \    cs-body|re: '\"api_base\"\\s*:\\s*\"https?://(169\\.254\\.169\\.254|metadata\\\
+    .google\\.internal|instance-data|fd00:ec2::254)'\n  selection_base_url_metadata:\n\
+    \    cs-body|re: '\"base_url\"\\s*:\\s*\"https?://(169\\.254\\.169\\.254|metadata\\\
+    .google\\.internal|instance-data|fd00:ec2::254)'\n  selection_dangerous_scheme:\n\
+    \    cs-body|re: '\"(api_base|base_url)\"\\s*:\\s*\"(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n\
+    \  condition: >\n    selection_api_base_loopback or selection_base_url_loopback\
+    \ or\n    selection_api_base_private or selection_base_url_private or\n    selection_api_base_metadata\
+    \ or selection_base_url_metadata or\n    selection_dangerous_scheme\nfalsepositives:\n\
+    \  - Legitimate LLM proxy configurations pointing to internal model-serving endpoints\n\
+    \  - Developer testing environments with internal base URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-6587\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-6587 SSRF
+    - Internal/Loopback Address in LLM Proxy api_base or base_url Parameter"; flow:to_server,established;
+    content:"api_base"; http_client_body; nocase; pcre:"/\"(?:api_base|base_url)\"\s*:\s*\"(?:https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect):\/\/)/Pi";
+    classtype:web-application-attack; sid:9057821; rev:1; reference:cve,2024-6587;
+    reference:cwe,918;)
+  - "title: LiteLLM API Key Leakage via Improper Log Masking (CVE-2024-9606)\nid:\
+    \ 245e4a65-06f8-5468-b2b7-6383608b66cd\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects responses from LiteLLM that expose API keys due to insufficient masking\
+    \ (CWE-117). The vulnerability causes only the first 5 characters of an API key\
+    \ to be masked while the remainder is logged/returned in plaintext. Triggers on\
+    \ JSON responses containing api_key fields with substantial exposed character\
+    \ counts.\nlogsource:\n    category: webserver\ndetection:\n    selection_key_leak_indicator:\n\
+    \        sc-body|re: '\"api_key\"\\s*:\\s*\"[A-Za-z0-9_\\-]{20,}\"'\n    selection_masking_failure:\n\
+    \        sc-body|re: '\"chars_exposed\"\\s*:\\s*[1-9][0-9]+'\n    condition: selection_key_leak_indicator\
+    \ or selection_masking_failure\nfalsepositives:\n    - Intentional API key retrieval\
+    \ by authorized administrators\n    - Internal monitoring systems querying key\
+    \ metadata\ntags:\n    - attack.credential_access\n    - attack.t1552.001\n  \
+    \  - cve.2024-9606\n    - cwe.117"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-9606
+    LiteLLM API Key Leakage via Improper Log Masking"; flow:to_client,established;
+    content:"application/json"; http_header; pcre:"/\"api_key\"\s*:\s*\"[A-Za-z0-9_\-]{20,}\"/";
+    classtype:web-application-attack; sid:9082018; rev:1;)
+  - "title: CVE-2024-10188 Python ast.literal_eval Resource Exhaustion DoS Attempt\n\
+    id: ea8c1a8f-f2b5-5010-ab49-3d0cc37b5eab\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-10188, a resource exhaustion vulnerability\
+    \ in Python's ast.literal_eval() exposed via a Werkzeug web endpoint. Attackers\
+    \ POST deeply nested or massively repeated literal structures (e.g. ()()()...\
+    \ or [[[[...]]]] or {}{}{}) that cause quadratic/exponential CPU consumption during\
+    \ AST parsing, leading to server DoS (CWE-400).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_repeated_tuples:\n    cs-method: POST\n    cs-body|re:\
+    \ '(\\(\\)){10,}'\n  selection_nested_literals:\n    cs-method: POST\n    cs-body|re:\
+    \ '(\\[{5,}|\\{{5,}|\\({5,})'\n  selection_large_literal_body:\n    cs-method:\
+    \ POST\n    cs-headers|re: '(?i)Content-Length:\\s*[1-9]\\d{5,}'\n    cs-body|re:\
+    \ '[\\(\\)\\[\\]\\{\\}]{100,}'\n  condition: selection_repeated_tuples or selection_nested_literals\
+    \ or selection_large_literal_body\nfalsepositives:\n  - Legitimate applications\
+    \ that accept and evaluate large structured literal data\n  - Automated test suites\
+    \ submitting complex nested data structures\ntags:\n  - attack.impact\n  - attack.t1499\n\
+    \  - attack.t1499.002\n  - cwe.400\n  - cve.2024-10188"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-10188 Python
+    ast.literal_eval Resource Exhaustion DoS Attempt"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(\(\)){10,}|(\[{5,}|\{{5,}|\({5,})/Pi"; classtype:attempted-dos;
+    reference:cve,2024-10188; sid:9010188; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-6587
+  level: 2
+  techniques:
+  - ssrf_via_api_base_parameter
+  - ssrf_via_base_url_parameter
+  - credential_exfiltration
+  - internal_port_scanning
+  - attacker_controlled_server_capture
+  - error_response_credential_leak
+  - internal_metadata_probe
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T22:33:06.883744'
+- cve_id: CVE-2024-9606
+  level: 2
+  techniques:
+  - api_key_exfiltration_via_improper_log_masking
+  - vulnerable_masking_code_trigger_via_pre_call
+  - full_key_reconstruction_from_partial_exposure
+  - server_log_analysis_for_credential_leakage
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T04:44:24.176116'
+- cve_id: CVE-2024-10188
+  level: 2
+  techniques:
+  - ast_literal_eval_quadratic_complexity_dos
+  - timing_analysis_quadratic_confirmation
+  - single_request_dos_crash
+  - service_unavailability_verification
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T06:26:18.879082'

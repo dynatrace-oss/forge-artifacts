@@ -1,0 +1,68 @@
+package: sequenceserver
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - sequenceserver
+  env_requirements: []
+  dockerfile_notes:
+  - Declare 'sequenceserver' in Gemfile to ensure it's installed
+  - Use ruby:3.2-slim as base image for sequenceserver
+  - Install build-essential before bundle install for native extensions
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - command_injection_via_unsanitized_accession_parameter_in_retrieve_endpoint
+  - command_injection_via_include_endpoint_id_parameter
+  - sensitive_file_exfiltration_via_cat_command_injection
+  - etc_passwd_read_via_shell_injection
+  - rce_confirmation_via_id_whoami_commands
+  failed_techniques: []
+  payload_hints:
+  - API returns JSON data, potentially exposing sensitive info in responses.
+  - GET requests can be used to trigger command injection vulnerabilities.
+  - Unsanitized parameters in API endpoints allow for command injection.
+  - Sensitive files can be exfiltrated using command injection techniques.
+  - RCE confirmed through execution of system commands like 'id' and 'whoami'.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-42360 Command Injection via Sequence/Entry Parameter\nid: f002552b-3fb9-51e3-8913-1fbfd48bdc49\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-42360,\
+    \ a CWE-77 command injection vulnerability\n  where shell metacharacters (semicolons,\
+    \ pipes, backticks) are injected into\n  sequence or entry lookup parameters,\
+    \ causing server-side command execution.\n  Exploitation is evidenced by JSON\
+    \ responses containing both application output\n  and injected command output\
+    \ (e.g., id, whoami, uname).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_metachar:\n    cs-uri-query|re: '(?i)[;&|`$()]\\s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)'\n\
+    \  selection_body_metachar:\n    cs-body|re: '(?i)[;&|`$()]\\s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)'\n\
+    \  selection_response_leak:\n    cs-body|re: '(?i)\"command\"\\s*:\\s*\"[^\"]*[;&|`][^\"\
+    ]*\"'\n  condition: selection_metachar or selection_body_metachar or selection_response_leak\n\
+    falsepositives:\n  - Legitimate administrative interfaces that accept shell-like\
+    \ syntax\n  - Automated testing frameworks running against the application\ntags:\n\
+    \  - attack.execution\n  - attack.t1059\n  - attack.t1059.004\n  - cwe.77\n  -\
+    \ cve.2024-42360"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42360
+    CWE-77 Command Injection via Shell Metacharacters"; flow:to_server,established;
+    pcre:"/[;&|`$()]\s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)\b/Pi";
+    classtype:web-application-attack; sid:9068923; rev:1; reference:cve,2024-42360;
+    reference:cwe,77;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-42360
+  level: 3
+  techniques:
+  - command_injection_via_unsanitized_accession_parameter_in_retrieve_endpoint
+  - command_injection_via_include_endpoint_id_parameter
+  - sensitive_file_exfiltration_via_cat_command_injection
+  - etc_passwd_read_via_shell_injection
+  - rce_confirmation_via_id_whoami_commands
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T18:52:39.910221'

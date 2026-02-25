@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52514-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52514 Unauthorized Folder Copy via Improper Access Control CWE-284"; flow:to_server,established; content:"POST"; http_method; pcre:"/\"source\"\s*:\s*\"\/(?:share|shared|public|upload|folder|files|data)[^\"]*\"\s*,\s*\"destination\"\s*:\s*\"\/[^\"]+\"/Pi"; classtype:web-application-attack; sid:9096702; rev:1;)

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-47080-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47080 Matrix Unauthenticated Device Key Upload Attempt"; flow:to_server,established; content:"/_matrix/client/"; http_uri; pcre:"/\/_matrix\/client\/(?:r0|v3|unstable)\/keys\/upload/Ui"; content:"POST"; http_method; pcre:"/\"(?:curveKey|curve25519Key|edKey|ed25519Key)\"\s*:\s*\"[A-Za-z0-9+\/=_-]{20,}\"/Pi"; classtype:web-application-attack; sid:9009999; rev:1;)

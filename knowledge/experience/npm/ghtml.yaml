@@ -1,0 +1,62 @@
+package: ghtml
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - ghtml
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - backtick_injection_js_template_literal
+  - unquoted_html_attribute_injection
+  - javascript_uri_href_injection
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  - xss
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37166 ghtml JS Template Literal XSS Injection\nid: a5744bce-b3ec-511a-afad-a6b322d520e8\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-37166,\
+    \ a stored/reflected XSS vulnerability in the ghtml Node.js templating library.\
+    \ The library fails to escape backtick characters, allowing attackers to break\
+    \ out of JavaScript template literal strings embedded in HTML and execute arbitrary\
+    \ JavaScript. Targets Express-based applications using ghtml.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_backtick_injection:\n    cs-uri-query|re:\
+    \ '(?i)(`[^`]*\\$\\{|`[^`]*(alert|fetch|document\\.cookie|eval|atob|String\\.fromCharCode))'\n\
+    \  selection_body_backtick:\n    cs-body|re: '(?i)(`[^`]*\\$\\{[^}]*(alert|fetch|document\\\
+    .cookie|eval|location|window|XMLHttpRequest)|`[^`]*`;[^`]*`)'\n  selection_body_template_escape:\n\
+    \    cs-body|re: '(?i)(`\\s*\\+\\s*|`\\s*;\\s*|`[^`]*<script[\\s>]|`[^`]*on(error|load|click|focus|mouseover)\\\
+    s*=)'\n  condition: selection_backtick_injection or selection_body_backtick or\
+    \ selection_body_template_escape\nfalsepositives:\n  - Legitimate JavaScript code\
+    \ submitted via rich text or code editors\n  - API endpoints that accept raw JS\
+    \ template literal strings\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cwe.80\n  - cve.2024-37166"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37166
+    ghtml JS Template Literal Backtick XSS Injection"; flow:to_server,established;
+    pcre:"/`[^`]*(\$\{|alert\s*\(|fetch\s*\(|document\.cookie|eval\s*\(|String\.fromCharCode)/Pi";
+    classtype:web-application-attack; sid:9042234; rev:1; reference:cve,2024-37166;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37166
+  level: 2
+  techniques:
+  - backtick_injection_js_template_literal
+  - unquoted_html_attribute_injection
+  - javascript_uri_href_injection
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  - xss
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T23:26:42.399047'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-55657-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55657 Path Traversal via JSON Path Parameter Arbitrary File Read"; flow:to_server,established; content:"POST"; http_method; content:"\"path\""; http_client_body; pcre:"/\"path\"\s*:\s*\"([^\"]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)[^\"]*|\/etc\/|\/proc\/self\/|\/root\/|\/app\/config\/|[^\"]*secrets\.(ini|cfg|env|json|yml)|[^\"]*\.env[^a-z\"])/Pi"; classtype:web-application-attack; sid:9024369; rev:1; reference:cve,2024-55657; reference:cwe,22;)

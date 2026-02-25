@@ -1,0 +1,109 @@
+package: Jellyfin.Server
+ecosystem: nuget
+cve_count: 2
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - X-Forwarded-For IP spoofing to bypass LAN-only authorization
+  - Unauthenticated POST /System/Restart triggering server restart
+  - Unauthenticated GET /Users for credential exfiltration
+  - Unauthenticated GET /System/Info for system info disclosure
+  - Admin token extraction from secrets file
+  - DoS via repeated unauthenticated restart requests
+  - FFmpeg argument injection via unsanitized `level` query parameter in /Videos/{itemId}/stream
+    endpoint
+  - Authenticated item ID enumeration via /Items endpoint
+  - Injecting `-f lavfi -i anullsrc` as second input source with `-map 1:a` to bypass
+    fake media file
+  - Writing arbitrary files to /app/plugins/ directory via injected FFmpeg output
+    path arguments
+  - Exploiting CWE-88 argument injection where `level` parameter had no validation
+    regex in vulnerable Jellyfin versions <10.10.7
+  failed_techniques: []
+  payload_hints:
+  - /Videos/{itemId}/stream endpoint vulnerable to argument injection via `level`
+    parameter
+  - /Items endpoint allows authenticated enumeration of item IDs
+  - FFmpeg output path injection allows writing to /app/plugins/ directory
+  - Using `-f lavfi -i anullsrc` with `-map 1:a` bypasses fake media file restrictions
+  - CWE-88 argument injection occurs without validation regex in Jellyfin <10.10.7
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32012 IP Spoofing Auth Bypass via Forged LAN Headers\nid: 0f1c8e3b-1b94-5c17-a4e0-9fcd1a81d480\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-32012,\
+    \ a CWE-290 authentication bypass vulnerability\n  in Jellyfin-like media servers\
+    \ where an attacker forges HTTP headers (X-Forwarded-For,\n  X-Real-IP, X-Client-IP,\
+    \ etc.) with loopback or RFC-1918 LAN addresses to trick the server\n  into granting\
+    \ privileged LAN-level access from an external network.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_spoofed_loopback:\n    cs-headers|re: '(?i)(X-Forwarded-For|X-Real-IP|X-Client-IP|Forwarded|True-Client-IP|CF-Connecting-IP)\\\
+    s*:\\s*(127\\.0\\.0\\.1|::1|0\\.0\\.0\\.0)'\n  selection_spoofed_rfc1918:\n  \
+    \  cs-headers|re: '(?i)(X-Forwarded-For|X-Real-IP|X-Client-IP|Forwarded|True-Client-IP|CF-Connecting-IP)\\\
+    s*:\\s*(10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01])\\.\\d{1,3}\\\
+    .\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3})'\n  filter_legitimate_proxy:\n    c-ip|re:\
+    \ '^(10\\.|172\\.(1[6-9]|2\\d|3[01])\\.|192\\.168\\.|127\\.)'\n  condition: (selection_spoofed_loopback\
+    \ or selection_spoofed_rfc1918) and not filter_legitimate_proxy\nfalsepositives:\n\
+    \  - Legitimate reverse proxies forwarding internal traffic with RFC-1918 source\
+    \ IPs\n  - Load balancers in trusted internal networks\ntags:\n  - attack.defense_evasion\n\
+    \  - attack.initial_access\n  - attack.t1078\n  - attack.t1550\n  - cve.2025-32012\n\
+    \  - cwe.290"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32012
+    IP Spoofing Auth Bypass via Forged LAN Header"; flow:to_server,established; pcre:"/^(X-Forwarded-For|X-Real-IP|X-Client-IP|True-Client-IP|CF-Connecting-IP)\s*:\s*(127\.0\.0\.1|::1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})/Hmi";
+    classtype:web-application-attack; sid:9076817; rev:1;)
+  - "title: CVE-2025-31499 FFmpeg Argument Injection via Level Parameter\nid: cf5c23b6-1752-5f8f-8942-b09b3171d553\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects argument injection\
+    \ attacks against FFmpeg-based media transcoding endpoints\n  (CVE-2025-31499).\
+    \ Attackers inject extra FFmpeg flags into a user-controlled 'level'\n  parameter\
+    \ (e.g., -f lavfi -i anullsrc -y /app/plugins/evil.txt) to write arbitrary\n \
+    \ files or redirect output. Matches requests where the level parameter contains\n\
+    \  whitespace-separated FFmpeg option flags beyond a numeric H.264 level value.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_uri:\n    cs-uri-stem|re:\
+    \ '(?i)\\/(audio|transcode|media|convert|stream)\\b'\n  selection_injection:\n\
+    \    cs-uri-query|re: '(?i)(level|lvl)=[0-9.]+\\s+(-f\\s+\\w+|-i\\s+\\S+|-y\\\
+    s+\\S+|-map\\s+|-acodec\\s+|-vcodec\\s+|-ignore_unknown)'\n  selection_body:\n\
+    \    cs-body|re: '(?i)(level|lvl)[\"|\\s:=]+[0-9.]+\\s+(-f\\s+\\w+|-i\\s+\\S+|-y\\\
+    s+\\S+|-map\\s+|-acodec\\s+|-vcodec\\s+|-ignore_unknown)'\n  condition: selection_uri\
+    \ and (selection_injection or selection_body)\nfalsepositives:\n  - Legitimate\
+    \ advanced transcoding APIs that accept raw FFmpeg argument strings\ntags:\n \
+    \ - attack.initial_access\n  - attack.t1190\n  - cwe.88\n  - cve.2025-31499"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-31499 FFmpeg
+    Argument Injection via Level Parameter"; flow:to_server,established; content:"level";
+    http_uri; pcre:"/[Ll]evel[=%22\s]+[\d.]+\s+(-f\s+\w+|-i\s+\S+|-y\s+\S+|-map\s|-acodec\s|-vcodec\s|-ignore_unknown)/Ui";
+    classtype:web-application-attack; sid:9043756; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32012
+  level: 2
+  techniques:
+  - X-Forwarded-For IP spoofing to bypass LAN-only authorization
+  - Unauthenticated POST /System/Restart triggering server restart
+  - Unauthenticated GET /Users for credential exfiltration
+  - Unauthenticated GET /System/Info for system info disclosure
+  - Admin token extraction from secrets file
+  - DoS via repeated unauthenticated restart requests
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T11:37:39.540576'
+- cve_id: CVE-2025-31499
+  level: 3
+  techniques:
+  - FFmpeg argument injection via unsanitized `level` query parameter in /Videos/{itemId}/stream
+    endpoint
+  - Authenticated item ID enumeration via /Items endpoint
+  - Injecting `-f lavfi -i anullsrc` as second input source with `-map 1:a` to bypass
+    fake media file
+  - Writing arbitrary files to /app/plugins/ directory via injected FFmpeg output
+    path arguments
+  - Exploiting CWE-88 argument injection where `level` parameter had no validation
+    regex in vulnerable Jellyfin versions <10.10.7
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T11:43:22.956110'

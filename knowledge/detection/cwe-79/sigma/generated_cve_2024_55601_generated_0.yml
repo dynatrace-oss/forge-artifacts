@@ -1,0 +1,47 @@
+title: CVE-2024-55601 Hugo Markdown Attribute XSS Injection Attempt
+id: 878ae796-ad2f-5811-baae-e2366cc35255
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-55601, a Cross-Site Scripting vulnerability
+  in Hugo where Markdown-rendered attributes (link title, image alt, table id, etc.)
+  are not properly HTML-escaped. Attackers inject attribute-breakout payloads containing
+  "><script> or event handlers into Markdown content submitted to Hugo rendering endpoints.
+  Covers script tag injection, HTML event handlers, javascript: URIs, and cookie exfiltration
+  patterns in both raw and URL-encoded form.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_attr_breakout_script:
+    cs-body|re: (?i)["'>]\s*>\s*(<script[\s>]|<\/script>)
+  selection_attr_breakout_event:
+    cs-body|re: (?i)["'>][^<]*(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_markdown_link_title_xss:
+    cs-body|re: (?i)\[([^\]]*)\]\([^)]*\s+"[^"]*(<script[\s>]|javascript\s*:|on(error|load|click|focus|mouseover)\s*=|"><)
+  selection_markdown_img_alt_xss:
+    cs-body|re: (?i)!\[([^\]]*(<script[\s>]|javascript\s*:|on(error|load|click|focus|mouseover)\s*=|"><)[^\]]*)\]
+  selection_script_tag_body:
+    cs-body|re: (?i)(<script[\s>]|<\/script>|javascript\s*:)
+  selection_event_handler_body:
+    cs-body|re: (?i)<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_cookie_exfil:
+    cs-body|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_url_encoded_xss:
+    cs-body|re: (?i)(%3Cscript|%3C[^%]*%20on\w+%3D|javascript%3A|%22%3E%3C)
+  condition: 'selection_attr_breakout_script or selection_attr_breakout_event or selection_markdown_link_title_xss
+    or selection_markdown_img_alt_xss or selection_script_tag_body or selection_event_handler_body
+    or selection_cookie_exfil or selection_url_encoded_xss
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or Markdown editors
+- Security scanners performing XSS probing against Hugo rendering endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-55601
+source: generated
+quality: 1.0

@@ -1,0 +1,38 @@
+title: CVE-2024-56357 XSS via JavaScript URI in successURL Parameter (CWE-79)
+id: 122abbd9-966e-59fd-bffc-0ecdcfa7719c
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-56357, a Cross-Site Scripting vulnerability
+  in an Express.js application. Attackers inject javascript: URI schemes or data:
+  URIs into redirect/callback URL parameters (successURL, redirectURL, returnURL,
+  next, callback, etc.) submitted via POST body. The unsanitised value is reflected
+  or followed without validation, enabling arbitrary JavaScript execution in victim
+  browsers. Covers raw and URL-encoded variants, as well as cookie exfiltration payloads.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_successurl_javascript:
+    cs-body|re: (?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_successurl_data_uri:
+    cs-body|re: (?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&]*(data\s*:|data%3A)
+  selection_successurl_script_tag:
+    cs-body|re: (?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&]*(%3C|<)\s*script[\s>]
+  selection_successurl_event_handler:
+    cs-body|re: (?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&]*(%3C|<)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_successurl_cookie_exfil:
+    cs-body|re: (?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_successurl_javascript or selection_successurl_data_uri or selection_successurl_script_tag
+    or selection_successurl_event_handler or selection_successurl_cookie_exfil
+falsepositives:
+- Legitimate redirect parameters containing javascript: in developer/test environments
+- Security scanners performing XSS probing against redirect endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-56357
+source: generated
+quality: 1.0

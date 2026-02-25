@@ -1,0 +1,133 @@
+package: audiobookshelf
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - audiobookshelf
+  - express-fileupload
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 as base image for audiobookshelf
+  - Install python3, make, g++ for native deps
+  - Ignore scripts during npm install to avoid failures
+  - Force npm install to handle peer dep conflicts
+  - Install apt-utils for non-interactive apt-get
+  - Set DEBIAN_FRONTEND=noninteractive for apt-get install
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - auth_bypass_via_unanchored_regex_query_parameter
+  - information_disclosure_collections_endpoint
+  - information_disclosure_tasks_endpoint
+  - information_disclosure_libraries_endpoint
+  - information_disclosure_search_endpoint
+  - server_crash_dos_via_undefined_req_user
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  failed_techniques: []
+  payload_hints:
+  - Express.js server; check for configuration or version-specific vulnerabilities
+  - Lack of input validation for user requests can lead to server crashes
+  - img_onerror_injection works via user-inputted metadata
+  - svg_onload_injection successful with crafted library uploads
+  - fetch API used to exfiltrate cookies to attacker-controlled endpoint
+  - localStorage data accessible and exfiltratable
+  - Express.js server responds with generic 404 for unknown routes
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25205 Express ETag Information Disclosure and Auth Bypass\nid:\
+    \ 069f0bea-e364-573b-9d67-eb13be2924e2\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2025-25205 in an Express.js application combining\
+    \ authentication bypass (CWE-287), sensitive data exposure via ETag headers leaking\
+    \ internal agent/session identifiers (CWE-202), and resource exhaustion via repeated\
+    \ unauthenticated requests (CWE-400). Attackers send repeated GET requests that\
+    \ succeed without authentication and receive ETags embedding internal tracking\
+    \ tokens with a dtagent prefix and long numeric IDs.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_etag_leak:\n    sc-headers|re: 'ETag:\\s*W/\"\
+    [0-9a-f]+-[A-Za-z0-9+/=]+:dtagent\\d{10,}'\n  selection_unauth_api_flood:\n  \
+    \  cs-method: GET\n    sc-status:\n      - 200\n      - 500\n    cs-uri|re: '(?i)^/api/'\n\
+    \  selection_rapid_500:\n    cs-method: GET\n    sc-status: 500\n    sc-headers|contains:\
+    \ 'x-powered-by: Express'\n  condition: selection_etag_leak or (selection_unauth_api_flood\
+    \ and selection_rapid_500)\nfalsepositives:\n  - Legitimate Express.js applications\
+    \ that embed agent identifiers in ETags\n  - Monitoring or health-check systems\
+    \ generating rapid GET requests\ntags:\n  - attack.initial_access\n  - attack.t1078\n\
+    \  - attack.t1499\n  - attack.t1499.002\n  - cwe.202\n  - cwe.287\n  - cwe.400\n\
+    \  - cve.CVE-2025-25205"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25205
+    Express ETag Internal Agent ID Disclosure and Auth Bypass"; flow:to_client,established;
+    content:"ETag|3a 20|W/|22|"; http_header; pcre:"/ETag\x3a\s*W\/\"[0-9a-f]+-[A-Za-z0-9+\/=]+\x3adtagent\d{10,}/Hi";
+    content:"x-powered-by|3a 20|Express"; http_header; classtype:web-application-attack;
+    reference:cve,2025-25205; sid:9025205; rev:1;)
+  - "title: CVE-2025-46338 Stored XSS via Book/Library Metadata Fields in Express.js\
+    \ Application\nid: ca241725-371a-51fd-8020-9d0a858a525a\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-46338, a stored\
+    \ Cross-Site Scripting vulnerability\n  in an Express.js application (fingerprinted\
+    \ by Dynatrace agent ETag headers).\n  Attackers POST unsanitised HTML event handler\
+    \ payloads into book/library metadata\n  fields (library, title, author, series,\
+    \ folder) that are stored and later rendered\n  unescaped in HTML responses, enabling\
+    \ arbitrary JavaScript execution including\n  cookie/domain exfiltration. Covers\
+    \ raw and URL-encoded variants of script tags,\n  event handlers, and javascript:\
+    \ URIs.\nlogsource:\n  category: webserver\ndetection:\n  selection_library_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)library=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_library_script_tag:\n    cs-body|re: '(?i)(^|&)library=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_library_javascript_uri:\n    cs-body|re: '(?i)(^|&)library=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_library_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)library=[^&]*(document\\.cookie|document\\.domain|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_metadata_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)(title|author|series|folder)=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_metadata_script_tag:\n    cs-body|re: '(?i)(^|&)(title|author|series|folder)=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_metadata_javascript_uri:\n    cs-body|re: '(?i)(^|&)(title|author|series|folder)=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_metadata_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)(title|author|series|folder)=[^&]*(document\\.cookie|document\\\
+    .domain|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_encoded_xss:\n    cs-body|re: '(?i)(^|&)(library|title|author|series|folder)=[^&]*(%3Cscript|%3C[^%]*%20on\\\
+    w+%3D)'\n  condition: >\n    selection_library_event_handler or selection_library_script_tag\
+    \ or\n    selection_library_javascript_uri or selection_library_cookie_exfil or\n\
+    \    selection_metadata_event_handler or selection_metadata_script_tag or\n  \
+    \  selection_metadata_javascript_uri or selection_metadata_cookie_exfil or\n \
+    \   selection_encoded_xss\nfalsepositives:\n  - Legitimate HTML content submitted\
+    \ via rich-text or code editors in book/library metadata fields\n  - Security\
+    \ scanners performing XSS probing against library management endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-46338"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46338
+    Stored XSS via Book Metadata Field Event Handler Injection (CWE-79)"; flow:to_server,established;
+    pcre:"/(?:^|&)(?:library|title|author|series|folder)=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%20on(?:error|load|click|focus|mouseover)%3D)/Pi";
+    http_client_body; classtype:web-application-attack; sid:9033739; rev:1; reference:cve,2025-46338;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25205
+  level: 2
+  techniques:
+  - auth_bypass_via_unanchored_regex_query_parameter
+  - information_disclosure_collections_endpoint
+  - information_disclosure_tasks_endpoint
+  - information_disclosure_libraries_endpoint
+  - information_disclosure_search_endpoint
+  - server_crash_dos_via_undefined_req_user
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T22:02:55.542137'
+- cve_id: CVE-2025-46338
+  level: 2
+  techniques:
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T13:09:07.578208'

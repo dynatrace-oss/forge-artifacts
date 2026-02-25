@@ -1,0 +1,61 @@
+package: secp256k1
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - secp256k1
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - publicKeyVerify false-positive on off-curve compressed keys
+  - ECDH cardinality leak with malicious low-order key (order 39)
+  - ECDH lookup table construction for residue extraction
+  - CRT-based private key information exfiltration via ECDH oracle
+  - Zero compressed key validation bypass
+  failed_techniques: []
+  payload_hints:
+  - Express.js server likely vulnerable to chained exploits
+  - File system exploration possible via command injection
+  - Node_modules directory listing can reveal dependencies
+  - Searching for specific JS files can aid in exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-48930 secp256k1 ECDH Oracle - Invalid Curve Point Submission\n\
+    id: 23b82506-db40-52fb-8b6a-c3765098fe64\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-48930 where an attacker submits\
+    \ crafted compressed public keys not validated for curve membership to an ECDH\
+    \ endpoint, enabling private key extraction via small-subgroup / invalid-curve\
+    \ oracle attack against the secp256k1 Node.js library (CWE-354).\nlogsource:\n\
+    \  product: linux\n  category: process_creation\ndetection:\n  selection_recon:\n\
+    \    CommandLine|contains:\n      - 'secp256k1'\n      - 'elliptic.js'\n     \
+    \ - 'loadCompressedPublicKey'\n  selection_traversal:\n    CommandLine|re: 'find\\\
+    s+.*node_modules.*secp256k1'\n  selection_ecdh_probe:\n    CommandLine|re: '(ecdh|publicKeyVerify|publicKeyCreate)'\n\
+    \  condition: selection_recon or selection_traversal or selection_ecdh_probe\n\
+    falsepositives:\n  - Legitimate Node.js developers inspecting secp256k1 library\
+    \ internals\n  - Automated dependency auditing tools\ntags:\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - cve.2024-48930\n  - cwe.354"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-48930 secp256k1
+    Invalid Curve ECDH Oracle Attack - Compressed Public Key Submission"; flow:to_server,established;
+    content:"application/json"; http_header; pcre:"/\"(?:publicKey|pubKey|key|point)\"\s*:\s*\"0[23][0-9a-fA-F]{64}\"/Pi";
+    classtype:web-application-attack; sid:9089066; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-48930
+  level: 2
+  techniques:
+  - publicKeyVerify false-positive on off-curve compressed keys
+  - ECDH cardinality leak with malicious low-order key (order 39)
+  - ECDH lookup table construction for residue extraction
+  - CRT-based private key information exfiltration via ECDH oracle
+  - Zero compressed key validation bypass
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T03:36:00.301045'

@@ -1,0 +1,43 @@
+title: CVE-2024-37903 Missing Authorization - Unauthorized ActivityPub Object Routing
+id: 5a173171-88d8-5871-bdb2-68cbb3e15efd
+status: experimental
+level: high
+description: 'Detects unauthorized POST requests that supply an actor_id and route
+  ActivityPub objects to arbitrary external recipients via the "to" field, indicative
+  of CVE-2024-37903 Missing Authorization (CWE-862) in Mastodon-compatible ActivityPub
+  endpoints. An attacker can forge delivery of status objects to attacker-controlled
+  inboxes without proper authorization checks.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+    cs-uri|re: (?i)/(inbox|outbox|activities|statuses|objects|deliver)(/?([\d]+|[a-f0-9\-]{8,}))?$
+  selection_body_actor:
+    cs-body|re: '"actor_id"\s*:\s*\d+'
+  selection_body_to:
+    cs-body|re: '"to"\s*:\s*\[.*"https?://(?!.*\.(local|internal|home))[^"]+/users/[^"]+"'
+  selection_response:
+    sc-status:
+    - 200
+    - 201
+    - 202
+  filter_legitimate:
+    cs-uri|contains:
+    - /admin/
+    - /management/
+  condition: selection_method and selection_body_actor and selection_body_to and selection_response
+    and not filter_legitimate
+falsepositives:
+- Legitimate federated ActivityPub delivery from authorized actors
+- Server-to-server federation traffic from known trusted instances
+tags:
+- attack.privilege_escalation
+- attack.t1548
+- attack.t1078
+- cve.2024-37903
+- cwe.862
+source: generated
+quality: 1.0

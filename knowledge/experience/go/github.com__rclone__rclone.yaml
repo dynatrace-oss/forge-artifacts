@@ -1,0 +1,64 @@
+package: github.com/rclone/rclone
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.21-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Pin golang version to 1.21 to match base image
+  - CGO_ENABLED=0 avoids native extension issues in go builds
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - cve_2024_52522_symlink_following_chmod_via_exploit_endpoint
+  - arbitrary_file_permission_change_via_os_chmod_symlink_follow
+  - credential_exfiltration_app_config_secrets_ini
+  - etc_shadow_permission_modification_and_read
+  - symlink_setup_via_setup_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Symlink vulnerabilities can be leveraged for chmod operations.
+  - Sensitive config files (e.g., app_config_secrets.ini) are potential targets.
+  - Endpoints may return JSON responses, potentially leaking info.
+  - File permission changes can be used to read sensitive files like /etc/shadow.
+  - Setup endpoints may allow symlink creation, facilitating further exploits.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52522 Symlink-Based Permission Bypass via Setup Endpoint\nid:\
+    \ bf110945-f18d-5e80-b6f8-52418a0309a0\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-52522, a symlink-following vulnerability\
+    \ (CWE-59/CWE-61)\n  where an attacker uses a /setup endpoint to register a symlink\
+    \ pointing to a sensitive\n  file, then triggers an unauthorized chmod/chown (CWE-281)\
+    \ that widens permissions\n  (e.g. 600->777) on root-owned files such as /etc/shadow,\
+    \ /app/config/secrets.ini,\n  or other protected paths.\nlogsource:\n  product:\
+    \ linux\n  category: file_event\ndetection:\n  symlink_to_sensitive:\n    TargetFilename|re:\
+    \ '^/(etc/(shadow|passwd|sudoers|cups|ssh)|app/config|root/|home/[^/]+/\\.ssh)'\n\
+    \  permission_widening:\n    TargetFilename|re: '^/(tmp|var/tmp)/[^/]+'\n    TargetFilename|contains:\n\
+    \      - 'exploit'\n      - 'link'\n      - 'stage'\n      - 'sym'\n  condition:\
+    \ symlink_to_sensitive or permission_widening\nfalsepositives:\n  - Legitimate\
+    \ configuration management tools modifying sensitive files\n  - Authorized deployment\
+    \ scripts creating symlinks in /tmp\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1574.010\n  - cwe.59\n  - cwe.61\n  - cwe.281\n  - cve.2024-52522\n\
+    references:\n  - https://www.cve.org/CVERecord?id=CVE-2024-52522"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52522 Symlink
+    Permission Bypass via Setup Endpoint"; flow:to_server,established; content:"/setup";
+    http_uri; pcre:"/\/setup\b[^\"]*(?:symlink|link|target|path)\s*=\s*[^&\"]*(?:\/etc\/|\/root\/|\/app\/config\/|\/tmp\/[^&\"]*(?:link|exploit|sym))/Ui";
+    classtype:web-application-attack; sid:9070471; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52522
+  level: 2
+  techniques:
+  - cve_2024_52522_symlink_following_chmod_via_exploit_endpoint
+  - arbitrary_file_permission_change_via_os_chmod_symlink_follow
+  - credential_exfiltration_app_config_secrets_ini
+  - etc_shadow_permission_modification_and_read
+  - symlink_setup_via_setup_endpoint
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T08:27:50.179305'

@@ -1,0 +1,75 @@
+package: github.com/project-zot/zot
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use Go 1.22 or later to build zot
+  - Set CGO_ENABLED=0 when building zot
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/project-zot/zot' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False health=Fal"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n(25/25) Installing musl-dev (1.2.5-r3)\n\
+    Executing busybox-1.36.1-r29.trigger\nOK"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - group_revocation_bypass_via_boltdb_append_bug
+  - stale_group_membership_persistence_after_idp_revocation
+  - unauthorized_admin_access_via_append_accumulation
+  - duplicate_group_entry_injection_via_repeated_logins
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-23208 zot Group Revocation Bypass - Privilege Escalation via\
+    \ Stale Group Membership\nid: 30f2ad68-12f4-5f1d-bab2-d9d5577f45ea\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-23208 in zot v2.1.1\
+    \ (OCI registry) where group memberships\n  are appended on every login but revoked\
+    \ groups are never removed from the session. An attacker\n  whose group was revoked\
+    \ in the IdP can regain elevated access (e.g., 'admins') by issuing a\n  new POST\
+    \ /login request, causing the stale group to be re-appended. Detects the pattern\
+    \ of\n  a user accessing privileged endpoints after a group-revocation event,\
+    \ or repeated login\n  requests that result in escalating group membership responses.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_login_with_groups:\n\
+    \    cs-method: POST\n    cs-uri-stem|contains: '/login'\n    cs-status: 200\n\
+    \    cs-response-body|re: '\"current_groups\"\\s*:\\s*\\[.*\"admins\".*\\]'\n\
+    \  selection_group_check_escalated:\n    cs-method: GET\n    cs-uri-stem|re: '(?i)/(user|groups|access|auth|check|whoami|profile|me)'\n\
+    \    cs-status: 200\n    cs-response-body|re: '\"has_access\"\\s*:\\s*true.*\"\
+    required_group\"\\s*:\\s*\"admins\"'\n  selection_repeated_login_pattern:\n  \
+    \  cs-method: POST\n    cs-uri-stem|contains: '/login'\n    cs-status: 200\n \
+    \   cs-response-body|re: '\"current_groups\"\\s*:\\s*\\[([^]]*,\\s*){2,}'\n  condition:\
+    \ selection_login_with_groups or selection_group_check_escalated or selection_repeated_login_pattern\n\
+    falsepositives:\n  - Legitimate users who are members of the admins group logging\
+    \ in normally\n  - Automated health-check or integration test scripts that POST\
+    \ to /login\ntags:\n  - attack.privilege_escalation\n  - attack.t1078.001\n  -\
+    \ attack.t1548\n  - cve.CVE-2025-23208\n  - cwe.269"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23208
+    zot Group Revocation Bypass - Stale Admin Group Re-append on Login"; flow:to_server,established;
+    content:"POST"; http_method; content:"/login"; http_uri; pcre:"/\"(groups|current_groups)\"\s*:\s*\[[^\]]*\"(admins|admin|superuser|root)\"/Pi";
+    classtype:web-application-attack; sid:9091698; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39897
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T13:55:35.573680'
+- cve_id: CVE-2025-23208
+  level: 2
+  techniques:
+  - group_revocation_bypass_via_boltdb_append_bug
+  - stale_group_membership_persistence_after_idp_revocation
+  - unauthorized_admin_access_via_append_accumulation
+  - duplicate_group_entry_injection_via_repeated_logins
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T17:56:36.471190'

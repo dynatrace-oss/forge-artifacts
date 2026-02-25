@@ -1,0 +1,42 @@
+title: CVE-2024-56517 LGSL Reflected XSS via HTTP Referer Header (CWE-79)
+id: a7c3e812-9f4d-4b21-8e3a-1d5f6c2b0e94
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-56517, a reflected Cross-Site Scripting
+  vulnerability in LGSL (Live Game Server List) v6.2.1 (PHP). The application reflects
+  the HTTP Referer header value unsanitised into HTML responses. Attackers craft requests
+  with a malicious Referer header containing script tags, JavaScript URI schemes,
+  or HTML event handlers to execute arbitrary JavaScript in victim browsers. Covers
+  raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_referer_script_tag:
+    cs-referer|re: (?i)(<script[\s>]|<\/script>|javascript\s*:)
+  selection_referer_event_handler:
+    cs-referer|re: (?i)<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_referer_javascript_uri:
+    cs-referer|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_referer_data_uri:
+    cs-referer|re: '(?i)<[^>]+\s+(src|href|action)\s*=\s*["\x27]?\s*data\s*:'
+  selection_referer_cookie_exfil:
+    cs-referer|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_referer_encoded_xss:
+    cs-referer|re: (?i)(%3Cscript|%3C[^%]*%20on\w+%3D|javascript%3A)
+  condition: 'selection_referer_script_tag or selection_referer_event_handler or selection_referer_javascript_uri
+    or selection_referer_data_uri or selection_referer_cookie_exfil or selection_referer_encoded_xss
+
+    '
+falsepositives:
+- Legitimate rich-text content accidentally placed in Referer headers
+- Security scanners performing XSS probing against LGSL endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-56517
+source: generated
+quality: 1.0

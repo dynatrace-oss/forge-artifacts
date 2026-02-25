@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-38372-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-38372 Undici Sensitive Data Disclosure Probe"; flow:to_server,established; content:"GET"; http_method; pcre:"/\/(fetch-arraybuffer|response-arraybuffer|leak-demo|arraybuffer|fetch-body|raw-response)/Ui"; classtype:policy-violation; sid:9016135; rev:1;)

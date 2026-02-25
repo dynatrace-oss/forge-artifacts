@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-23219-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-23219 SQL Injection via cor Parameter INSERT Injection"; flow:to_server,established; content:"cor="; http_client_body; pcre:"/cor=[^&]*(?:\x27|%27)\s*(?:\)|%29)?\s*(?:;|%3B|\s+(?:UNION|SELECT|INSERT|UPDATE|DELETE|DROP|SLEEP|BENCHMARK))/Pi"; classtype:web-application-attack; sid:9036034; rev:1; reference:cve,2025-23219; reference:cwe,89;)

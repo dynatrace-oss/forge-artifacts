@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-53259-generated-1
+# quality: 1.0
+alert udp $EXTERNAL_NET any -> $HOME_NET any (msg:"ET EXPLOIT CVE-2024-53259 quic-go PMTU Spoofing - QUIC Initial Packet"; flow:to_server; byte_test:1,&,0xC0,0,0,relative; content:"|ff 00 00 01|"; offset:1; depth:4; threshold:type both,track by_src,count:5,seconds:10; classtype:attempted-dos; sid:9005387; rev:1;)

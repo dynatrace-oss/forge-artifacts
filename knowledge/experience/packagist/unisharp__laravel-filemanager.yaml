@@ -1,0 +1,69 @@
+package: unisharp/laravel-filemanager
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.1-cli
+  working_deps:
+  - php
+  - unisharp/laravel-filemanager
+  - illuminate/support
+  - illuminate/http
+  - illuminate/filesystem
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - php_extension_bypass_trailing_dot
+  - webshell_upload_via_mime_type_spoofing
+  - rce_via_include_execute_endpoint
+  - credential_exfiltration_secrets_ini
+  - arbitrary_command_execution_as_root
+  failed_techniques: []
+  payload_hints:
+  - check file upload endpoints for MIME type validation
+  - inspect .ini files for sensitive credentials
+  - review file inclusion endpoints for RCE vulnerabilities
+  - validate root privilege escalation vectors
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-21546 PHP Webshell Upload and Code Injection Attempt\nid: 21a00d38-ca4f-5365-a1fb-879be819212d\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2024-21546\
+    \ - a PHP code injection vulnerability where attackers upload a PHP webshell via\
+    \ a file upload endpoint and subsequently execute arbitrary OS commands. Covers\
+    \ both the upload phase (POST with PHP code in body) and the execution phase (GET/POST\
+    \ to the uploaded shell with command parameters).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_upload_php_body:\n    cs-method: POST\n    cs-body|re:\
+    \ '(?i)<\\?php[\\s\\S]{0,200}(system|exec|shell_exec|passthru|popen|proc_open|eval|assert|base64_decode\\\
+    s*\\()\\s*\\('\n  selection_upload_php_filename:\n    cs-method: POST\n    cs-body|re:\
+    \ '(?i)filename=[\"\\x27][^\\x27\"]*\\.(php[3-7]?|phtml|phar)'\n  selection_shell_cmd_exec:\n\
+    \    cs-uri-query|re: '(?i)(cmd|exec|command|run|shell|c|execute)=[^&]{1,200}[;&|`$]'\n\
+    \  selection_shell_cmd_simple:\n    cs-uri-query|re: '(?i)(cmd|exec|command|run|shell|c|execute)=(id|whoami|uname|cat|ls|wget|curl|nc|bash|sh)'\n\
+    \  condition: selection_upload_php_body or selection_upload_php_filename or selection_shell_cmd_exec\
+    \ or selection_shell_cmd_simple\nfalsepositives:\n  - Legitimate PHP file uploads\
+    \ in authorized development environments\n  - Security scanners performing authorized\
+    \ penetration tests\ntags:\n  - attack.execution\n  - attack.persistence\n  -\
+    \ attack.t1505.003\n  - attack.t1059.004\n  - cve.CVE-2024-21546\n  - cwe.94\n\
+    references:\n  - https://www.cve.org/CVERecord?id=CVE-2024-21546"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-21546
+    PHP Webshell Upload and Command Execution Attempt"; flow:to_server,established;
+    pcre:"/(?:filename\s*=\s*[\"'][^\"\']*\.(?:php[3-7]?|phtml|phar)[\"']|<\?php[\s\S]{0,200}(?:system|exec|shell_exec|passthru|eval)\s*\(|[?&](?:cmd|exec|command|run|shell|execute)=(?:id|whoami|uname|[^&]{0,100}[;&|`$]))/Pi";
+    classtype:web-application-attack; sid:9067604; rev:1; reference:cve,2024-21546;
+    reference:cwe,94;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-21546
+  level: 3
+  techniques:
+  - php_extension_bypass_trailing_dot
+  - webshell_upload_via_mime_type_spoofing
+  - rce_via_include_execute_endpoint
+  - credential_exfiltration_secrets_ini
+  - arbitrary_command_execution_as_root
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:02:07.702458'

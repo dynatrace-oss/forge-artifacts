@@ -1,0 +1,63 @@
+package: cpp-httplib
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  - file_read
+  failed_techniques: []
+  payload_hints:
+  - /proc/ file enumeration can reveal process details
+  - VmRSS and VmPeak info available via /proc/*/status
+  - Process names and PIDs exposed via /proc/ enumeration
+  - GET/POST requests return application/jso content-type
+  - Successful command execution via exploit script
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46728 Kestrel Resource Exhaustion DoS via Unbounded Data Ingestion\n\
+    id: 457380bd-acea-58ed-8d8a-3bb34094e509\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-46728, a resource exhaustion (CWE-400)\
+    \ vulnerability in a .NET/Kestrel-backed data ingestion endpoint. Attackers POST\
+    \ large or chunked JSON payloads to an endpoint that tracks bytes_received without\
+    \ enforcing an upper bound, exhausting server CPU/memory and causing DoS.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_large_json_post:\n    cs-method:\
+    \ POST\n    cs-headers|contains: 'application/json'\n    cs-headers|re: '(?i)Content-Length:\\\
+    s*[1-9]\\d{5,}'\n  selection_chunked_json_post:\n    cs-method: POST\n    cs-headers|contains:\
+    \ 'application/json'\n    cs-headers|re: '(?i)Transfer-Encoding:\\s*chunked'\n\
+    \  selection_kestrel_dos_response:\n    sc-server|contains: 'Kestrel'\n    cs-method:\
+    \ POST\n    sc-status:\n      - 500\n      - 503\n  condition: selection_large_json_post\
+    \ or selection_chunked_json_post or selection_kestrel_dos_response\nfalsepositives:\n\
+    \  - Legitimate large JSON uploads to data ingestion APIs\n  - Streaming endpoints\
+    \ using chunked transfer encoding for valid workloads\ntags:\n  - attack.impact\n\
+    \  - attack.t1499\n  - attack.t1499.002\n  - cwe.400\n  - cve.2025-46728"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-46728 Kestrel
+    Resource Exhaustion DoS - Unbounded JSON Ingestion Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"application/json"; http_header; pcre:"/Content-Length\x3a\s*[1-9]\d{5,}/Hi";
+    classtype:attempted-dos; reference:cve,2025-46728; reference:cwe,400; sid:9015931;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46728
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T15:27:00.671618'

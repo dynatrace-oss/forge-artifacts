@@ -1,0 +1,31 @@
+title: CVE-2025-29922 kcp APIExport VirtualWorkspace Authorization Bypass
+id: 459f28c8-37ab-531b-82ce-502db8933067
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-29922, a missing APIBinding authorization
+  check in kcp APIExport VirtualWorkspace. Attackers access VirtualWorkspace endpoints
+  without a valid APIBinding, enumerate tenant workspaces, and exfiltrate data. Detects
+  class-level patterns: unauthenticated/unauthorized access to VirtualWorkspace API
+  paths and workspace enumeration requests.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_virtualworkspace:
+    cs-uri|re: (?i)/services/apiexport/[^/]+/[^/]+/(proxy|clusters|workspaces)
+  selection_workspace_enum:
+    cs-uri|re: (?i)/clusters/\*/apis/[^/]+/v[0-9]+
+  condition: selection_virtualworkspace or selection_workspace_enum
+falsepositives:
+- Legitimate kcp service provider accessing their own APIExport VirtualWorkspace
+- Internal kcp control plane operations
+tags:
+- attack.initial_access
+- attack.discovery
+- attack.T1190
+- attack.T1087
+- cve.CVE-2025-29922
+- cwe.285
+source: generated
+quality: 1.0

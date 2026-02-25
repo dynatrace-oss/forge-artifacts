@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-24899-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-24899 Python/Werkzeug Information Disclosure via JSON Collection Response"; flow:to_client,established; content:"application/json"; http_header; content:"Werkzeug"; http_header; pcre:"/\"count\"\s*:\s*[0-9]+[^\]]*\"results\"\s*:\s*\[/Pi"; classtype:web-application-attack; sid:9023251; rev:1;)

@@ -1,0 +1,33 @@
+title: CVE-2024-48930 secp256k1 ECDH Oracle - Invalid Curve Point Submission
+id: 23b82506-db40-52fb-8b6a-c3765098fe64
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-48930 where an attacker submits crafted
+  compressed public keys not validated for curve membership to an ECDH endpoint, enabling
+  private key extraction via small-subgroup / invalid-curve oracle attack against
+  the secp256k1 Node.js library (CWE-354).
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection_recon:
+    CommandLine|contains:
+    - secp256k1
+    - elliptic.js
+    - loadCompressedPublicKey
+  selection_traversal:
+    CommandLine|re: find\s+.*node_modules.*secp256k1
+  selection_ecdh_probe:
+    CommandLine|re: (ecdh|publicKeyVerify|publicKeyCreate)
+  condition: selection_recon or selection_traversal or selection_ecdh_probe
+falsepositives:
+- Legitimate Node.js developers inspecting secp256k1 library internals
+- Automated dependency auditing tools
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1552
+- cve.2024-48930
+- cwe.354
+source: generated
+quality: 1.0

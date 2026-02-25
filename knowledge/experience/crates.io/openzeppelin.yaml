@@ -1,0 +1,33 @@
+package: openzeppelin
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n Downloading crates ...\n  Downloaded\
+    \ fnv v1.0.7\n  Downloaded displaydoc v0.2"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n    Finished `release` profile\
+    \ [optimized] target(s) in 1m 44s\n   Compiling"
+  - "MISSING VULNERABLE PACKAGE \u2014 'openzeppelin' is not declared in Cargo.toml.\
+    \ You MUST add it as a dependency. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-45304
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T20:53:41.961029'

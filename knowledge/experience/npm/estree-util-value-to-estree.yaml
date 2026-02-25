@@ -1,0 +1,57 @@
+package: estree-util-value-to-estree
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - estree-util-value-to-estree
+  - astring
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  failed_techniques: []
+  payload_hints:
+  - 'Server responds with ''x-powered-by: Express'' header, indicating Express.js
+    framework'
+  - Repeated POST requests result in HTTP 200, suggesting no rate limiting
+detection:
+  effective_rule_patterns:
+  - "title: Prototype Pollution Attempt via JSON Body (CWE-1321 / CVE-2025-32014)\n\
+    id: 425abc8c-d053-562e-ba2e-90e68a5bc71e\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP POST/PUT/PATCH requests containing prototype pollution\
+    \ payloads\n  in JSON request bodies targeting CVE-2025-32014. Attackers inject\
+    \ keys such as\n  __proto__, constructor.prototype, or __defineGetter__ to pollute\
+    \ the Object\n  prototype, potentially leading to property injection, privilege\
+    \ escalation,\n  or remote code execution via template injection (e.g., outputFunctionName\
+    \ gadget).\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method:\n      - POST\n      - PUT\n      - PATCH\n  selection_proto:\n\
+    \    cs-body|re: '(?i)[\"\\x27](__proto__|constructor[\\.[\\]\\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)[\"\
+    \\x27\\]]?\\s*[\":,\\{]'\n  selection_rce_gadget:\n    cs-body|re: '(?i)(outputFunctionName|__proto__.*mainModule.*require|__proto__.*execSync|__proto__.*child_process)'\n\
+    \  condition: selection_method and (selection_proto or selection_rce_gadget)\n\
+    falsepositives:\n  - Security scanners or penetration testing tools\n  - Legitimate\
+    \ applications that serialize prototype-related keys (extremely rare)\ntags:\n\
+    \  - attack.initial_access\n  - attack.privilege_escalation\n  - attack.execution\n\
+    \  - attack.t1190\n  - cwe.1321\n  - cve.2025-32014"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2025-32014
+    Prototype Pollution via JSON Body (CWE-1321)"; flow:to_server,established; content:"application/json";
+    http_header; pcre:"/[\"'](__proto__|constructor\s*[\.[\]]\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)\s*[\"'\]]\s*[\":,\{]/Pi";
+    classtype:web-application-attack; sid:9025647; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32014
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T10:25:55.495268'

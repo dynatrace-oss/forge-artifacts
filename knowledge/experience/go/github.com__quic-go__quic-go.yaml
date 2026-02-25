@@ -1,0 +1,59 @@
+package: github.com/quic-go/quic-go
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return HTTP 200 with application/jso content-type
+  - Successful file read via read_file(['path'])
+  - Command execution achieved with various shell commands
+  - Python code execution used to inspect capabilities and network settings
+  - Exploit scripts were successfully run
+detection:
+  effective_rule_patterns:
+  - "title: QUIC PMTU Spoofing Recon - CVE-2024-53259\nid: 774783f6-93ae-5dbc-aa4f-ec1a565dab49\n\
+    status: experimental\nlevel: high\ndescription: Detects host-level reconnaissance\
+    \ activity consistent with CVE-2024-53259 exploitation of quic-go PMTU handling.\
+    \ Attackers enumerate network interfaces, UDP sockets, and Linux capabilities\
+    \ (CAP_NET_RAW/CAP_NET_ADMIN) to craft spoofed ICMP Fragmentation Needed packets\
+    \ targeting QUIC connections.\nlogsource:\n    category: process_creation\n  \
+    \  product: linux\ndetection:\n    net_recon:\n        CommandLine|contains:\n\
+    \            - '/proc/net/udp'\n            - '/proc/net/udp6'\n            -\
+    \ '/proc/net/fib_trie'\n            - 'ip_local_port_range'\n    cap_check:\n\
+    \        CommandLine|contains:\n            - 'CAP_NET_RAW'\n            - 'CAP_NET_ADMIN'\n\
+    \            - '/proc/self/status'\n    raw_socket:\n        CommandLine|contains:\n\
+    \            - 'SOCK_RAW'\n            - 'IPPROTO_ICMP'\n            - 'IPPROTO_RAW'\n\
+    \            - 'AF_PACKET'\n    scapy_probe:\n        CommandLine|contains:\n\
+    \            - 'import scapy'\n            - 'from scapy'\n    condition: net_recon\
+    \ or cap_check or raw_socket or scapy_probe\nfalsepositives:\n    - Legitimate\
+    \ network diagnostics by administrators\n    - Security scanning tools\ntags:\n\
+    \    - attack.discovery\n    - attack.t1016\n    - attack.t1082\n    - cve.2024-53259\n\
+    \    - cwe.345"
+  - alert udp $EXTERNAL_NET any -> $HOME_NET any (msg:"ET EXPLOIT CVE-2024-53259 quic-go
+    PMTU Spoofing - QUIC Initial Packet"; flow:to_server; byte_test:1,&,0xC0,0,0,relative;
+    content:"|ff 00 00 01|"; offset:1; depth:4; threshold:type both,track by_src,count:5,seconds:10;
+    classtype:attempted-dos; sid:9005387; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-53259
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:21:58.158756'

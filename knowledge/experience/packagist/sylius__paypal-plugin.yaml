@@ -1,0 +1,61 @@
+package: sylius/paypal-plugin
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - sylius/paypal-plugin
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - PayPal checkout initiation with low amount ($1.00)
+  - Cart manipulation after PayPal authorization (inflating order total to $999.00)
+  - Order completion via unpatched PayPalOrderCompleteProcessor with no amount verification
+  - Demonstrated payment state = 'completed' with $998.00 underpayment discrepancy
+  failed_techniques: []
+  payload_hints:
+  - Order total not verified after PayPal authorization
+  - Lack of amount validation in PayPalOrderCompleteProcessor
+  - Payment state 'completed' accepted despite underpayment
+  - Cart contents can be manipulated post-PayPal authorization
+detection:
+  effective_rule_patterns:
+  - "title: Sylius PayPal Plugin Cart Total Manipulation - CVE-2025-30152\nid: 15e69937-4d1f-521d-a9af-ce3208fccb29\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects externally controlled\
+    \ cart/order amount manipulation in the Sylius PayPal Plugin\n  (CVE-2025-30152,\
+    \ CWE-472). An attacker submits a manipulated cart total value via the API\n \
+    \ to tamper with the PayPal payment amount before order confirmation. Looks for\
+    \ POST requests\n  carrying a numeric cart total field whose value diverges significantly\
+    \ from expected ranges,\n  or for the presence of the new_cart_total override\
+    \ field which should never appear in\n  legitimate client-originated requests.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_new_cart_total:\n\
+    \        cs-method: POST\n        cs-body|contains: 'new_cart_total'\n    selection_suspicious_total:\n\
+    \        cs-method: POST\n        cs-body|re: '\"(?:new_cart_total|cart_total)\"\
+    \\s*:\\s*(?:[1-9]\\d{4,}|0|-\\d+)'\n    condition: selection_new_cart_total or\
+    \ selection_suspicious_total\nfalsepositives:\n    - Internal back-end administrative\
+    \ price adjustments submitted server-side\n    - Legitimate high-value orders\
+    \ (tune the numeric threshold accordingly)\ntags:\n    - attack.defense_evasion\n\
+    \    - attack.t1565.001\n    - cwe.472\n    - cve.2025-30152"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-30152 Sylius
+    PayPal Cart Amount Manipulation Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\"new_cart_total\"\s*:\s*\d+/Pi"; classtype:web-application-attack;
+    sid:9036067; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30152
+  level: 2
+  techniques:
+  - PayPal checkout initiation with low amount ($1.00)
+  - Cart manipulation after PayPal authorization (inflating order total to $999.00)
+  - Order completion via unpatched PayPalOrderCompleteProcessor with no amount verification
+  - Demonstrated payment state = 'completed' with $998.00 underpayment discrepancy
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T03:29:17.701831'

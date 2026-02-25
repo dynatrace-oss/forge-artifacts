@@ -1,0 +1,30 @@
+title: Insufficient Session Expiration - Expired Session Token Reuse (CWE-613)
+id: d4b0c947-2cbe-5fa9-be06-b0c991c8cf6f
+status: experimental
+level: high
+description: Detects exploitation of CWE-613 (Insufficient Session Expiration) as
+  seen in CVE-2024-55603 (Kanboard v1.2.42). An attacker obtains a session token,
+  forces its expiration via an API endpoint, then reuses the expired token to access
+  protected resources.
+logsource:
+  category: webserver
+detection:
+  expire_endpoint:
+    cs-uri|re: (?i)(expire|invalidate|logout|session[_\-]?kill|revoke)[_\-/]?(session|token)?
+    sc-status: 200
+  reuse_after_expire:
+    cs-uri|re: (?i)/(api|dashboard|profile|admin|account|user)
+    cs-headers|re: (?i)(cookie|authorization):\s*[A-Za-z0-9_\-]{16,}
+    sc-status: 200
+  condition: expire_endpoint or reuse_after_expire
+falsepositives:
+- Legitimate logout followed by re-login with a new session
+- Load-balanced environments where session state is not shared
+tags:
+- attack.credential_access
+- attack.persistence
+- attack.t1550.004
+- cwe.613
+- cve.2024-55603
+source: generated
+quality: 1.0

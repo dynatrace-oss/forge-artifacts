@@ -1,0 +1,64 @@
+package: github.com/golang-jwt/jwt/v4
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - JWT signature bypass via expired+invalid token error handling confusion
+  - Forged JWT with arbitrary claims signed with wrong key
+  - Exploiting incomplete error checking (only ErrTokenExpired checked, ErrTokenSignatureInvalid
+    ignored)
+  - Data exfiltration via /protected endpoint
+  - Authorization header bypass
+  failed_techniques: []
+  payload_hints:
+  - Server returns JSON responses for GET requests.
+  - Leniency in content-type handling observed (application/jso accepted).
+  - /protected endpoint accessible with manipulated JWT.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-51744 JWT Validation Bypass - Expired/Invalid Token Accepted\n\
+    id: 337f969e-4218-502e-bb88-70673f870b45\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-51744, a JWT improper exception\
+    \ handling vulnerability (CWE-755).\n  Affected libraries fail to properly handle\
+    \ signature validation errors on expired tokens,\n  allowing attackers to authenticate\
+    \ with tokens that are both expired and have invalid signatures.\n  Indicators\
+    \ include server responses containing acceptance of expired/invalid JWT tokens.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_uri:\n        cs-uri-stem|contains:\n\
+    \            - '/validate'\n            - '/protected'\n            - '/auth'\n\
+    \            - '/token'\n    selection_response_body|contains:\n        - 'token_expired_but_accepted'\n\
+    \        - 'is_sig_invalid'\n        - 'is_expired'\n        - 'signature is invalid'\n\
+    \    selection_jwt_header:\n        cs-headers|re: 'Authorization:\\s*Bearer\\\
+    s+eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*'\n    condition: (selection_uri\
+    \ and selection_jwt_header) or selection_response_body\nfalsepositives:\n    -\
+    \ Legitimate JWT debugging endpoints in development environments\n    - Security\
+    \ scanning tools performing JWT validation tests\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1550.001\n    - cve.2024-51744\n    - cwe.755"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-51744 JWT
+    Validation Bypass - Expired Token with Invalid Signature Accepted"; flow:to_server,established;
+    content:"/"; http_uri; pcre:"/\/(validate|protected|auth|token)/Ui"; content:"Authorization";
+    http_header; pcre:"/Authorization\s*:\s*Bearer\s+eyJ[A-Za-z0-9_\-]+\.eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]{0,10}(?:[^A-Za-z0-9_\-]|$)/Hi";
+    classtype:web-application-attack; sid:9028884; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-51744
+  level: 2
+  techniques:
+  - JWT signature bypass via expired+invalid token error handling confusion
+  - Forged JWT with arbitrary claims signed with wrong key
+  - Exploiting incomplete error checking (only ErrTokenExpired checked, ErrTokenSignatureInvalid
+    ignored)
+  - Data exfiltration via /protected endpoint
+  - Authorization header bypass
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:25:35.667746'

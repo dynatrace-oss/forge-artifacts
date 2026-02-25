@@ -1,0 +1,124 @@
+package: Snowflake.Data
+ecosystem: nuget
+cve_count: 2
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - GET /demonstrate - triggered vulnerable File.Create() creating world-readable
+    (0644) temp files with sensitive stage data
+  - POST /download - simulated Snowflake stage file download writing credentials/tokens
+    to world-readable temp files
+  - GET /check-permissions - verified files have OtherRead permission (world-readable
+    0644 instead of secure 0600)
+  - exec_command curl /demonstrate - confirmed file contents readable from exploit
+    sandbox, showing api_key and password in plaintext at /tmp/snowflake_stage_*.tmp
+    with permissions 0644
+  - arbitrary_file_read_via_read_config_endpoint
+  - toctou_race_condition_check_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_race_condition_simulation
+  - process_environment_variable_leakage
+  failed_techniques: []
+  payload_hints:
+  - /demonstrate endpoint creates world-readable temp files with sensitive data
+  - POST /download writes credentials to /tmp/stage_download_*.tmp with 0644 permissions
+  - curl /demonstrate reveals api_key and password in plaintext
+  - /check-permissions verifies insecure file permissions
+  - /demonstrate endpoint leaks api_key and password in plaintext
+  - /tmp/snowflake_stage_*.tmp created with world-readable 0644 permissions
+  - TOCTOU possible via /check-permissions endpoint
+  - Path traversal via /download endpoint leads to credential exfiltration
+  - Sensitive data written to /tmp/stage_download_*.tmp with insecure permissions
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24788 Incorrect Default Permissions - Snowflake Temp File Exposure\n\
+    id: 68654000-a136-5dfe-9a7f-2795ca5224cc\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-24788 (CWE-276), where Snowflake\
+    \ SDK creates\n  temporary stage download files in /tmp with world-readable permissions,\
+    \ allowing\n  low-privileged processes to read sensitive credential and data files.\n\
+    \  Indicators include file access to Snowflake temp stage files and enumeration\n\
+    \  of their permissions, as well as shell-based discovery of those files.\nlogsource:\n\
+    \  product: linux\n  category: file_event\ndetection:\n  selection_snowflake_tmp:\n\
+    \    TargetFilename|re: '(?i)\\/tmp\\/(stage_download_|snowflake_stage_)[^\\s]*\\\
+    .(tmp|bin|csv|parquet|json)'\n  selection_snowflake_cache:\n    TargetFilename|re:\
+    \ '(?i)(\\/tmp\\/|\\/var\\/tmp\\/|\\/dev\\/shm\\/).*(snowflake|sf_stage|stage_download).*(credential|token|secret|\\\
+    .tmp)'\n  selection_config_secrets:\n    TargetFilename|re: '(?i)(snowflake.*credential|\\\
+    .snowflake\\/token|temporary_credential\\.json|snowflake.*token)'\n  condition:\
+    \ selection_snowflake_tmp or selection_snowflake_cache or selection_config_secrets\n\
+    falsepositives:\n  - Legitimate Snowflake SDK operations reading their own temp\
+    \ stage files\n  - Authorized data pipeline processes accessing Snowflake stage\
+    \ downloads\ntags:\n  - attack.credential_access\n  - attack.privilege_escalation\n\
+    \  - attack.T1552.001\n  - attack.T1083\n  - cwe.276\n  - cve.2025-24788\n---\n\
+    title: CVE-2025-24788 Snowflake Temp Stage File Enumeration via Shell\nid: a3f91200-b247-5ef0-8b3e-3906db6335dd\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects shell-based enumeration\
+    \ of Snowflake temporary stage download files\n  in /tmp, a key indicator of CVE-2025-24788\
+    \ exploitation (CWE-276). An attacker\n  or low-privileged process lists world-readable\
+    \ Snowflake temp files to harvest\n  credentials, tokens, or staged data.\nlogsource:\n\
+    \  product: linux\n  category: process_creation\ndetection:\n  selection_ls_snowflake_tmp:\n\
+    \    CommandLine|re: '(?i)(ls|stat|find|cat|cp|strings)\\s+.*\\/tmp\\/(stage_download|snowflake_stage)[^\\\
+    s]*\\.(tmp|bin|csv|parquet|json)'\n  selection_glob_snowflake:\n    CommandLine|contains:\n\
+    \      - '/tmp/stage_download_'\n      - '/tmp/snowflake_stage_'\n  selection_permission_check:\n\
+    \    CommandLine|re: '(?i)(stat|ls\\s+-l|getfacl|find\\s+\\/tmp.*-perm)\\s+.*snowflake'\n\
+    \  condition: selection_ls_snowflake_tmp or selection_glob_snowflake or selection_permission_check\n\
+    falsepositives:\n  - Authorized Snowflake SDK diagnostic scripts\n  - System administrators\
+    \ auditing temp file permissions\ntags:\n  - attack.credential_access\n  - attack.discovery\n\
+    \  - attack.T1083\n  - attack.T1552.001\n  - cwe.276\n  - cve.2025-24788"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24788 CWE-276
+    Snowflake Temp File Permission Exposure via Diagnostic Endpoint"; flow:to_server,established;
+    content:"/demonstrate"; http_uri; pcre:"/\/(demonstrate|tempFilePath|octalPermissions|stage_download)/Ui";
+    classtype:web-application-attack; sid:9072467; rev:1;)
+  - "title: CVE-2025-46326 Snowflake Easy Logging TOCTOU File Read via Path Parameter\n\
+    id: 69abbfd0-6da2-5a76-91e4-b2c9ef72e39c\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-46326, a TOCTOU race condition in\
+    \ Snowflake.Data Easy Logging config file permission checks. The permission check\
+    \ is performed by path rather than by open file descriptor, enabling a race where\
+    \ a symlink swap redirects reads to sensitive files.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|re: '^/(read-config|stat)\\\
+    b'\n  selection_sensitive_path:\n    cs-uri-query|re: '(?i)path=.*(\\.\\.|\\/etc\\\
+    /|\\/proc\\/|\\/root\\/|\\/var\\/|\\/home\\/|\\.ini|\\.json|\\.conf|\\.key|\\\
+    .pem|secrets)'\n  selection_traversal:\n    cs-uri-query|re: '(?i)path=.*(\\.\\\
+    .[/\\\\]){1,}'\n  condition: selection_endpoint and (selection_sensitive_path\
+    \ or selection_traversal)\nfalsepositives:\n  - Legitimate administrative access\
+    \ to config endpoints with safe paths\ntags:\n  - attack.initial_access\n  - attack.t1083\n\
+    \  - attack.t1552.001\n  - cwe.367\n  - cve.2025-46326"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46326
+    Snowflake Easy Logging TOCTOU Sensitive File Read via Path Param"; flow:to_server,established;
+    content:"/read-config"; http_uri; nocase; pcre:"/[?&]path=[^&]*(\.\.[\x2f\x5c]|\/etc\/|\/proc\/|\/root\/|secrets|\.ini|\.pem|\.key|\.conf)/Ui";
+    classtype:web-application-attack; sid:9034798; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24788
+  level: 2
+  techniques:
+  - GET /demonstrate - triggered vulnerable File.Create() creating world-readable
+    (0644) temp files with sensitive stage data
+  - POST /download - simulated Snowflake stage file download writing credentials/tokens
+    to world-readable temp files
+  - GET /check-permissions - verified files have OtherRead permission (world-readable
+    0644 instead of secure 0600)
+  - exec_command curl /demonstrate - confirmed file contents readable from exploit
+    sandbox, showing api_key and password in plaintext at /tmp/snowflake_stage_*.tmp
+    with permissions 0644
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T20:14:51.763848'
+- cve_id: CVE-2025-46326
+  level: 2
+  techniques:
+  - arbitrary_file_read_via_read_config_endpoint
+  - toctou_race_condition_check_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_race_condition_simulation
+  - process_environment_variable_leakage
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:46:57.678722'

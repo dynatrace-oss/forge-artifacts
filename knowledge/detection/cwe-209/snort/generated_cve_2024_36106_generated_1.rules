@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-36106-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT Argo CD Cluster Enumeration Info Disclosure CVE-2024-36106"; flow:to_client,established; content:"403"; http_stat_code; content:"/api/v1/clusters/"; http_uri; content:"permission denied: clusters, get,"; http_server_body; pcre:"/\"error\"\s*:\s*\"permission denied:\s*clusters,\s*get,\s*[^\"]+(https?:\/\/)[^\"]+\"/i"; classtype:web-application-attack; sid:9069848; rev:1;)

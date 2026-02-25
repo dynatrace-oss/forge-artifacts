@@ -1,0 +1,57 @@
+package: github.com/git-lfs/git-lfs/v3
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Git credential files can be accessed via injected paths.
+  - Server response varies with input, indicating potential input validation issues.
+  - Git configuration and environment variables can be inspected for sensitive info.
+  - Credential helper configuration can be checked for potential exploitation.
+  - Input encoding can affect server response, potentially leading to vulnerabilities.
+detection:
+  effective_rule_patterns:
+  - "title: Git LFS Credential Host Injection via CRLF/Newline in URL Parameter (CVE-2024-53263)\n\
+    id: cc659dd3-cb17-5c23-8ca7-136dae1ee124\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-53263, a CWE-74 injection vulnerability\
+    \ in Git LFS\n  credential endpoints. Attackers inject URL-encoded newline characters\
+    \ (%0a, %0d%0a)\n  into the 'url' query parameter to smuggle additional 'host='\
+    \ lines into the Git\n  credential protocol buffer, causing the credential helper\
+    \ to return credentials for\n  an attacker-controlled host instead of the intended\
+    \ one.\nlogsource:\n  category: webserver\ndetection:\n  lfs_creds_endpoint:\n\
+    \    cs-uri-stem|contains:\n      - '/lfs-creds'\n      - '/lfs/creds'\n     \
+    \ - '/info/lfs'\n  newline_injection_in_url_param:\n    cs-uri-query|re: '(?i)url=.*(%0[aAdD]|%0[dD]%0[aA]|\\\
+    r|\\n).*host%3[dD]'\n  newline_injection_generic:\n    cs-uri-query|re: '(?i)url=.*(%0[aAdD]|%0[dD]%0[aA]).*(%68%6[fF]%73%74|host)'\n\
+    \  condition: lfs_creds_endpoint and (newline_injection_in_url_param or newline_injection_generic)\n\
+    falsepositives:\n  - Legitimate Git LFS clients sending malformed URLs (unlikely)\n\
+    \  - Security scanners testing for injection vulnerabilities\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.credential_access\n  - attack.t1552\n  - cwe.74\n\
+    \  - cve.2024-53263"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53263
+    Git LFS Credential CRLF/Newline Injection in URL Parameter"; flow:to_server,established;
+    content:"lfs"; http_uri; pcre:"/(?:lfs[\-_]?creds|lfs\/objects|info\/lfs)[^\r\n]*\?[^\r\n]*url=[^\r\n]*(?:%0[aAdD]|%0[dD]%0[aA])[^\r\n]*(?:host|%68%6[fF]%73%74)/Ui";
+    classtype:web-application-attack; sid:9014357; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-53263
+  level: 1
+  techniques:
+  - credential_injection_via_url_encoded_lf_in_path_component
+  - host_field_override_via_injected_newline
+  - password_field_injection
+  - multi_field_credential_buffer_injection
+  - protocol_and_username_override
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:42:18.591425'

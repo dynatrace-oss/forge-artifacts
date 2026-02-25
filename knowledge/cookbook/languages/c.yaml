@@ -1,0 +1,19 @@
+language: C
+cwe_category: ''
+tips:
+- id: auto-001
+  phase: generation
+  tip: When generating C applications, ensure the Docker environment sets the TERM
+    variable or configures debconf to use a non-interactive frontend to avoid build
+    failures.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: Remove unused or incorrect dependencies from the manifest to avoid build and
+    deployment issues.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: Ensure that all dependencies declared in the manifest are actually imported
+    and used in the source code to avoid fabrication detection.
+  confirmed: 1

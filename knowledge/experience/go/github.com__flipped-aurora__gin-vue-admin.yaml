@@ -1,0 +1,31 @@
+package: github.com/flipped-aurora/gin-vue-admin
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\ngo: downloading github.com/google/go-cmp v0.5.5\ngo: downloading\
+    \ gopkg.in/check.v1 v0.0.0-201612081813"
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/flipped-aurora/gin-vue-admin' is\
+    \ not declared in go.mod. You MUST add it as a require directive and import it\
+    \ in your Go source files. | build=False deploy=Fal"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-37896
+  level: 0
+  techniques: []
+  build_attempts: 2
+  build_success: false
+  timestamp: '2026-04-23T23:38:59.805512'

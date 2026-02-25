@@ -1,0 +1,15 @@
+cwe_id: CWE-89
+cwe_name: SQL Injection
+detection_strategy: 'Tier 1 (Web): Match SQL metacharacters and keywords in URI query/body
+
+  Tier 2 (Host): Detect anomalous database process activity
+
+  Tier 4 (Application): Detect anomalous SQL query patterns
+
+  '
+tier_coverage:
+- web
+- application
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 16

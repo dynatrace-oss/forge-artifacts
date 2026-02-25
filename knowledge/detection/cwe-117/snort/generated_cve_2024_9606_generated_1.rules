@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-9606-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-9606 LiteLLM API Key Leakage via Improper Log Masking"; flow:to_client,established; content:"application/json"; http_header; pcre:"/\"api_key\"\s*:\s*\"[A-Za-z0-9_\-]{20,}\"/"; classtype:web-application-attack; sid:9082018; rev:1;)

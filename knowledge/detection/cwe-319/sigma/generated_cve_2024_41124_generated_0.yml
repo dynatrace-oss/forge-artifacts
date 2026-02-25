@@ -1,0 +1,26 @@
+title: Cleartext API Key Transmission - CVE-2024-41124
+id: a29fe656-bc38-50e0-bdca-c240e3bd9f5c
+status: experimental
+level: high
+description: Detects cleartext transmission of API keys or authentication tokens in
+  HTTP requests, either embedded in URI query parameters or POST body fields. Indicative
+  of CWE-319/CWE-311 - Missing Encryption of Sensitive Data.
+logsource:
+  category: webserver
+detection:
+  selection_uri_key:
+    cs-uri|re: (?i)[?&](auth|akey|api_key|apikey|token|secret|access_key|api_token)=[A-Za-z0-9_\-]{8,}
+  selection_body_key:
+    cs-body|re: '"(akey|api_key|apikey|auth_key|token|secret|access_key|api_token)"\s*:\s*"[A-Za-z0-9_\-]{8,}"'
+  condition: selection_uri_key or selection_body_key
+falsepositives:
+- Internal development or test environments using HTTP intentionally
+- Legitimate API clients that embed tokens in query strings over HTTPS
+tags:
+- attack.credential_access
+- attack.t1552.001
+- cwe.319
+- cwe.311
+- cve.2024-41124
+source: generated
+quality: 1.0

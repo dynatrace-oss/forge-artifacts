@@ -1,0 +1,56 @@
+package: element-android
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Maven 3.9 requires Java 17 for compatibility
+  - Use `mvn dependency:go-offline` before copying src to optimize Docker cache
+  - Stubbing local Maven repo can help with dependency resolution
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - PIN autologout bypass via server error simulation (CVE-2025-27606)
+  - Session persistence exploitation after max PIN attempts exceeded
+  - Full PIN brute-force of all 10000 combinations without lockout enforcement
+  - Complete credential exfiltration for all users including admin
+  failed_techniques: []
+  payload_hints:
+  - Server sets dtCookie=v_4_srv_ consistently for all requests
+  - HTTP 401 responses still set dtCookie session cookie
+detection:
+  effective_rule_patterns:
+  - "title: Element Android PIN Autologout Bypass Attempt (CVE-2025-27606)\nid: e79cd61d-3e1f-551c-9b52-d5b3c13a9c06\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-27606,\
+    \ a PIN autologout bypass in Element Android (CWE-488). An attacker authenticates,\
+    \ enables PIN lock, then submits a numeric PIN to hijack an authenticated session\
+    \ that should have been locked out.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    login_request:\n        cs-method: POST\n        cs-body|re: '(?i)\"password\"\
+    \\s*:\\s*\"[^\"]+\"'\n    pin_enable:\n        cs-body|re: '(?i)\"enabled\"\\\
+    s*:\\s*true'\n    pin_submission:\n        cs-body|re: '(?i)\"pin\"\\s*:\\s*\"\
+    \\d{4,8}\"'\n    condition: login_request and pin_enable and pin_submission\n\
+    falsepositives:\n    - Legitimate users setting up or changing their PIN lock\
+    \ configuration\ntags:\n    - attack.credential_access\n    - attack.T1110\n \
+    \   - cve.2025-27606\n    - cwe.488"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27606
+    Element Android PIN Autologout Bypass - PIN Submission"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"pin\"\s*:\s*\"\d{4,8}\"/Pi"; classtype:web-application-attack;
+    sid:9089263; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27606
+  level: 2
+  techniques:
+  - PIN autologout bypass via server error simulation (CVE-2025-27606)
+  - Session persistence exploitation after max PIN attempts exceeded
+  - Full PIN brute-force of all 10000 combinations without lockout enforcement
+  - Complete credential exfiltration for all users including admin
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T02:35:05.640020'

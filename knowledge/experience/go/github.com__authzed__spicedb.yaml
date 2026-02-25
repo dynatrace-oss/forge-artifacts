@@ -1,0 +1,87 @@
+package: github.com/authzed/spicedb
+ecosystem: go
+cve_count: 3
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/authzed/grpcutil\
+    \ v0.0.0-20240123092924-129dc0a6a6e1"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/aws/aws-sdk-go-v2/config\
+    \ v1.27.11\ngo: downloading g"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 125):\n...\n[1/3] STEP 1/1: FROM authzed/spicedb:v1.33.0\
+    \ AS spicedb-bin\n\nError: creating"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/stretchr/testify\
+    \ v1.9.0\ngo: downloading github.com/"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading google.golang.org/grpc\
+    \ v1.66.2\ngo: downloading github.com/auth"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - version_fingerprinting_via_check_endpoint_confirming_spicedb_v1352_vulnerable
+  - caveat_permission_bypass_demonstration_via_multiple_caveated_indirect_subject_branches
+  - authorization_bypass_via_allow_single_non_empty_result_early_termination
+  - vulnerable_code_path_analysis_internal_graph_check_go_checkdirect_function
+  - write_limit_caveat_bypass_scenario_demonstrating_legitimate_user_denial
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-46989 SpiceDB Caveat Permission Bypass - Authorization Check\
+    \ Probe\nid: bc1e1e0f-4b23-54c8-84ea-87cb11473fbf\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2024-46989 in SpiceDB (authzed/spicedb\
+    \ <= v1.35.2) where multiple caveats over the same indirect subject type on the\
+    \ same relation cause NO_PERMISSION to be returned instead of PERMISSION, enabling\
+    \ authorization bypass. Monitors for suspicious probing of permission-check endpoints\
+    \ and reconnaissance of SpiceDB internals.\nlogsource:\n    category: process_creation\n\
+    \    product: linux\ndetection:\n    selection_spicedb_recon:\n        CommandLine|re:\
+    \ '(?i)(find|ls|cat)\\s+.*authzed.*spicedb|find\\s+/.*-name\\s+[\"\\x27]?check\\\
+    .go[\"\\x27]?.*graph'\n    selection_proc_environ_read:\n        CommandLine|contains:\n\
+    \            - '/proc/1/environ'\n            - '/proc/1/cmdline'\n    selection_spicedb_curl_check:\n\
+    \        CommandLine|re: '(?i)curl\\s+.*\\/(check|permission|authz|lookup|expand)(\\\
+    s|$|[\"\\x27])'\n    selection_caveat_keywords:\n        CommandLine|re: '(?i)(caveat|spicedb|authzed|zed-token|consistency.*full|no_permission|caveated_member)'\n\
+    \    condition: selection_spicedb_recon or (selection_proc_environ_read and selection_spicedb_curl_check)\
+    \ or selection_caveat_keywords\nfalsepositives:\n    - Legitimate SpiceDB administration\
+    \ and debugging\n    - Authorized security assessments of SpiceDB deployments\n\
+    \    - SpiceDB developers working on caveat logic\ntags:\n    - attack.privilege_escalation\n\
+    \    - attack.t1548\n    - attack.t1078.001\n    - cve.CVE-2024-46989\n    - cwe.269"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-46989
+    SpiceDB Caveat Permission Bypass Probe"; flow:to_server,established; content:"/check";
+    http_uri; pcre:"/\/(check|permission|authz|lookup|expand|relationships)(\?|\/|$)/Ui";
+    pcre:"/(?:caveat|zed.token|consistency|no_permission|caveated|spicedb|authzed)/Pi";
+    classtype:web-application-attack; sid:9083323; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-38361
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T10:38:03.370563'
+- cve_id: CVE-2024-46989
+  level: 2
+  techniques:
+  - version_fingerprinting_via_check_endpoint_confirming_spicedb_v1352_vulnerable
+  - caveat_permission_bypass_demonstration_via_multiple_caveated_indirect_subject_branches
+  - authorization_bypass_via_allow_single_non_empty_result_early_termination
+  - vulnerable_code_path_analysis_internal_graph_check_go_checkdirect_function
+  - write_limit_caveat_bypass_scenario_demonstrating_legitimate_user_denial
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:33:09.331978'
+- cve_id: CVE-2024-48909
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T01:46:49.006398'

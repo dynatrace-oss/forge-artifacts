@@ -1,0 +1,35 @@
+title: IDOR - Authorization Bypass via User-Controlled Table/Row ID in Nextcloud Tables
+  (CVE-2024-52507)
+id: f174721b-ff53-5d03-b257-4efd75f5bbaf
+status: experimental
+level: high
+description: 'Detects potential exploitation of CVE-2024-52507 (CWE-639) in Nextcloud
+  Tables where an authenticated user supplies arbitrary numeric table, row, or column
+  IDs to API endpoints without server-side ownership checks, allowing unauthorized
+  access to tables belonging to other users. Matches repeated GET requests to Nextcloud
+  Tables API endpoints with varying numeric object IDs.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_tables_api:
+    cs-uri-stem|re: ^/(?:index\.php/)?apps/tables/api/\d+/(?:tables|rows|columns|views)/\d+/?$
+    cs-method: GET
+    sc-status: 200
+  selection_tables_ocs:
+    cs-uri-stem|re: ^/ocs/v2\.php/apps/tables/api/\d+/(?:tables|rows|columns|views)/\d+/?$
+    cs-method: GET
+    sc-status: 200
+  condition: selection_tables_api or selection_tables_ocs
+falsepositives:
+- Legitimate authenticated users browsing their own Nextcloud Tables data
+- Automated integrations using the Nextcloud Tables API with valid authorization
+tags:
+- attack.initial_access
+- attack.t1078
+- attack.t1087
+- cwe.639
+- cve.2024-52507
+source: generated
+quality: 1.0

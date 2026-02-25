@@ -1,0 +1,31 @@
+package: MessagePack
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - MessagePack nuget package returns 'application/jso' content-type for various HTTP
+    methods
+  - Repeated exploit script runs with timeout variations indicate potential for Denial
+    of Service
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-48924
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T03:08:10.872843'

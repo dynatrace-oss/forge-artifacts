@@ -1,0 +1,29 @@
+title: Reverse Shell Execution Pattern
+id: forge-cwe78-host-002
+status: experimental
+level: critical
+description: Detects common reverse shell command patterns
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection_bash:
+    CommandLine|contains:
+      - "bash -i >& /dev/tcp/"
+      - "bash -c 'bash -i"
+  selection_nc:
+    CommandLine|contains:
+      - "nc -e /bin/"
+      - "ncat -e /bin/"
+      - "nc -c /bin/"
+  selection_python:
+    CommandLine|contains:
+      - "python -c 'import socket"
+      - "python3 -c 'import socket"
+  condition: selection_bash or selection_nc or selection_python
+falsepositives:
+  - Legitimate remote administration tools
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.78

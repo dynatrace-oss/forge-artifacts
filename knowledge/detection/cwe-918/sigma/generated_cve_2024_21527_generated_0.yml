@@ -1,0 +1,33 @@
+title: SSRF via Protocol-Relative URL Bypass - CVE-2024-21527
+id: 2564564a-b2e8-5021-9b53-4397a3e1da22
+status: experimental
+level: high
+description: Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-21527.
+  Attackers supply protocol-relative URLs (e.g., //localhost/, //127.0.0.1/) in the
+  'url' POST body parameter to bypass file:// deny-list filters and read internal
+  files or reach internal services. Successful exploitation allows reading sensitive
+  files such as /etc/passwd or application configuration files.
+logsource:
+  category: webserver
+detection:
+  selection_proto_relative_internal:
+    cs-body|re: url=\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|::1|0x7f000001|[a-z0-9\-]+\.local)
+  selection_proto_relative_private:
+    cs-body|re: url=\/\/(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)
+  selection_proto_relative_metadata:
+    cs-body|re: url=\/\/(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)
+  selection_sensitive_path:
+    cs-body|re: url=.*\/(etc\/passwd|etc\/shadow|etc\/hosts|proc\/self|app\/config|\.env|secrets?\.(ini|yaml|json|cfg|conf)|\.git\/config)
+  condition: (selection_proto_relative_internal or selection_proto_relative_private
+    or selection_proto_relative_metadata) or selection_sensitive_path
+falsepositives:
+- Legitimate internal service proxying through documented API endpoints
+- Developer testing environments with internal URLs
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2024-21527
+- cwe.918
+source: generated
+quality: 1.0

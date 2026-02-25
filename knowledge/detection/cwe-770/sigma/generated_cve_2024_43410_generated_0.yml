@@ -1,0 +1,37 @@
+title: CVE-2024-43410 russh SSH Oversized Packet Length OOM DoS Attempt
+id: a7c3e812-4f1d-4b9a-8e56-2d1f9c0b3a77
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-43410 in russh <= 0.44.0 where an attacker
+  sends a crafted SSH packet with an untrusted 4-byte length field (e.g. 0xFFFFFFFF,
+  requesting ~4 GB allocation) causing the server to exhaust memory (CWE-770 OOM DoS).
+  Matches on Zeek conn logs showing abnormally large SSH connection byte counts or
+  rapid repeated connections to the SSH port, and on SSH banner strings identifying
+  vulnerable russh versions.
+
+  '
+logsource:
+  product: zeek
+  category: conn
+detection:
+  selection_large_bytes:
+    id.resp_p: 22
+    orig_bytes|gt: 1048576
+  selection_russh_banner:
+    id.resp_p: 22
+    server_version|contains: russh_0.4
+  selection_rapid_ssh:
+    id.resp_p: 22
+    duration|lt: 2
+    orig_pkts|gt: 5
+  condition: selection_large_bytes or selection_russh_banner or selection_rapid_ssh
+falsepositives:
+- Large legitimate SSH file transfers (SFTP) may trigger the byte-count rule
+- Other russh-based servers running patched versions
+tags:
+- attack.impact
+- attack.t1499.002
+- cve.2024-43410
+- cwe.770
+source: generated
+quality: 1.0

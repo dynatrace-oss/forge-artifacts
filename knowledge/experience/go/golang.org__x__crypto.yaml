@@ -1,0 +1,60 @@
+package: golang.org/x/crypto
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return application/json content-type
+  - Successful command execution with 'python3' and 'go' binaries
+  - File read successful on '/app/go.mod'
+  - Presence of '/usr/local/go/bin/' indicates potential Go installation
+  - Paramiko library available for potential SSH exploitation
+  - Generated SSH key in /tmp/attacker_key
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45337 SSH PublicKeyCallback Authorization Bypass - Recon Activity\n\
+    id: 798e4e07-16a4-5a1f-91ee-fca2b42ac11f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects host-level reconnaissance and exploitation tooling activity\
+    \ associated with\n  CVE-2024-45337, a misuse of Go's ssh.ServerConfig.PublicKeyCallback\
+    \ that allows an\n  attacker to authenticate with an unprivileged key while the\
+    \ server grants privileges\n  based on the last-seen key (which may belong to\
+    \ a privileged user). Indicators include\n  SSH port probing with netcat, paramiko\
+    \ installation/import, and SSH key generation\n  targeting non-standard SSH ports.\n\
+    logsource:\n    product: linux\n    category: process_creation\ndetection:\n \
+    \   ssh_port_probe:\n        CommandLine|re: 'nc\\s+(-[a-z]+\\s+)*-w\\s+\\d+.*\\\
+    s+\\d{4,5}\\b'\n        CommandLine|contains:\n            - '2222'\n    paramiko_install:\n\
+    \        CommandLine|contains:\n            - 'paramiko'\n    ssh_keygen_tmp:\n\
+    \        CommandLine|contains:\n            - 'ssh-keygen'\n            - '/tmp/'\n\
+    \    python_ssh_exploit:\n        CommandLine|re: 'python3?\\s+-c\\s+[\"\\x27].*paramiko.*[\"\
+    \\x27]'\n    condition: ssh_port_probe or paramiko_install or ssh_keygen_tmp or\
+    \ python_ssh_exploit\nfalsepositives:\n    - Legitimate SSH administration scripts\n\
+    \    - Authorized penetration testing\n    - Developers testing SSH connectivity\n\
+    tags:\n    - attack.credential_access\n    - attack.t1556\n    - attack.t1110\n\
+    \    - cve.2024-45337\n    - cwe.1108"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET 2222 (msg:"CVE-2024-45337 SSH PublicKeyCallback
+    Bypass - Multiple Auth Attempts Same Connection"; flow:to_server,established;
+    content:"SSH-"; depth:4; pcre:"/SSH-2\.0-/i"; threshold:type threshold, track
+    by_src, count 3, seconds 10; classtype:attempted-admin; sid:1000337; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45337
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T12:11:09.048290'

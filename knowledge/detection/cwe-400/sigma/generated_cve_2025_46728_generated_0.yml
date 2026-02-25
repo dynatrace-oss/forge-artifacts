@@ -1,0 +1,37 @@
+title: CVE-2025-46728 Kestrel Resource Exhaustion DoS via Unbounded Data Ingestion
+id: 457380bd-acea-58ed-8d8a-3bb34094e509
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-46728, a resource exhaustion (CWE-400)
+  vulnerability in a .NET/Kestrel-backed data ingestion endpoint. Attackers POST large
+  or chunked JSON payloads to an endpoint that tracks bytes_received without enforcing
+  an upper bound, exhausting server CPU/memory and causing DoS.
+logsource:
+  category: webserver
+detection:
+  selection_large_json_post:
+    cs-method: POST
+    cs-headers|contains: application/json
+    cs-headers|re: (?i)Content-Length:\s*[1-9]\d{5,}
+  selection_chunked_json_post:
+    cs-method: POST
+    cs-headers|contains: application/json
+    cs-headers|re: (?i)Transfer-Encoding:\s*chunked
+  selection_kestrel_dos_response:
+    sc-server|contains: Kestrel
+    cs-method: POST
+    sc-status:
+    - 500
+    - 503
+  condition: selection_large_json_post or selection_chunked_json_post or selection_kestrel_dos_response
+falsepositives:
+- Legitimate large JSON uploads to data ingestion APIs
+- Streaming endpoints using chunked transfer encoding for valid workloads
+tags:
+- attack.impact
+- attack.t1499
+- attack.t1499.002
+- cwe.400
+- cve.2025-46728
+source: generated
+quality: 1.0

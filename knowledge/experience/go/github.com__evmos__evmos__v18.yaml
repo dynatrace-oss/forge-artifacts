@@ -1,0 +1,81 @@
+package: github.com/evmos/evmos/v18
+ecosystem: go
+cve_count: 3
+build:
+  working_base_image: golang:1.21-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - CGO_ENABLED=0 is used to prevent CGO dependency issues
+  - gcc and musl-dev are required for native dependencies
+  - go mod tidy is used before go build to ensure dependencies are up-to-date
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> de3965b24fc6\nSTEP 5/7: RUN\
+    \ go mod tidy && CGO_ENABLED=0 go build -o server"
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/evmos/evmos/v18' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False health=Fal"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> c84dfaad0165\nSTEP 7/9: RUN\
+    \ CGO_ENABLED=0 go build -o server .\n\ngo: warning"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ICS20 Precompile StateDB Desync via CheckOriginAndSender bug
+  - Contract-as-sender IBC transfer with local state mutation
+  - Repeated balance inflation loop (50 iterations)
+  - Comparison of vulnerable vs normal code paths
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37153 IBC Transfer Caller/Origin Mismatch (CWE-670)\nid: a74efbe4-6c4d-557b-9103-0bd1e95c9ad3\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-37153,\
+    \ a control-flow logic flaw (CWE-670) in Evmos EVM precompile IBC transfer handling.\
+    \ The vulnerability allows a smart contract to initiate an IBC transfer using\
+    \ its own address as both caller and sender, bypassing origin validation (msg.sender\
+    \ vs tx.origin confusion). Exploitation is characterised by POST requests to IBC\
+    \ transfer endpoints where a contract address (0x-prefixed) appears as the caller\
+    \ in a cross-chain transfer.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_contract_caller:\n    cs-body|re: '\"caller_address\"\\s*:\\s*\"\
+    0x[0-9a-fA-F]{40}\"'\n  selection_cross_chain_receiver:\n    cs-body|re: '\"receiver\"\
+    \\s*:\\s*\"cosmos1[a-z0-9]{38,}\"'\n  selection_ibc_fields:\n    cs-body|contains:\n\
+    \      - '\"source_port\"'\n      - '\"source_channel\"'\n  condition: selection_contract_caller\
+    \ and selection_cross_chain_receiver and selection_ibc_fields\nfalsepositives:\n\
+    \  - Legitimate IBC transfers initiated by smart contracts with proper authorization\n\
+    \  - Automated bridge relayer services using contract addresses\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cve.2024-37153\n  - cwe.670"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37153 Evmos
+    IBC Precompile Contract Caller Spoofing CWE-670"; flow:to_server,established;
+    content:"source_port"; http_client_body; content:"source_channel"; http_client_body;
+    content:"caller_address"; http_client_body; pcre:"/\"caller_address\"\s*:\s*\"0x[0-9a-fA-F]{40}\"/Pi";
+    pcre:"/\"receiver\"\s*:\s*\"cosmos1[a-z0-9]{38,}\"/Pi"; classtype:web-application-attack;
+    sid:9007767; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-32873
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T22:36:01.025149'
+- cve_id: CVE-2024-37153
+  level: 2
+  techniques:
+  - ICS20 Precompile StateDB Desync via CheckOriginAndSender bug
+  - Contract-as-sender IBC transfer with local state mutation
+  - Repeated balance inflation loop (50 iterations)
+  - Comparison of vulnerable vs normal code paths
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T23:12:47.926979'
+- cve_id: CVE-2024-37159
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T10:16:05.959572'

@@ -1,0 +1,35 @@
+title: CVE-2024-52597 XSS via SVG File Upload and Retrieval (CWE-79/CWE-80)
+id: e11923a5-a675-53d4-8fb7-54bbf61d564f
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-52597, a stored Cross-Site Scripting
+  vulnerability in a PHP application that allows uploading SVG files. Attackers upload
+  SVG files containing embedded script tags, JavaScript URIs, or HTML event handlers.
+  When the SVG is later retrieved and served with content-type image/svg+xml, the
+  browser executes the embedded JavaScript in the victim context. Covers both the
+  upload phase (POST returning a .svg filename) and the retrieval phase (GET serving
+  image/svg+xml with XSS payload).
+logsource:
+  category: webserver
+detection:
+  selection_svg_upload_xss:
+    cs-method: POST
+    cs-body|re: (?i)(\.svg).*(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|fetch\s*\(|XMLHttpRequest|eval\s*\()
+  selection_svg_xss_uri:
+    cs-uri|re: (?i)(<script[\s>]|%3Cscript|javascript\s*:|javascript%3A|<[^>]+\s+on(error|load|click|focus|mouseover)\s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)
+  selection_svg_body_xss:
+    cs-body|re: (?i)(<script[\s>]|<\/script>|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|fetch\s*\(|XMLHttpRequest|eval\s*\()
+    cs-body|contains: .svg
+  condition: selection_svg_upload_xss or selection_svg_xss_uri or selection_svg_body_xss
+falsepositives:
+- Legitimate SVG file uploads from trusted design tools
+- Security scanners performing XSS probing against file upload endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cwe.80
+- cve.2024-52597
+source: generated
+quality: 1.0

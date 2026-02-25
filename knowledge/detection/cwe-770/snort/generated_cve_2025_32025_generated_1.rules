@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32025-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-32025 bep/imagemeta Crafted PNG Resource Exhaustion DoS Attempt"; flow:to_server,established; content:"POST"; http_method; pcre:"/(?:image|upload|meta|thumb|resize|process|parse|convert|media)/Ui"; content:"image/png"; http_header; nocase; classtype:attempted-dos; reference:cve,2025-32025; sid:9032025; rev:1;)

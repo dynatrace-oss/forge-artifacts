@@ -1,0 +1,70 @@
+package: DotNetNuke.Core
+ecosystem: nuget
+cve_count: 2
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - Vulnerable endpoint not responding | build=True deploy=True health=True
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CWE-351 File Extension Bypass - Uploaded Windows PE executable (MZ header 0x4D
+    0x5A) disguised as .jpg image
+  - Uploaded ASPX web shell with MZ header disguised as .png image
+  - Uploaded MZ executable disguised as .txt file
+  - Verified all uploaded files accessible via /files/{filename} endpoint with hex
+    dump confirmation
+  failed_techniques: []
+  payload_hints:
+  - /files/{filename} endpoint accessible without authentication
+  - MZ header survives file extension checks
+  - Content-type header misconfigured as 'application/jso'
+detection:
+  effective_rule_patterns:
+  - "title: File Upload Insufficient Type Distinction - CVE-2025-32035\nid: 7f0fc4f7-1e86-5166-82f2-7c3ce734a9b4\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CWE-351\
+    \ (Insufficient Type Distinction) in file upload endpoints.\n  The server validates\
+    \ only the file extension and not the actual file content/magic bytes,\n  allowing\
+    \ attackers to upload executables, scripts, or other dangerous files disguised\
+    \ with\n  a benign extension (e.g., .jpg, .png, .gif). Targets DNN and similar\
+    \ .NET (Kestrel) apps.\nlogsource:\n  category: webserver\ndetection:\n  upload_endpoint:\n\
+    \    cs-method: 'POST'\n    cs-uri-stem|contains:\n      - '/upload'\n      -\
+    \ '/fileupload'\n      - '/file/upload'\n      - '/api/upload'\n      - '/UploadFile'\n\
+    \      - '/Upload'\n  suspicious_filename:\n    cs-uri-query|re: '(?i)\\.(jpg|jpeg|png|gif|bmp|ico|svg|pdf|txt|doc|docx)\\\
+    b'\n    cs-body|re: '(?i)(MZ\\x90|PK\\x03\\x04|<\\?php|<script|<%@\\s*Page|#!/|import\\\
+    s+os|exec\\(|eval\\(|system\\(|passthru\\(|shell_exec\\()'\n  condition: upload_endpoint\
+    \ and suspicious_filename\nfalsepositives:\n  - Legitimate file uploads where\
+    \ content inspection is performed server-side\n  - Security scanning tools testing\
+    \ upload endpoints\ntags:\n  - attack.defense_evasion\n  - attack.t1036.007\n\
+    \  - attack.initial_access\n  - attack.t1190\n  - cwe.351\n  - cve.2025-32035"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32035
+    CWE-351 File Upload Type Bypass - Executable in Image Extension"; flow:to_server,established;
+    content:"POST"; http_method; content:".jpg"; http_client_body; nocase; pcre:"/Content-Disposition\s*:\s*form-data[^\r\n]*filename\s*=\s*\"[^\"]+\.(jpg|jpeg|png|gif|bmp|ico|svg|pdf|txt|doc)\"/Pi";
+    pcre:"/\x4d\x5a|\x50\x4b\x03\x04|<\?php|<script|<%@\s*Page|eval\s*\(|exec\s*\(|system\s*\(|passthru\s*\(|shell_exec\s*\(/P";
+    classtype:web-application-attack; sid:9073265; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32035
+  level: 2
+  techniques:
+  - CWE-351 File Extension Bypass - Uploaded Windows PE executable (MZ header 0x4D
+    0x5A) disguised as .jpg image
+  - Uploaded ASPX web shell with MZ header disguised as .png image
+  - Uploaded MZ executable disguised as .txt file
+  - Verified all uploaded files accessible via /files/{filename} endpoint with hex
+    dump confirmation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T10:59:41.546550'
+- cve_id: CVE-2025-32371
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T11:10:07.059815'

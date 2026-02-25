@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-25191-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25191 Stored XSS via name Parameter in PHP Groupware (CWE-79)"; flow:to_server,established; content:"name="; http_client_body; nocase; pcre:"/(?:^|&)name=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|javascript%3A)|(?:^|&)name=[^&]*(?:document\.cookie|document\.location|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi"; classtype:web-application-attack; sid:9043041; rev:1; reference:cve,2025-25191; reference:cwe,79;)

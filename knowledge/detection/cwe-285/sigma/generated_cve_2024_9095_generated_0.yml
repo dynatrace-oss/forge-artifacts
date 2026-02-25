@@ -1,0 +1,29 @@
+title: CVE-2024-9095 Improper Authorization via Service Account API Key Injection
+id: 8b694965-0032-548f-b44e-873aa5943616
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-9095, an improper authorization vulnerability
+  in an Express-based API. Attackers submit a GCP service_account JSON credential
+  as the apiKey field to bypass authorization checks and gain elevated privileges.
+  Detects the class-level pattern of service account credential injection into API
+  key fields.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_apikey:
+    cs-body|re: '"apiKey"\s*:\s*\{[^}]*"type"\s*:\s*"service_account"'
+  condition: selection_apikey
+falsepositives:
+- Legitimate internal service-to-service calls that pass GCP service account credentials
+  via API body (should be reviewed)
+tags:
+- attack.initial_access
+- attack.privilege_escalation
+- attack.T1190
+- attack.T1548
+- cve.CVE-2024-9095
+- cwe.285
+source: generated
+quality: 1.0

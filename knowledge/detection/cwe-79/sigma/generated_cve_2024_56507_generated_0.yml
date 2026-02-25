@@ -1,0 +1,45 @@
+title: CVE-2024-56507 Stored XSS via JavaScript URI in Link URL Field (CWE-79)
+id: 43aaf31b-af2a-554f-bdbc-fed70eb124c9
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-56507, a stored Cross-Site Scripting
+  vulnerability in a PHP link-management application (e.g., LinkAce). Attackers POST
+  a form or JSON body containing a "url" field with a javascript: or data: URI scheme
+  that is stored without sanitisation and later rendered as a clickable hyperlink
+  in victim browsers, enabling cookie exfiltration and arbitrary JavaScript execution.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_url_javascript_uri:
+    cs-body|re: (?i)(^|&|\s)url\s*=\s*[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_url_data_uri:
+    cs-body|re: (?i)(^|&|\s)url\s*=\s*[^&]*(data\s*:|data%3A)
+  selection_url_json_javascript:
+    cs-body|re: '(?i)"url"\s*:\s*"[^"]*javascript\s*:'
+  selection_url_json_data:
+    cs-body|re: '(?i)"url"\s*:\s*"[^"]*data\s*:'
+  selection_url_cookie_exfil:
+    cs-body|re: (?i)(^|&|\s)url\s*=\s*[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_url_script_tag:
+    cs-body|re: (?i)(^|&|\s)url\s*=\s*[^&]*(%3C|<)\s*script[\s>]
+  selection_url_event_handler:
+    cs-body|re: (?i)(^|&|\s)url\s*=\s*[^&]*(%3C|<)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  condition: 'selection_url_javascript_uri or selection_url_data_uri or selection_url_json_javascript
+    or selection_url_json_data or selection_url_cookie_exfil or selection_url_script_tag
+    or selection_url_event_handler
+
+    '
+falsepositives:
+- Legitimate link managers or bookmark tools accepting javascript: URIs in developer/test
+    environments
+- Security scanners performing XSS probing against link/URL submission endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-56507
+source: generated
+quality: 1.0

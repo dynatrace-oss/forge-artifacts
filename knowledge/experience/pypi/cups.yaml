@@ -1,0 +1,65 @@
+package: cups
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: debian:bookworm-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CVE-2024-35235 symlink-based arbitrary chmod via /exploit endpoint
+  - 'CWE-59 symlink traversal: created /tmp/stage/exploit_socket -> /app/config/secrets.ini'
+  - 'CWE-252 unchecked return value: chmod() called regardless of bind() failure'
+  - Data exfiltration via /info endpoint reading world-writable files
+  - 'Permission escalation: /app/config/secrets.ini 600->777, /etc/cups/cupsd.conf
+    640->777'
+  - 'Credential extraction: api_key=super_secret_key_12345, db_password=admin_password_xyz'
+  failed_techniques: []
+  payload_hints:
+  - /info endpoint reads world-writable files, exfiltrating sensitive data
+  - /exploit endpoint allows arbitrary chmod via symlinks
+  - chmod() called regardless of bind() failure, indicating unchecked return value
+  - Symlink traversal to /app/config/secrets.ini and /etc/cups/cupsd.conf enables
+    permission escalation
+  - 'Extracted credentials: api_key and db_password in cleartext'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-35235 CUPS cupsd Symlink Arbitrary chmod Exploitation\nid: 2d8d92d7-3f41-5faf-ba7d-fdfb3472219c\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-35235,\
+    \ a CUPS cupsd symlink-following vulnerability (CWE-59)\n  where an attacker creates\
+    \ a symlink in a staging directory (e.g. /tmp/stage/) pointing to a\n  sensitive\
+    \ file and triggers an arbitrary chmod via a crafted HTTP request to the /setup\
+    \ endpoint.\n  Detects both the host-level symlink/chmod activity and the HTTP\
+    \ trigger pattern.\nlogsource:\n  product: linux\n  category: file_event\ndetection:\n\
+    \  symlink_in_tmp:\n    TargetFilename|re: '^/tmp/[^/]+/.*'\n    TargetFilename|contains:\n\
+    \      - 'socket'\n      - 'exploit'\n      - 'stage'\n  symlink_targets_sensitive:\n\
+    \    TargetFilename|re: '^/(etc/cups|etc/shadow|etc/passwd|etc/sudoers|root/|home/[^/]+/\\\
+    .ssh)'\n  condition: symlink_in_tmp or symlink_targets_sensitive\nfalsepositives:\n\
+    \  - Legitimate CUPS socket management in /tmp\n  - Automated configuration management\
+    \ tools modifying /etc/cups/cupsd.conf\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1574.010\n  - cwe.59\n  - cve.2024-35235\nreferences:\n  - https://www.cve.org/CVERecord?id=CVE-2024-35235"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-35235 CUPS
+    cupsd Symlink chmod Exploitation via /setup Endpoint"; flow:to_server,established;
+    content:"/setup"; http_uri; pcre:"/\/setup\?path=([^&]*\/tmp\/|[^&]*\.\.\/|[^&]*\/etc\/|[^&]*\/root\/)/Ui";
+    classtype:web-application-attack; sid:9038319; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-35235
+  level: 2
+  techniques:
+  - CVE-2024-35235 symlink-based arbitrary chmod via /exploit endpoint
+  - 'CWE-59 symlink traversal: created /tmp/stage/exploit_socket -> /app/config/secrets.ini'
+  - 'CWE-252 unchecked return value: chmod() called regardless of bind() failure'
+  - Data exfiltration via /info endpoint reading world-writable files
+  - 'Permission escalation: /app/config/secrets.ini 600->777, /etc/cups/cupsd.conf
+    640->777'
+  - 'Credential extraction: api_key=super_secret_key_12345, db_password=admin_password_xyz'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:01:55.502810'

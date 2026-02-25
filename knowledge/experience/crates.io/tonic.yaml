@@ -1,0 +1,58 @@
+package: tonic
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.85
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Pre-build dummy src/main.rs to leverage Cargo caching
+  - Separate build and runtime dependencies for smaller image size
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - tonic package exposes endpoint with application/json content-type
+  - file paths like '/server' may contain sensitive info
+  - tonic source code may be found at paths matching '*/tonic/*incoming.rs'
+  - gRPC port 50051 may be open on the target host
+  - nc command can be used to check if port 50051 is open
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47609 Tonic gRPC DoS - Malformed Protocol or Connection Flood\
+    \ on gRPC Port\nid: 3621135f-2356-5030-b0c6-d800ffa07410\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-47609 in Tonic\
+    \ gRPC (<=0.12.2). The vulnerability\n  (CWE-755) lies in the handle_accept_error\
+    \ function which does not properly handle\n  exceptional conditions in the accept\
+    \ loop. Attackers send malformed TLS records,\n  invalid HTTP/2 frames, or flood\
+    \ connections to exhaust file descriptors and crash\n  the gRPC server. This rule\
+    \ detects suspicious connection patterns and recon activity\n  targeting gRPC\
+    \ port 50051.\nlogsource:\n  product: zeek\n  category: network_connection\ndetection:\n\
+    \  grpc_port_flood:\n    dst_port: 50051\n    proto: tcp\n  grpc_port_recon:\n\
+    \    dst_port: 50051\n    connection_state|contains:\n      - 'REJ'\n      - 'RSTO'\n\
+    \      - 'RSTOS0'\n  condition: grpc_port_flood or grpc_port_recon\nfalsepositives:\n\
+    \  - Legitimate gRPC clients connecting to port 50051\n  - Load balancers and\
+    \ health checks against gRPC endpoints\ntags:\n  - attack.impact\n  - attack.t1499\n\
+    \  - cve.2024-47609\n  - cwe.755"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET 50051 (msg:"CVE-2024-47609 Tonic gRPC
+    DoS - Invalid HTTP2 Frame or Malformed TLS on gRPC Port"; flow:to_server,established;
+    pcre:"/^(\x16\x03[\x00-\x04][\x00-\xff]{2}\x01|PRI \* HTTP\/2\.0\r\n\r\nSM\r\n\r\n[\x00-\xff]{3}[\x04][\x00-\xff])/";
+    classtype:attempted-dos; sid:9089488; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47609
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T00:35:47.113412'

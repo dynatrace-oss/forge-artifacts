@@ -1,0 +1,124 @@
+package: firecrawl
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - undici
+  - firecrawl
+  env_requirements: []
+  dockerfile_notes:
+  - Declare 'firecrawl' in package.json dependencies so scanners and builds detect
+    it.
+  - Require/import firecrawl in application code so vulnerability scanners identify
+    runtime usage.
+  - COPY package.json and package-lock.json before npm install to leverage Docker
+    cache.
+  - Avoid npm install --force; it can bypass peer-dep checks and hide install failures.
+  - Use npm ci in CI when package-lock.json exists for reproducible, faster installs.
+  - Pin firecrawl to an explicit, audited version in package.json to avoid pulling
+    vulnerable releases.
+  - Confirm firecrawl supports the base Node version (node:20-slim) before using that
+    image.
+  - Missing package.json entries trigger 'MISSING VULNERABLE PACKAGE' even if code
+    imports the lib.
+  - If firecrawl builds native extensions, include build tools (python, make, g++,
+    libc-dev) in image.
+  - COPY source after npm install to preserve dependency layer caching across builds.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Direct SSRF to internal endpoints via /scrape?url=http://127.0.0.1:8080/internal/metadata
+  - 'SSRF via redirect chain (CVE-2024-56800 core attack vector): /scrape?url=http://127.0.0.1:8080/redirect?to=<internal>'
+  - SSRF via /ssrf-demo endpoint demonstrating full redirect-follow exploitation
+  - Credential exfiltration from /internal/metadata and /internal/config endpoints
+  - File read of /app/config/secrets.ini confirming all secrets
+  - SSRF via vulnerable /scrape endpoint
+  - Direct localhost access to internal API
+  - Redirect-based SSRF via malicious external server
+  - Multi-stage redirect chain to bypass potential filters
+  - Internal network enumeration via SSRF
+  - Complete credential exfiltration from internal /internal/secret endpoint
+  - HTML injection testing for embedded resource access
+  failed_techniques: []
+  payload_hints:
+  - Internal endpoints /internal/metadata and /internal/config expose sensitive credentials
+  - /scrape endpoint follows redirects, enabling SSRF via redirect chains
+  - Express server indicates potential for further endpoint discovery
+  - Secrets stored in /app/config/secrets.ini are fully exposed
+  - Use 127.0.0.1 numeric loopback in SSRF payloads to bypass DNS/hostname allowlists
+  - "Include explicit ports (e.g., :8080) \u2014 /scrape connects to nonstandard ports"
+  - /scrape returns fetched resource bodies, enabling direct data exfiltration via
+    SSRF
+  - Internal APIs accept localhost-origin requests without auth; SSRF yields unauthorized
+    access
+  - URL-encode nested querystrings when embedding full URLs into /scrape to preserve
+    parameters
+  - Iterate ports on 127.0.0.1 via /scrape to enumerate internal services automatically
+  - Adjust scrape timeout parameter to wait for slow internal endpoints (use timeout)
+  - Exploit automation via scripted GETs and file reads works; build scripted scanners
+    to reproduce chains
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56800 Firecrawl SSRF - Internal Resource Access via Crawl/Scrape\
+    \ API\nid: ad02a7de-5f15-5897-a39f-a8cbaeca4e55\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects Server-Side Request Forgery (SSRF) exploitation attempts\
+    \ against Firecrawl (CVE-2024-56800). Attackers supply internal/metadata/file-protocol\
+    \ URLs to the crawl or scrape API endpoints to reach internal services and read\
+    \ sensitive files such as secrets.ini or cloud metadata.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_api_path:\n        cs-uri-stem|contains:\n\
+    \            - '/v1/scrape'\n            - '/v1/crawl'\n            - '/v0/scrape'\n\
+    \            - '/v0/crawl'\n            - '/scrape'\n            - '/crawl'\n\
+    \    selection_internal_ip:\n        cs-uri-query|re: '(?i)(url|target|src|href|endpoint|fetch|crawl|scrape)=[^&]*(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|169\\.254\\.169\\.254|metadata\\.google|::1)'\n\
+    \    selection_internal_range:\n        cs-uri-query|re: '(?i)(url|target|src|href|endpoint|fetch|crawl|scrape)=[^&]*(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n    selection_proto:\n        cs-uri-query|re: '(?i)(url|target|src|href|endpoint|fetch|crawl|scrape)=[^&]*(file://|gopher://|dict://|ftp://|sftp://)'\n\
+    \    selection_body_internal_ip:\n        cs-body|re: '(?i)\"url\"\\s*:\\s*\"\
+    [^\"]*(?:127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|169\\.254\\.169\\.254|metadata\\\
+    .google|::1)'\n    selection_body_internal_range:\n        cs-body|re: '(?i)\"\
+    url\"\\s*:\\s*\"[^\"]*(?:10\\.\\d+\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n    selection_body_proto:\n        cs-body|re:\
+    \ '(?i)\"url\"\\s*:\\s*\"[^\"]*(?:file://|gopher://|dict://|ftp://|sftp://)'\n\
+    \    condition: selection_api_path and (selection_internal_ip or selection_internal_range\
+    \ or selection_proto or selection_body_internal_ip or selection_body_internal_range\
+    \ or selection_body_proto)\nfalsepositives:\n    - Legitimate crawl jobs targeting\
+    \ internal staging environments with explicit allowlisting\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - attack.ssrf\n    - cve.2024-56800\n    - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56800
+    Firecrawl SSRF - Internal/File URL in Crawl API Request"; flow:to_server,established;
+    content:"/crawl"; http_uri; nocase; pcre:"/(?:url|target|src|href|endpoint|fetch|crawl|scrape)[=%22\s:]+(?:https?:\/\/)?(?:127\.0\.0\.1|localhost|0\.0\.0\.0|169\.254\.169\.254|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|file:\/\/|gopher:\/\/|dict:\/\/)/Pi";
+    classtype:web-application-attack; sid:9080365; rev:1; reference:cve,2024-56800;
+    reference:cwe,918;)
+  - "title: SSRF Attempt - CVE-2024-56800\nid: ad02a7de-5f15-5897-a39f-a8cbaeca4e55\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Request Forgery\
+    \ attempts targeting internal resources\nlogsource:\n    category: webserver\n\
+    detection:\n    selection:\n        cs-uri-query|re: '(127\\.0\\.0\\.1|localhost|169\\\
+    .254\\.169\\.254|0\\.0\\.0\\.0|file://|gopher://|dict://|10\\.|172\\.1[6-9]\\\
+    .|172\\.2[0-9]\\.|172\\.3[0-1]\\.|192\\.168\\.)'\n    condition: selection\nfalsepositives:\n\
+    \    - Legitimate internal service calls through API\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - cve.CVE-2024-56800\n    - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56800
+    SSRF Attempt"; flow:to_server,established; pcre:"/(?:127\.0\.0\.1|localhost|169\.254\.169\.254|0\.0\.0\.0|file:\/\/|gopher:\/\/|dict:\/\/|10\.|172\.1[6-9]\.|172\.2[0-9]\.|172\.3[0-1]\.|192\.168\.)/Ui";
+    classtype:web-application-attack; sid:9080365; rev:1; reference:cve,CVE-2024-56800;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56800
+  level: 2
+  techniques:
+  - SSRF via vulnerable /scrape endpoint
+  - Direct localhost access to internal API
+  - Redirect-based SSRF via malicious external server
+  - Multi-stage redirect chain to bypass potential filters
+  - Internal network enumeration via SSRF
+  - Complete credential exfiltration from internal /internal/secret endpoint
+  - HTML injection testing for embedded resource access
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:32:19.316807'

@@ -1,0 +1,61 @@
+package: MyFinances
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - flask-login
+  - MyFinances
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - IDOR via sequential invoice_id enumeration on GET /dashboard/invoices/<id>/edit/
+    (CWE-639)
+  - IDOR via API endpoint GET /api/invoices/<id>/edit without authorization check
+  - Authenticated as charlie (user_id=3) to access invoices owned by alice (user_id=1)
+    and bob (user_id=2)
+  failed_techniques: []
+  payload_hints:
+  - Sequential invoice_id enumeration on GET /dashboard/invoices/<id>/edit/ succeeds
+  - GET /api/invoices/<id>/edit lacks authorization checks
+  - Server responds with HTTP 200 for valid invoice_ids
+  - Werkzeug/3.1.8 Python server header indicates potential framework exploit paths
+detection:
+  effective_rule_patterns:
+  - "title: IDOR - Insecure Direct Object Reference on Invoice Endpoint (CVE-2024-37889)\n\
+    id: 74e4cd6d-2b89-57fc-816c-2f7c23a24cf6\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects potential IDOR exploitation against the MyFinances invoice\
+    \ API/edit endpoints.\n  An authenticated user rapidly accesses or edits invoice\
+    \ records with sequentially or\n  arbitrarily varying numeric IDs, indicating\
+    \ enumeration of other users' invoices.\n  Matches CWE-639 (Authorization Bypass\
+    \ Through User-Controlled Key).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_edit:\n    cs-uri|re: '^/invoices/edit/\\d+/?$'\n    cs-method: 'GET'\n\
+    \  selection_api:\n    cs-uri|re: '^/api/invoices/\\d+/?$'\n    cs-method: 'GET'\n\
+    \  filter_low_id:\n    sc-status: 200\n  condition: (selection_edit or selection_api)\
+    \ and filter_low_id\nfalsepositives:\n  - Legitimate users browsing their own\
+    \ invoices\n  - Automated billing systems accessing invoice APIs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1078\n  - attack.t1087\n  - cwe.639\n  - cve.2024-37889"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37889
+    IDOR Invoice Enumeration Attempt (CWE-639)"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/(?:invoices\/edit|api\/invoices)\/\d+\/?(?:\?|$)/Ui"; classtype:web-application-attack;
+    sid:9054335; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37889
+  level: 2
+  techniques:
+  - IDOR via sequential invoice_id enumeration on GET /dashboard/invoices/<id>/edit/
+    (CWE-639)
+  - IDOR via API endpoint GET /api/invoices/<id>/edit without authorization check
+  - Authenticated as charlie (user_id=3) to access invoices owned by alice (user_id=1)
+    and bob (user_id=2)
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:58:52.359826'

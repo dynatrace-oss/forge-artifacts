@@ -1,0 +1,66 @@
+package: redlib
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.87
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Add redlib to Cargo.toml as a dependency
+  - Use rust:1.87 or compatible version for building redlib
+  - Leverage cargo build caching by copying Cargo.toml before src/
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - deflate_decompression_bomb_via_encoded_restore
+  - concurrent_request_worker_exhaustion
+  - base2048_encoding_of_raw_deflate_bomb
+  - oom_kill_via_memory_exhaustion
+  failed_techniques: []
+  payload_hints:
+  - 'GET returns HTTP 200 with content-type: application/json or text/html'
+  - POST returns HTTP 400 with content-length header
+  - Successful exploitation involves executing scripts with timeouts
+  - Memory exhaustion can be monitored via 'free -m' or /proc/meminfo
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-30160 Decompression Bomb via Encoded Preferences Parameter\n\
+    id: 963cb460-d5e5-5d9d-ae5f-8c1f92de7c34\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-30160 \u2014 a resource exhaustion\
+    \ (CWE-400) and unsafe\n  deserialization (CWE-502) vulnerability where an attacker\
+    \ POSTs a base2048-encoded\n  DEFLATE decompression bomb via the encoded_prefs\
+    \ parameter. A small compressed payload\n  expands to gigabytes of data server-side,\
+    \ exhausting CPU/memory and causing DoS.\n  Concurrent submissions amplify the\
+    \ impact significantly.\nlogsource:\n  category: webserver\ndetection:\n  selection_encoded_prefs_large:\n\
+    \    cs-method: POST\n    cs-body|re: 'encoded_prefs=[A-Za-z0-9+/\\-_]{500,}'\n\
+    \  selection_encoded_prefs_endpoint:\n    cs-method: POST\n    cs-uri|re: '(?i)(preferences|prefs|settings|profile|config|user)'\n\
+    \    cs-body|contains: 'encoded_prefs='\n  selection_large_body_prefs:\n    cs-method:\
+    \ POST\n    cs-body|contains: 'encoded_prefs='\n    cs-headers|re: '(?i)Content-Length:\\\
+    s*[1-9]\\d{4,}'\n  selection_decode_error:\n    sc-status: 400\n    cs-body|contains:\
+    \ 'encoded_prefs='\n  condition: selection_encoded_prefs_large or selection_encoded_prefs_endpoint\
+    \ or selection_large_body_prefs or selection_decode_error\nfalsepositives:\n \
+    \ - Legitimate applications that accept large base2048-encoded preference blobs\n\
+    \  - Automated test suites submitting encoded configuration payloads\ntags:\n\
+    \  - attack.impact\n  - attack.t1499\n  - attack.t1499.002\n  - cwe.400\n  - cwe.502\n\
+    \  - cve.2025-30160"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-30160 Decompression
+    Bomb via Encoded Preferences - Resource Exhaustion DoS Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"encoded_prefs="; http_client_body; pcre:"/encoded_prefs=[A-Za-z0-9+\/\-_]{500,}/Pi";
+    classtype:attempted-dos; reference:cve,2025-30160; reference:cwe,400; reference:cwe,502;
+    sid:9030160; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30160
+  level: 2
+  techniques:
+  - deflate_decompression_bomb_via_encoded_restore
+  - concurrent_request_worker_exhaustion
+  - base2048_encoding_of_raw_deflate_bomb
+  - oom_kill_via_memory_exhaustion
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T07:21:19.738831'

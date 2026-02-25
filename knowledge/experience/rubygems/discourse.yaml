@@ -1,0 +1,81 @@
+package: discourse
+ecosystem: rubygems
+cve_count: 8
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'discourse' is not declared in Gemfile. You\
+    \ MUST add it as a gem dependency. | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 7):\n...\nSTEP 2/8: RUN apt-get update &&\
+    \ apt-get install -y build-essential git && rm -"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 7):\n...\nSTEP 1/8: FROM docker.io/library/ruby:3.2-slim\n\
+    STEP 2/8: RUN apt-get update &&"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\n/u"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 7):\n...\nSTEP 1/8: FROM docker.io/library/ruby:3.2\n\
+    STEP 2/8: WORKDIR /app\n--> 01ea5e97a"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-35227
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T11:25:37.548078'
+- cve_id: CVE-2024-35234
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T11:29:35.243567'
+- cve_id: CVE-2024-36122
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T11:33:38.692541'
+- cve_id: CVE-2024-37157
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T11:36:50.057931'
+- cve_id: CVE-2024-37165
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T16:38:52.029893'
+- cve_id: CVE-2024-37299
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T16:41:38.366792'
+- cve_id: CVE-2025-24808
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T08:03:34.404068'
+- cve_id: CVE-2025-32376
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T14:28:29.607322'

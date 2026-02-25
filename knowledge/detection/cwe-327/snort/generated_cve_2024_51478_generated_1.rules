@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-51478-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-51478 PHP Error Information Disclosure - Internal Path Leak"; flow:to_client,established; content:"<b>Warning</b>"; http_server_body; content:"in <b>/"; http_server_body; pcre:"/in\s+<b>\/[a-z0-9_\-\/]+\.php<\/b>\s+on line\s+\d+/i"; classtype:web-application-attack; sid:9086340; rev:1;)

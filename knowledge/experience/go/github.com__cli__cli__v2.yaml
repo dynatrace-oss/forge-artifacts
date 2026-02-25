@@ -1,0 +1,67 @@
+package: github.com/cli/cli/v2
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Pin golang version to ensure compatibility with github.com/cli/cli/v2
+  - CGO_ENABLED=0 is required for successful build
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_dotdot_artifact_name
+  - arbitrary_file_write_via_path_traversal
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - credential_file_overwrite
+  - source_code_overwrite
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-54132 Path Traversal via Artifact Download Parameter\nid: 98c7aaa8-78a7-5ce5-aaea-903bdf399752\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-54132,\
+    \ a path traversal vulnerability in a Go-based\n  artifact download endpoint.\
+    \ Attackers supply dot-dot sequences (e.g. \"..\") as the\n  artifact parameter\
+    \ to escape the intended destination directory and read or write\n  arbitrary\
+    \ files such as config/secrets.ini, .env files, or application credentials.\n\
+    \  Successful exploitation returns HTTP 200 with text/plain content containing\
+    \ secrets.\nlogsource:\n  category: webserver\ndetection:\n  selection_traversal_artifact_body:\n\
+    \    cs-body|re: '\"artifact\"\\s*:\\s*\"([^\"]*\\.\\.[\\/\\\\][^\"]*|\\.\\.|[^\"\
+    ]*\\.\\.[^\"]*)\"'\n  selection_traversal_uri:\n    cs-uri|re: '(\\.\\.[\\/\\\\\
+    ]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_response:\n    sc-content-type:\
+    \ 'text/plain'\n    cs-uri|re: '(?i)\\/(download|artifact|fetch|pull|get|release)'\n\
+    \  selection_sensitive_path_body:\n    cs-body|re: '(?i)(dest_dir|target_dir|output_dir|base_dir)\\\
+    s*[=:]\\s*[\"\\x27]?[^\"&\\x27]*(\\/etc\\/|\\/proc\\/|\\/root\\/|\\/home\\/|\\\
+    /app\\/config\\/|secrets\\.(ini|cfg|env|json|yml)|\\.env[^a-z])'\n  condition:\
+    \ selection_traversal_artifact_body or selection_traversal_uri or (selection_sensitive_response\
+    \ and selection_traversal_artifact_body) or selection_sensitive_path_body\nfalsepositives:\n\
+    \  - Legitimate artifact download services with controlled relative path inputs\n\
+    \  - Authorized administrative tools using artifact parameter\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2024-54132"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-54132
+    Path Traversal via Artifact Download Parameter"; flow:to_server,established; pcre:"/\"artifact\"\s*:\s*\"([^\"]*\.\.[\\/][^\"]*|\.\.)\"/
+    Pi"; pcre:"/(dest_dir|target_dir|output_dir|base_dir)/Pi"; classtype:web-application-attack;
+    sid:9011190; rev:1; reference:cve,2024-54132; reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-54132
+  level: 2
+  techniques:
+  - path_traversal_via_dotdot_artifact_name
+  - arbitrary_file_write_via_path_traversal
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - credential_file_overwrite
+  - source_code_overwrite
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T11:00:46.324640'

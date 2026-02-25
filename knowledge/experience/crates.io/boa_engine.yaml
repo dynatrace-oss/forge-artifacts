@@ -1,0 +1,31 @@
+package: boa_engine
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n      Adding regress v0.9.1 (latest:\
+    \ v0.11.1)\n      Adding rustc-hash v1.1.0"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\nSTEP 1/8: FROM docker.io/library/rust:1.85-slim\n\
+    STEP 2/8: WORKDIR /app\n--> U"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-43367
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T19:22:02.760994'

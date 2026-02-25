@@ -1,0 +1,42 @@
+title: CVE-2024-52523 Sensitive Storage Credential Disclosure via Admin API Endpoints
+id: 162cf869-2bac-5ced-9cc7-ac2cb36f20cd
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-52523, a CWE-200 information disclosure
+  vulnerability in a PHP application (Nextcloud/ownCloud-style). Authenticated users
+  with insufficient privilege can access admin-only API endpoints (/backends, /mounts)
+  that return sensitive storage credentials including passwords, S3 keys, and WebDAV
+  credentials in JSON responses.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_sensitive_admin_endpoints:
+    cs-method: GET
+    sc-status: 200
+    cs-uri-stem|re: (?i)/(backends|mounts|storages|external[_\-]?storage|admin[_\-]?storage)(/|\?|$)
+    rs-content-type|contains: application/json
+  selection_credential_bearing_response:
+    sc-status: 200
+    rs-content-type|contains: application/json
+    rs-body|re: (?i)"(password|secret[_\-]?key|access[_\-]?key|api[_\-]?key|token|credential)"\s*:\s*"[^"]{6,}"
+  selection_storage_backend_enum:
+    cs-method: GET
+    sc-status: 200
+    cs-uri-stem|re: (?i)/(backends|mounts)(/|\?|$)
+    rs-body|re: (?i)(owncloud|amazons3|webdav|sftp|smb|ftp|dropbox|googledrive)
+  condition: selection_sensitive_admin_endpoints or selection_credential_bearing_response
+    or selection_storage_backend_enum
+falsepositives:
+- Authorized administrators accessing storage configuration endpoints
+- Legitimate API consumers with appropriate admin permissions
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1552
+- attack.t1083
+- cwe.200
+- cve.2024-52523
+source: generated
+quality: 1.0

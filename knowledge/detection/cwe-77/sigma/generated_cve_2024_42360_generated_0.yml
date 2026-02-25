@@ -1,0 +1,32 @@
+title: CVE-2024-42360 Command Injection via Sequence/Entry Parameter
+id: f002552b-3fb9-51e3-8913-1fbfd48bdc49
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-42360, a CWE-77 command injection vulnerability
+  where shell metacharacters (semicolons, pipes, backticks) are injected into sequence
+  or entry lookup parameters, causing server-side command execution. Exploitation
+  is evidenced by JSON responses containing both application output and injected command
+  output (e.g., id, whoami, uname).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_metachar:
+    cs-uri-query|re: (?i)[;&|`$()]\s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)
+  selection_body_metachar:
+    cs-body|re: (?i)[;&|`$()]\s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)
+  selection_response_leak:
+    cs-body|re: (?i)"command"\s*:\s*"[^"]*[;&|`][^"]*"
+  condition: selection_metachar or selection_body_metachar or selection_response_leak
+falsepositives:
+- Legitimate administrative interfaces that accept shell-like syntax
+- Automated testing frameworks running against the application
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1059.004
+- cwe.77
+- cve.2024-42360
+source: generated
+quality: 1.0

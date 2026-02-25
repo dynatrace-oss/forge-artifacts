@@ -1,0 +1,121 @@
+package: vega
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - vega
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_render_endpoint
+  - reflected_xss_via_eval_expr_endpoint
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  - vega_expression_function_injection_xss
+  - script_tag_injection
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  failed_techniques: []
+  payload_hints:
+  - Server is Express-powered, potentially aiding XSS exploitation.
+  - HTTP 500 responses may indicate inadequate error handling.
+  - Multiple request methods (GET, POST) were successful, indicating varied attack
+    vectors.
+  - Express.js server indicates potential for XSS via rendered templates
+  - HTTP 500 errors reveal inadequate error handling, potentially leaking info
+  - File read and command execution possible via injected Vega expressions
+  - Node.js process enumeration possible via 'ps aux' command
+  - Internal paths like /app/node_modules/vega-functions may be exploitable
+  - curl and python json.tool used to process internal HTTP responses
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-26619 XSS via filter Parameter in Express.js App with Dynatrace\
+    \ Agent (CWE-79)\nid: ccb725c9-5b4b-5d14-98cb-1a37a821be72\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2025-26619, a stored/reflected\
+    \ Cross-Site Scripting\n  vulnerability in an Express.js application instrumented\
+    \ with a Dynatrace agent.\n  Attackers POST XSS payloads (script tags, event handlers,\
+    \ javascript: URIs) into\n  the 'filter' parameter. The Dynatrace agent also injects\
+    \ unsanitised values into\n  ETag and server-timing response headers that are\
+    \ reflected without proper HTML\n  encoding. Covers raw and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_filter_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)filter=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_filter_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)filter=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_filter_javascript_uri:\n    cs-body|re: '(?i)(^|&)filter=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_filter_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)filter=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_filter_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)filter=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n  condition:\
+    \ >\n    selection_filter_script_tag or selection_filter_event_handler or\n  \
+    \  selection_filter_javascript_uri or selection_filter_cookie_exfil or\n    selection_filter_encoded_xss\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in filter fields\n  - Security scanners performing XSS probing against Express.js\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2025-26619"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-26619
+    XSS via filter Parameter in Express.js App with Dynatrace Agent (CWE-79)"; flow:to_server,established;
+    content:"filter="; http_client_body; nocase; pcre:"/(?:^|&)filter=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)filter=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    http_client_body; classtype:web-application-attack; sid:9079537; rev:1; reference:cve,2025-26619;
+    reference:cwe,79;)
+  - "title: CVE-2025-27793 Vega Expression Sandbox Escape via Prototype Pollution\
+    \ XSS\nid: 99102125-bbc6-5ab2-96d4-9130a332b219\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2025-27793, a Cross-Site Scripting\
+    \ vulnerability in vega-functions (CWE-87/CWE-79). Attackers submit crafted Vega\
+    \ expressions or Vega spec JSON that abuse JavaScript prototype pollution (__proto__)\
+    \ to escape the vega-expression sandbox and execute arbitrary JavaScript. The\
+    \ attack targets the replace() function with a manipulated options object that\
+    \ overrides RegExp.prototype methods via __proto__, bypassing the expression sanitizer.\
+    \ Covers both direct expression API calls and Vega spec submissions with malicious\
+    \ signals.update payloads.\nlogsource:\n  category: webserver\ndetection:\n  selection_proto_replace_expr:\n\
+    \    cs-body|re: '(?i)\"expression\"\\s*:\\s*\"[^\"]*replace\\s*\\([^)]*__proto__'\n\
+    \  selection_proto_replace_body:\n    cs-body|re: '(?i)replace\\s*\\([^)]*\\{[^}]*__proto__[^}]*constructor\\\
+    .prototype'\n  selection_vega_spec_proto:\n    cs-body|re: '(?i)vega\\.github\\\
+    .io/schema/vega[^\"]*\"[^}]*__proto__'\n  selection_vega_signals_proto:\n    cs-body|re:\
+    \ '(?i)\"signals\"\\s*:\\s*\\[[^\\]]*\"update\"\\s*:\\s*\"[^\"]*__proto__'\n \
+    \ selection_proto_exec_bypass:\n    cs-body|re: '(?i)__proto__[^}]*exec\\s*:\\\
+    s*function'\n  selection_proto_constructor_chain:\n    cs-body|re: '(?i)__proto__[^}]*/[a-z]/\\\
+    .constructor\\.prototype'\n  condition: selection_proto_replace_expr or selection_proto_replace_body\
+    \ or selection_vega_spec_proto or selection_vega_signals_proto or selection_proto_exec_bypass\
+    \ or selection_proto_constructor_chain\nfalsepositives:\n  - Legitimate Vega visualisation\
+    \ applications using replace() with complex options objects\n  - Security scanners\
+    \ probing Vega expression endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cwe.87\n  - cve.2025-27793"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27793
+    Vega Expression Sandbox Escape via Prototype Pollution XSS (CWE-87/CWE-79)"; flow:to_server,established;
+    content:"application/json"; http_header; pcre:"/replace\s*\([^)]*\{[^}]*__proto__[^}]*constructor\.prototype/Pi";
+    http_client_body; classtype:web-application-attack; sid:9076883; rev:1; reference:cve,2025-27793;
+    reference:cwe,79; reference:cwe,87;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-26619
+  level: 2
+  techniques:
+  - reflected_xss_via_render_endpoint
+  - reflected_xss_via_eval_expr_endpoint
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  - vega_expression_function_injection_xss
+  - script_tag_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T08:29:19.502196'
+- cve_id: CVE-2025-27793
+  level: 2
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T08:34:34.353568'

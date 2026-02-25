@@ -1,0 +1,32 @@
+title: CVE-2024-47074 Unsafe Deserialization via JDBC socketFactory Parameter
+id: 435ebb73-691b-5c50-afa7-f908e9763d61
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2024-47074 \u2014 unsafe Java deserialization\
+  \ triggered via JDBC connection parameters. Attackers inject a malicious socketFactory\
+  \ class (e.g., ClassPathXmlApplicationContext) with a remote XML payload URL into\
+  \ the extraParams field of a database connection request, causing RCE via Spring\
+  \ gadget chains.\n"
+logsource:
+  category: webserver
+detection:
+  selection_socket_factory:
+    cs-body|re: (?i)socketFactory\s*=\s*[^\s&"]*(?:ClassPathXmlApplicationContext|FileSystemXmlApplicationContext|XmlWebApplicationContext|AnnotationConfigApplicationContext)
+  selection_remote_payload:
+    cs-body|re: (?i)socketFactoryArg\s*=\s*https?://
+  selection_extra_params_injection:
+    cs-body|contains:
+    - extraParams
+    cs-body|re: (?i)socketFactory\s*=
+  condition: selection_socket_factory or selection_remote_payload or selection_extra_params_injection
+falsepositives:
+- Legitimate JDBC connection configuration endpoints (rare in external-facing APIs)
+- Internal tooling that passes socketFactory parameters over HTTP
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1203
+- cwe.502
+- cve.2024-47074
+source: generated
+quality: 1.0

@@ -1,0 +1,31 @@
+package: github.com/open-telemetry/opentelemetry-collector-contrib/extension/bearertokenauthextension
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Bearer token auth can be bypassed with valid token
+  - HTTP 200 response indicates valid auth
+  - Content-type 'application/jso' is used for both auth success and failure
+  - GET requests can be used to probe auth status
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-42368
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T18:47:32.635088'

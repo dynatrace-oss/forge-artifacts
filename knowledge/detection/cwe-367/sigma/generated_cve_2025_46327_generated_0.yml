@@ -1,0 +1,31 @@
+title: CVE-2025-46327 Snowflake gosnowflake Easy Logging TOCTOU Config File Read
+id: 3030dfdd-ff9e-5332-9c7a-2c24dd9607e8
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-46327, a TOCTOU race condition in the
+  gosnowflake Easy Logging feature. The permission check (stat) is performed separately
+  from the file read (ReadFile), allowing an attacker to swap a symlink or file between
+  the two operations to redirect reads to sensitive files such as credentials, /etc/passwd,
+  or /proc/self/environ.
+logsource:
+  category: webserver
+detection:
+  selection_read_endpoint:
+    cs-uri-stem|re: ^/(read-config|read|stat|file|config)\b
+  selection_sensitive_path:
+    cs-uri-query|re: (?i)(path|file|config)=.*(\.\.[/\\]|\/etc\/|\/proc\/|\/root\/|\/var\/|\/home\/|\/tmp\/|\.ini|\.json|\.conf|\.key|\.pem|\.env|secrets|credentials|passwd|shadow|environ)
+  selection_toctou_indicator:
+    cs-uri-query|re: (?i)(path|file|config)=.*(\.json|\.conf|\.ini|\.log)
+    cs-method: GET
+  condition: selection_read_endpoint and (selection_sensitive_path or selection_toctou_indicator)
+falsepositives:
+- Legitimate administrative access to config endpoints with safe, validated paths
+- Monitoring agents reading application config files via internal APIs
+tags:
+- attack.initial_access
+- attack.t1083
+- attack.t1552.001
+- cwe.367
+- cve.2025-46327
+source: generated
+quality: 1.0

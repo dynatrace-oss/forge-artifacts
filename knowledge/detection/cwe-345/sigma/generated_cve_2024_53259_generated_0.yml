@@ -1,0 +1,45 @@
+title: QUIC PMTU Spoofing Recon - CVE-2024-53259
+id: 774783f6-93ae-5dbc-aa4f-ec1a565dab49
+status: experimental
+level: high
+description: Detects host-level reconnaissance activity consistent with CVE-2024-53259
+  exploitation of quic-go PMTU handling. Attackers enumerate network interfaces, UDP
+  sockets, and Linux capabilities (CAP_NET_RAW/CAP_NET_ADMIN) to craft spoofed ICMP
+  Fragmentation Needed packets targeting QUIC connections.
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  net_recon:
+    CommandLine|contains:
+    - /proc/net/udp
+    - /proc/net/udp6
+    - /proc/net/fib_trie
+    - ip_local_port_range
+  cap_check:
+    CommandLine|contains:
+    - CAP_NET_RAW
+    - CAP_NET_ADMIN
+    - /proc/self/status
+  raw_socket:
+    CommandLine|contains:
+    - SOCK_RAW
+    - IPPROTO_ICMP
+    - IPPROTO_RAW
+    - AF_PACKET
+  scapy_probe:
+    CommandLine|contains:
+    - import scapy
+    - from scapy
+  condition: net_recon or cap_check or raw_socket or scapy_probe
+falsepositives:
+- Legitimate network diagnostics by administrators
+- Security scanning tools
+tags:
+- attack.discovery
+- attack.t1016
+- attack.t1082
+- cve.2024-53259
+- cwe.345
+source: generated
+quality: 1.0

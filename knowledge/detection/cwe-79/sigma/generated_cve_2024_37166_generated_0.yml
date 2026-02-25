@@ -1,0 +1,31 @@
+title: CVE-2024-37166 ghtml JS Template Literal XSS Injection
+id: a5744bce-b3ec-511a-afad-a6b322d520e8
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-37166, a stored/reflected XSS vulnerability
+  in the ghtml Node.js templating library. The library fails to escape backtick characters,
+  allowing attackers to break out of JavaScript template literal strings embedded
+  in HTML and execute arbitrary JavaScript. Targets Express-based applications using
+  ghtml.
+logsource:
+  category: webserver
+detection:
+  selection_backtick_injection:
+    cs-uri-query|re: (?i)(`[^`]*\$\{|`[^`]*(alert|fetch|document\.cookie|eval|atob|String\.fromCharCode))
+  selection_body_backtick:
+    cs-body|re: (?i)(`[^`]*\$\{[^}]*(alert|fetch|document\.cookie|eval|location|window|XMLHttpRequest)|`[^`]*`;[^`]*`)
+  selection_body_template_escape:
+    cs-body|re: (?i)(`\s*\+\s*|`\s*;\s*|`[^`]*<script[\s>]|`[^`]*on(error|load|click|focus|mouseover)\s*=)
+  condition: selection_backtick_injection or selection_body_backtick or selection_body_template_escape
+falsepositives:
+- Legitimate JavaScript code submitted via rich text or code editors
+- API endpoints that accept raw JS template literal strings
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cwe.80
+- cve.2024-37166
+source: generated
+quality: 1.0

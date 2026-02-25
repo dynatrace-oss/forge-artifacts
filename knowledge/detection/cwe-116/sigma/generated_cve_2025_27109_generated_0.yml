@@ -1,0 +1,52 @@
+title: CVE-2025-27109 XSS via Dynatrace Agent ETag/Server-Timing Header Injection
+  (CWE-79/CWE-116)
+id: 80c8ed2e-5dd2-5069-b2fd-3191712c26af
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-27109, a Cross-Site Scripting vulnerability
+  in an Express.js application instrumented with a Dynatrace agent. The Dynatrace
+  agent reflects unsanitised request-derived values into ETag and server-timing response
+  headers without proper HTML encoding (CWE-116). When these headers are echoed into
+  text/html responses, injected XSS payloads (script tags, event handlers, javascript:
+  URIs) execute in victim browsers (CWE-79). All exploitation spans are GET requests
+  reaching L2 against an Express.js backend identified by x-powered-by: Express and
+  ETag values prefixed with "dtagent".
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_script_tag_uri:
+    cs-uri|re: (?i)(<script[\s>]|%3Cscript[\s%]|<\/script>|%3C%2Fscript)
+  selection_event_handler_uri:
+    cs-uri|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\s*%3D)
+  selection_javascript_uri:
+    cs-uri|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_query_script_tag:
+    cs-uri-query|re: (?i)(<script[\s>]|%3Cscript[\s%]|javascript\s*:|javascript%3A)
+  selection_query_event_handler:
+    cs-uri-query|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)
+  selection_query_cookie_exfil:
+    cs-uri-query|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_dtagent_etag_xss:
+    cs-headers|re: (?i)etag\s*:\s*W?/"[^"]*dtagent[^"]*(<script[\s>]|on(error|load|click|focus|mouseover)\s*=|javascript\s*:)
+  selection_server_timing_xss:
+    cs-headers|re: (?i)server-timing\s*:[^\r\n]*desc\s*=\s*"[^"]*(<script[\s>]|on(error|load|click|focus|mouseover)\s*=|javascript\s*:)
+  condition: 'selection_script_tag_uri or selection_event_handler_uri or selection_javascript_uri
+    or selection_query_script_tag or selection_query_event_handler or selection_query_cookie_exfil
+    or selection_dtagent_etag_xss or selection_server_timing_xss
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors
+- Security scanners performing XSS probing against Express.js endpoints instrumented
+  with Dynatrace
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cve.2025-27109
+- cwe.79
+- cwe.116
+source: generated
+quality: 1.0

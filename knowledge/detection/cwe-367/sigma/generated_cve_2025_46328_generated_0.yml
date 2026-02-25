@@ -1,0 +1,45 @@
+title: CVE-2025-46328 Snowflake Node.js Client TOCTOU Race Condition - Sensitive File
+  Read via Config Path
+id: 24acff39-aed4-54b8-8dbc-5cb731472434
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-46328, a TOCTOU (Time-of-Check Time-of-Use)
+  race condition in the Snowflake Node.js client Easy Logging feature. An attacker
+  writes a legitimate config file that passes permission checks, then swaps it (via
+  symlink or file replacement) during the race window before the file is read, redirecting
+  reads to sensitive files such as /etc/passwd, /proc/self/environ, SSH keys, or credential
+  files.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_write_config:
+    cs-uri-stem|re: ^/(write-config|write|config|file)\b
+    cs-method: POST
+    cs-body|re: (?i)(configPath|filePath|path)\s*.*\btmp\b.*\.(json|conf|ini)
+  selection_toctou_trigger:
+    cs-uri-stem|re: ^/(read-config|read|stat|file|config)\b
+    cs-method: POST
+    cs-body|re: (?i)(configPath|filePath|path)\s*.*\btmp\b.*\.(json|conf|ini)
+  selection_sensitive_read:
+    cs-uri-stem|re: ^/(read-config|read|stat|file|config)\b
+    cs-body|re: (?i)(configPath|filePath|path).*(\.\.[\/\\]|\/etc\/|\/proc\/|\/root\/|\/home\/|\/var\/|\.ssh|\.env|passwd|shadow|environ|credentials|authorized_keys|id_rsa|id_ed25519)
+  selection_chmod_swap:
+    cs-uri-stem|re: ^/(chmod|symlink|swap|replace|write)\b
+    cs-body|re: (?i)(filePath|path|target).*\btmp\b
+  condition: selection_write_config or selection_toctou_trigger or selection_sensitive_read
+    or selection_chmod_swap
+falsepositives:
+- Legitimate administrative access to config management endpoints with safe, validated
+  paths
+- Monitoring agents reading application config files via internal APIs
+tags:
+- attack.initial_access
+- attack.t1083
+- attack.t1552.001
+- attack.t1222
+- cwe.367
+- cve.2025-46328
+source: generated
+quality: 1.0

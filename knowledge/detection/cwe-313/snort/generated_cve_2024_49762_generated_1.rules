@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-49762-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-49762 Pterodactyl Plaintext Password in 2FA Disable URI"; flow:to_server,established; content:"DELETE"; http_method; content:"/api/client/account/two-factor"; http_uri; pcre:"/\/api\/client\/account\/two-factor\?[^\"]*password=/Ui"; classtype:web-application-attack; sid:9052214; rev:1;)

@@ -1,0 +1,56 @@
+package: github.com/projectcapsule/capsule
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - namespace_hijacking_via_missing_ownerreference_check
+  - unauthorized_ownerreference_patch_on_system_namespaces
+  - capsule_webhook_authorization_bypass
+  failed_techniques: []
+  payload_hints:
+  - API endpoints return JSON data, check for pattern in URL structures
+  - Successful POST requests indicate potential for payload manipulation
+  - JSON data exchange may be vulnerable to payload crafting
+detection:
+  effective_rule_patterns:
+  - "title: Capsule Namespace Hijack via OwnerReference Injection (CVE-2024-39690)\n\
+    id: fafe199a-c7e1-553a-8025-6f39ca595a6d\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-39690 in Capsule (Clastix), where\
+    \ an attacker sets ownerReferences on privileged Kubernetes namespaces (kube-system,\
+    \ kube-public, default, kube-node-lease) to a Capsule Tenant object, abusing incorrect\
+    \ authorization (CWE-863) in the Capsule admission webhook.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_hijack:\n    cs-method:\n      - POST\n \
+    \     - PUT\n      - PATCH\n    cs-uri-stem|re: '(?i)/(api|apis)/[^/]+/v[^/]+/namespaces/[^/]+'\n\
+    \    cs-body|contains:\n      - 'ownerReferences'\n      - 'capsule.clastix.io'\n\
+    \  selection_privileged_ns:\n    cs-body|re: '(?i)\"name\"\\s*:\\s*\"(kube-system|kube-public|kube-node-lease|default)\"\
+    '\n  condition: selection_hijack and selection_privileged_ns\nfalsepositives:\n\
+    \  - Legitimate Capsule operator internal reconciliation originating from cluster-internal\
+    \ service accounts\n  - Automated GitOps tooling managing namespace ownership\n\
+    tags:\n  - attack.privilege_escalation\n  - attack.t1078.004\n  - cwe.863\n  -\
+    \ cve.2024-39690"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT Capsule Namespace
+    OwnerReference Hijack CVE-2024-39690"; flow:to_server,established; content:"ownerReferences";
+    http_client_body; content:"capsule.clastix.io"; http_client_body; pcre:"/\"name\"\s*:\s*\"(kube-system|kube-public|kube-node-lease|default)\"/Pi";
+    pcre:"/(?:POST|PUT|PATCH)\s+\/(?:api|apis)\/[^\/]+\/v[^\/]+\/namespaces\//i";
+    classtype:web-application-attack; sid:9082222; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39690
+  level: 2
+  techniques:
+  - namespace_hijacking_via_missing_ownerreference_check
+  - unauthorized_ownerreference_patch_on_system_namespaces
+  - capsule_webhook_authorization_bypass
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:49:37.382300'

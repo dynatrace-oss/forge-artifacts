@@ -1,0 +1,37 @@
+title: CVE-2024-42485 Filament Excel Path Traversal Arbitrary File Read
+id: 2b378981-34ca-528e-bc26-b2f78fa0a803
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-42485, a path traversal vulnerability
+  in the Filament Excel PHP plugin. Attackers issue GET requests containing dot-dot
+  traversal sequences or encoded variants via the /filament-excel/ endpoint to read
+  arbitrary files (e.g. /etc/passwd, /etc/shadow, application secrets). Successful
+  exploitation returns HTTP 200 with content-type application/octet-stream and a content-disposition
+  attachment header containing the target filename.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint_traversal:
+    cs-uri|contains: /filament-excel/
+    cs-uri|re: (?i)/filament-excel/.*(\.\.[/\\]|%2e%2e[%2f%5c]|%252e%252e)
+  selection_sensitive_target:
+    cs-uri|re: (?i)/filament-excel/.*(\.\.[/\\]|%2e%2e[%2f%5c]|%252e%252e).*(etc/passwd|etc/shadow|etc/hosts|proc/self|\.env|config/|secrets\.|\..ini|\.cfg|\.pem|\.key|wp-config)
+  selection_octet_stream_response:
+    sc-status: 200
+    sc-content-type|contains: application/octet-stream
+    sc-headers|contains: 'content-disposition: attachment'
+    cs-uri|contains: /filament-excel/
+  condition: selection_endpoint_traversal or selection_sensitive_target or selection_octet_stream_response
+falsepositives:
+- Legitimate Filament Excel file exports returning octet-stream content
+- Authorized file download endpoints within the filament-excel plugin
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1083
+- cwe.22
+- cve.2024-42485
+source: generated
+quality: 1.0

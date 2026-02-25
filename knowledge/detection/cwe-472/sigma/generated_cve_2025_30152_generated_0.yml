@@ -1,0 +1,32 @@
+title: Sylius PayPal Plugin Cart Total Manipulation - CVE-2025-30152
+id: 15e69937-4d1f-521d-a9af-ce3208fccb29
+status: experimental
+level: high
+description: 'Detects externally controlled cart/order amount manipulation in the
+  Sylius PayPal Plugin (CVE-2025-30152, CWE-472). An attacker submits a manipulated
+  cart total value via the API to tamper with the PayPal payment amount before order
+  confirmation. Looks for POST requests carrying a numeric cart total field whose
+  value diverges significantly from expected ranges, or for the presence of the new_cart_total
+  override field which should never appear in legitimate client-originated requests.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_new_cart_total:
+    cs-method: POST
+    cs-body|contains: new_cart_total
+  selection_suspicious_total:
+    cs-method: POST
+    cs-body|re: '"(?:new_cart_total|cart_total)"\s*:\s*(?:[1-9]\d{4,}|0|-\d+)'
+  condition: selection_new_cart_total or selection_suspicious_total
+falsepositives:
+- Internal back-end administrative price adjustments submitted server-side
+- Legitimate high-value orders (tune the numeric threshold accordingly)
+tags:
+- attack.defense_evasion
+- attack.t1565.001
+- cwe.472
+- cve.2025-30152
+source: generated
+quality: 1.0

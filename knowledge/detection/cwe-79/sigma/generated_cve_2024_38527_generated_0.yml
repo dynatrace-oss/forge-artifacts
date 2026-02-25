@@ -1,0 +1,36 @@
+title: CVE-2024-38527 Stored XSS via Comment Parameter (CWE-79)
+id: fa0a09af-4d5a-5eef-84f6-66b0f9fd43cb
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-38527, a stored Cross-Site Scripting
+  vulnerability in an Express-based application. Attackers inject XSS payloads into
+  the ''comment'' POST parameter using HTML event handlers (onerror, onload, etc.)
+  on tags such as <img>, <svg>, or <body> to execute arbitrary JavaScript, including
+  cookie exfiltration via fetch() or XMLHttpRequest. Covers both raw and URL-encoded
+  variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_comment_event_handler:
+    cs-body|re: (?i)comment=([^&]*(%3C|<))(img|svg|body|input|iframe|video|audio|source|track|object|embed)[^>]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_comment_script_tag:
+    cs-body|re: (?i)comment=[^&]*(%3C|<)\s*script[\s>]
+  selection_comment_javascript_uri:
+    cs-body|re: '(?i)comment=[^&]*(%3C|<)[^>]*(href|src|action)\s*=\s*["\x27]?\s*javascript\s*:'
+  selection_comment_cookie_exfil:
+    cs-body|re: (?i)comment=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_comment_event_handler or selection_comment_script_tag or selection_comment_javascript_uri
+    or selection_comment_cookie_exfil
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in comment fields
+- Security scanners performing XSS probing
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-38527
+source: generated
+quality: 1.0

@@ -1,0 +1,28 @@
+title: Absolute Path Traversal via user_infos Endpoint - CVE-2024-2548
+id: df39b26a-b3e3-54d8-b53f-42ca66f90f36
+status: experimental
+level: high
+description: Detects absolute path traversal attempts against the lollms /user_infos/
+  endpoint. Attackers embed absolute filesystem paths (e.g. /etc/passwd, /etc/shadow)
+  directly in the URI path segment, bypassing directory restrictions. CVE-2024-2548
+  (CWE-36).
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains: /user_infos/
+  selection_abs_path:
+    cs-uri-stem|re: /user_infos/(?:etc|proc|var|usr|home|root|boot|sys|dev|tmp|opt|run)/
+  selection_redirect:
+    sc-status: 308
+    cs-uri-stem|contains: /user_infos/
+  condition: selection_endpoint and (selection_abs_path or selection_redirect)
+falsepositives:
+- Legitimate usernames that coincidentally match OS directory names (very unlikely)
+tags:
+- attack.initial_access
+- attack.t1083
+- cwe.36
+- cve.2024-2548
+source: generated
+quality: 1.0

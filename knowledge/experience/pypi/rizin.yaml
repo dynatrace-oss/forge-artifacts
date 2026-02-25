@@ -1,0 +1,70 @@
+package: rizin
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: debian:bookworm-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - bclass_command_injection_via_rclass_fs_trigger
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - shadow_file_read
+  - environment_variable_dumping
+  - arbitrary_file_write_to_filesystem
+  - arbitrary_command_execution_as_root_in_container
+  failed_techniques: []
+  payload_hints:
+  - Containerization did not prevent root command execution.
+  - Environment variables contained sensitive configuration data.
+  - Arbitrary file write allowed for potential rootkit installation.
+  - Sensitive ini files contained unprotected secrets.
+  - File system triggers can be used for command injection.
+detection:
+  effective_rule_patterns:
+  - '{"sigma_rule": "title: CVE-2024-53256 OS Command Injection via bclass Parameter\nid:
+    8680f3bc-1a4f-5071-931b-e9de6a4f6451\nstatus: experimental\nlevel: critical\ndescription:
+    Detects OS command injection attempts targeting CVE-2024-53256 where attackers
+    inject shell commands into the bclass query or body parameter of a JSON API endpoint
+    using shell metacharacters to chain arbitrary OS commands or read sensitive files.\nlogsource:\n  category:
+    webserver\ndetection:\n  selection_bclass_metachar:\n    cs-uri-query|re: ''(?i)[?&]bclass=[^&]*[;&|`$]''\n  selection_bclass_cmd:\n    cs-uri-query|re:
+    ''(?i)[?&]bclass=[^&]*(id\\b|whoami\\b|cat\\s+|wget\\s+|curl\\s+|bash\\s+|sh\\s+|nc\\s+|python|/etc/|/proc/|/root/)''\n  selection_body_bclass_inject:\n    cs-body|re:
+    ''(?i)\"bclass\"\\s*:\\s*\"[^\"]*[;&|`$()\\n]''\n  selection_body_bclass_cmd:\n    cs-body|re:
+    ''(?i)\"bclass\"\\s*:\\s*\"[^\"]*(id\\b|whoami\\b|cat\\s+|wget\\s+|curl\\s+|bash\\s+|sh\\s+|nc\\s+|python|/etc/|/proc/|/root/)''\n  condition:
+    selection_bclass_metachar or selection_bclass_cmd or selection_body_bclass_inject
+    or selection_body_bclass_cmd\nfalsepositives:\n  - Legitimate API calls where
+    bclass contains filesystem class identifiers with special characters\n  - Authorized
+    penetration testing activity\ntags:\n  - attack.execution\n  - attack.t1059.004\n  -
+    attack.t1552.001\n  - cve.CVE-2024-53256\n  - cwe.78", "snort_rule": "alert tcp
+    $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:\"CVE-2024-53256 OS Command Injection
+    via bclass Parameter\"; flow:to_server,established; content:\"bclass\"; http_uri;
+    nocase; pcre:\"/[?&]bclass=[^& ]*([\x3b\x7c\x60\x26]{1,2}|%26%26|%7C|%3B|\\$\\x28)[^&
+    ]*(id|whoami|cat|wget|curl|bash|sh|nc|chmod|python)/Ui\"; classtype:web-application-attack;
+    sid:9046259; rev:1; reference:cve,2024-53256; reference:cwe,78;)", "summary":
+    "CVE-2024-53256 is a CWE-78 OS Command Injection vulnerability in a JSON API exposing
+    a bclass parameter. Exploitation at L3 was observed via GET requests where bclass
+    was populated with OS commands such as id and cat /etc/passwd && cat /etc/shadow
+    using shell metacharacters to chain commands and read sensitive files. The Sigma
+    rule detects shell metacharacters and dangerous command tokens in the bclass URI
+    query parameter or JSON request body. The Snort rule matches HTTP requests containing
+    bclass in the URI with a PCRE catching URL-encoded and raw shell metacharacter
+    sequences followed by common recon or exploitation commands."}'
+  indicator_types:
+  - snort
+cve_history:
+- cve_id: CVE-2024-53256
+  level: 3
+  techniques:
+  - bclass_command_injection_via_rclass_fs_trigger
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - shadow_file_read
+  - environment_variable_dumping
+  - arbitrary_file_write_to_filesystem
+  - arbitrary_command_execution_as_root_in_container
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:52:37.651678'

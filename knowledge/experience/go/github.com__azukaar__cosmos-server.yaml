@@ -1,0 +1,58 @@
+package: github.com/azukaar/Cosmos-Server
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use 'go get' with specific version before 'go mod tidy'
+  - Set CGO_ENABLED=0 for static builds
+  - Pin 'golang' base image version
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Invalid content-type 'application/jso' triggers consistent error responses
+  - Login endpoint reveals user existence via HTTP status codes
+  - Password spraying possible after user enumeration
+detection:
+  effective_rule_patterns:
+  - "title: User Enumeration via Observable Response Discrepancy (CVE-2025-23214)\n\
+    id: 3070271d-863d-55d1-8191-99334d05eae5\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects user enumeration attempts exploiting observable response\
+    \ discrepancies on login endpoints.\n  Attackers probe with different usernames\
+    \ and observe distinct error codes (e.g., \"User not found\"\n  vs \"Invalid password\"\
+    ) to determine valid accounts. Relates to CWE-204 / CVE-2025-23214.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    login_endpoint:\n        cs-uri|contains:\n\
+    \            - '/login'\n            - '/auth'\n            - '/signin'\n    \
+    \        - '/api/user'\n            - '/api/auth'\n            - '/api/login'\n\
+    \        cs-method: 'POST'\n    user_not_found_response:\n        sc-status: 404\n\
+    \        cs-response-body|re: '(?i)(user\\s+not\\s+found|account\\s+not\\s+found|no\\\
+    s+such\\s+user|unknown\\s+user|invalid\\s+username)'\n    condition: login_endpoint\
+    \ and user_not_found_response\nfalsepositives:\n    - Legitimate users mistyping\
+    \ their username\n    - Automated integration tests against login endpoints\n\
+    tags:\n    - attack.reconnaissance\n    - attack.t1589.001\n    - cwe.204\n  \
+    \  - cve.2025-23214"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CWE-204 User Enumeration
+    via Login Response Discrepancy CVE-2025-23214"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\/(?:login|auth|signin|api\/(?:login|auth|user))/Ui"; content:"\"password\"";
+    http_client_body; pcre:"/\"username\"\s*:\s*\"[^\"]{1,64}\"/Pi"; classtype:web-application-attack;
+    sid:9022470; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-23214
+  level: 1
+  techniques:
+  - CWE-204 Observable Response Discrepancy via differential HTTP status codes
+  - User enumeration via login endpoint error code analysis (UL001 vs UL002 vs UL003)
+  - Systematic username wordlist enumeration
+  - Password spraying against confirmed valid accounts
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T18:23:06.322167'

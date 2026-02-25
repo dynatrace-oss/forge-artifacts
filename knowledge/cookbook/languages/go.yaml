@@ -1,0 +1,115 @@
+language: go
+cwe_category: ''
+tips:
+- id: go-001
+  phase: generation
+  tip: 'Go modules require all source files to resolve dependencies. In Dockerfiles,
+    use COPY . . before go mod tidy && go build. Never use go mod download without
+    go.sum.
+
+    '
+  confirmed: 4
+- id: go-002
+  phase: generation
+  tip: "Never generate go.sum \u2014 it is auto-created by go mod tidy. Including\
+    \ a go.sum file causes COPY failures or checksum mismatches.\n"
+  confirmed: 5
+- id: go-003
+  phase: generation
+  tip: 'Always use CGO_ENABLED=0 for Alpine-based builds. Without this, the binary
+    may fail at runtime with missing libc errors.
+
+    '
+  confirmed: 3
+- id: go-004
+  phase: generation
+  tip: 'Ensure the module path in go.mod matches your import paths exactly. Mismatched
+    module paths cause "cannot find module" build errors.
+
+    '
+  confirmed: 3
+- id: auto-001
+  phase: generation
+  tip: The vulnerable package MUST appear as a require directive in go.mod with the
+    exact version AND be imported in Go source code. Ensure the version is correctly
+    specified and matches between go.mod and source code imports.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: When a required package has a major version suffix (e.g., /v17), ensure the
+    import path in Go source files includes this suffix exactly.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: When using Go modules in Docker, run 'go mod tidy' before 'go build' to ensure
+    dependencies are resolved and go.sum is updated. Also, ensure the base image or
+    dependent images are correctly referenced and available.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: When a vulnerable package is missing, add it to go.mod with 'go get' instead
+    of manually editing go.mod to avoid version mismatches.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: After adding new dependencies, run 'go mod tidy' and verify that go.sum is
+    updated and dependencies are resolved correctly.
+  confirmed: 1
+- id: auto-006
+  phase: deployment
+  tip: When using a Docker image from a specific registry, ensure the registry is
+    configured in /etc/containers/registries.conf or use the full registry path in
+    the Dockerfile.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: Verify that the required package version is compatible with the Go version
+    used in the build environment to avoid 'module declares its path as X but was
+    required as Y' errors.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: Use 'go get' to add the missing vulnerable package to go.mod and ensure it's
+    imported in a compiled Go source file.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: When building Go applications in Docker, ensure that 'go mod tidy' is run after
+    copying go.mod and go.sum into the container, but before 'go build'.
+  confirmed: 1
+- id: auto-010
+  phase: generation
+  tip: For repeated 'MISSING VULNERABLE PACKAGE' errors, ensure the import statement
+    is correctly added to a Go source file that is actually compiled during the build
+    process.
+  confirmed: 1
+- id: auto-011
+  phase: generation
+  tip: When using 'go mod tidy' in a Dockerfile, ensure all required Go source files
+    are copied into the container before running 'go mod tidy' to avoid missing dependencies.
+  confirmed: 1
+- id: auto-012
+  phase: generation
+  tip: Ensure all COPY instructions in Dockerfiles are complete and correctly spelled
+    to avoid build failures.
+  confirmed: 1
+- id: auto-013
+  phase: generation
+  tip: Verify that all declared dependencies in go.mod are actually imported and used
+    in the Go source code to avoid fabrication detection.
+  confirmed: 1
+- id: auto-014
+  phase: generation
+  tip: When adding a package with 'go get', ensure the package version is correctly
+    pinned in go.mod and the package is imported in a compiled Go source file.
+  confirmed: 1
+- id: auto-015
+  phase: generation
+  tip: When a Dockerfile contains 'RUN GOF' or similar typos, correct the command
+    to 'RUN go' or the appropriate Go toolchain command to avoid build failures.
+  confirmed: 1
+- id: auto-016
+  phase: generation
+  tip: For 'MISSING VULNERABLE PACKAGE' errors, verify that the package is not only
+    added to go.mod but also imported in a compiled Go source file.
+  confirmed: 1

@@ -1,0 +1,37 @@
+title: CVE-2024-54132 Path Traversal via Artifact Download Parameter
+id: 98c7aaa8-78a7-5ce5-aaea-903bdf399752
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-54132, a path traversal vulnerability
+  in a Go-based artifact download endpoint. Attackers supply dot-dot sequences (e.g.
+  "..") as the artifact parameter to escape the intended destination directory and
+  read or write arbitrary files such as config/secrets.ini, .env files, or application
+  credentials. Successful exploitation returns HTTP 200 with text/plain content containing
+  secrets.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_traversal_artifact_body:
+    cs-body|re: '"artifact"\s*:\s*"([^"]*\.\.[\/\\][^"]*|\.\.|[^"]*\.\.[^"]*)"'
+  selection_traversal_uri:
+    cs-uri|re: (\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)
+  selection_sensitive_response:
+    sc-content-type: text/plain
+    cs-uri|re: (?i)\/(download|artifact|fetch|pull|get|release)
+  selection_sensitive_path_body:
+    cs-body|re: (?i)(dest_dir|target_dir|output_dir|base_dir)\s*[=:]\s*["\x27]?[^"&\x27]*(\/etc\/|\/proc\/|\/root\/|\/home\/|\/app\/config\/|secrets\.(ini|cfg|env|json|yml)|\.env[^a-z])
+  condition: selection_traversal_artifact_body or selection_traversal_uri or (selection_sensitive_response
+    and selection_traversal_artifact_body) or selection_sensitive_path_body
+falsepositives:
+- Legitimate artifact download services with controlled relative path inputs
+- Authorized administrative tools using artifact parameter
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1083
+- cwe.22
+- cve.2024-54132
+source: generated
+quality: 1.0

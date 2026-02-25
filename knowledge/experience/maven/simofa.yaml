@@ -1,0 +1,72 @@
+package: simofa
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Unauthenticated API route access via RouteLoader authentication bypass (CVE-2024-56799)
+  - Unauthenticated GET /api/admin/users - extracted all user accounts with bcrypt
+    password hashes
+  - Unauthenticated GET /api/admin/config - extracted database credentials (host,
+    user, password)
+  - Unauthenticated GET /api/admin/secrets - extracted JWT signing secret, deploy
+    tokens, GitHub app secret, API keys
+  - Unauthenticated POST /api/admin/config - modified application configuration without
+    any authentication
+  - JWT token forgery using leaked JWT secret to access protected /api/websites endpoint
+    and extract deploy tokens
+  failed_techniques: []
+  payload_hints:
+  - /api/admin/* endpoints exposed without authentication
+  - Leaked JWT secret enables token forgery
+  - dtCookie header set in all API responses
+  - /api/admin/config allows unauthenticated config modification
+  - /api/websites protected by JWT, vulnerable to token forgery
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56799 Simofa Unauthenticated Admin API Access (CWE-306)\nid:\
+    \ 1ddaae08-8923-5072-b8b1-9160e9139c01\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects unauthenticated access to Simofa administrative API endpoints. CVE-2024-56799\
+    \ is a Missing Authentication for Critical Function (CWE-306) vulnerability in\
+    \ Simofa's RouteLoader that exposes /api/admin/* routes without requiring authentication.\
+    \ Attackers can enumerate users, write data, and escalate privileges without any\
+    \ credentials.\nlogsource:\n    category: webserver\ndetection:\n    selection_admin_api:\n\
+    \        cs-uri|re: '^/api/admin/'\n    filter_authenticated:\n        cs-headers|contains:\n\
+    \            - 'Authorization: Bearer'\n            - 'Authorization: Basic'\n\
+    \    condition: selection_admin_api and not filter_authenticated\nfalsepositives:\n\
+    \    - Internal health-check or monitoring agents that call admin APIs without\
+    \ standard auth headers\n    - Applications using non-standard authentication\
+    \ header names\ntags:\n    - attack.initial_access\n    - attack.t1078\n    -\
+    \ attack.t1190\n    - cwe.306\n    - cve.2024-56799"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-56799 Simofa
+    Unauthenticated Admin API Access CWE-306"; flow:to_server,established; content:"/api/admin/";
+    http_uri; pcre:"/\/api\/admin\/(users|sites|builds|settings|deploy)[\/\?]?/Ui";
+    classtype:web-application-attack; reference:cve,2024-56799; sid:9026874; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56799
+  level: 2
+  techniques:
+  - Unauthenticated API route access via RouteLoader authentication bypass (CVE-2024-56799)
+  - Unauthenticated GET /api/admin/users - extracted all user accounts with bcrypt
+    password hashes
+  - Unauthenticated GET /api/admin/config - extracted database credentials (host,
+    user, password)
+  - Unauthenticated GET /api/admin/secrets - extracted JWT signing secret, deploy
+    tokens, GitHub app secret, API keys
+  - Unauthenticated POST /api/admin/config - modified application configuration without
+    any authentication
+  - JWT token forgery using leaked JWT secret to access protected /api/websites endpoint
+    and extract deploy tokens
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:51:19.507964'

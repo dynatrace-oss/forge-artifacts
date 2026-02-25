@@ -1,0 +1,113 @@
+language: ruby
+cwe_category: ''
+tips:
+- id: ruby-001
+  phase: generation
+  tip: 'Many gems (json, nokogiri, mysql2) require native C extensions. Use ruby:3.2-slim
+    with build-essential installed, or ruby:3.2 (full image) to avoid "Failed to build
+    gem native extension" errors.
+
+    '
+  confirmed: 4
+- id: ruby-002
+  phase: generation
+  tip: 'For simple apps, use Sinatra with set :port, 8080 and set :bind, ''0.0.0.0''.
+    Avoid rails new scaffolding entirely.
+
+    '
+  confirmed: 3
+- id: ruby-003
+  phase: generation
+  tip: "Gemfile must start with source \"https://rubygems.org\". Never create Gemfile.lock\
+    \ \u2014 let bundle install generate it.\n"
+  confirmed: 3
+- id: auto-001
+  phase: generation
+  tip: Always declare all required gems in Gemfile to avoid 'MISSING VULNERABLE PACKAGE'
+    errors during build and deployment.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: For Docker builds, ensure that package installation commands like 'apt-get
+    update && apt-get install' are successful by checking the exit codes or using
+    '--no-cache' to debug.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: For Ruby Docker images, verify that 'apt-get update && apt-get install' commands
+    succeed and consider using '--no-cache' during debug.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: For non-interactive Docker builds, set 'DEBIAN_FRONTEND=noninteractive' to
+    avoid debconf errors.
+  confirmed: 1
+- id: auto-005
+  phase: build
+  tip: Ensure a valid Rack handler is installed by adding a gem dependency for puma,
+    thin, or another supported server in Gemfile.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: For non-interactive Ruby Docker builds, set 'DEBIAN_FRONTEND=noninteractive'
+    and ensure TERM is not set to avoid debconf frontend errors.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: For successful Docker builds, ensure that commands like 'bundle install' or
+    other long-running processes have sufficient timeout or adjust the command to
+    prevent timeouts.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: Explicitly declare vulnerable gems with compatible versions in Gemfile and
+    ensure they are properly required in the application code.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: For complex gem dependencies, ensure version compatibility by checking the
+    gemspec requirements and adjusting Gemfile accordingly.
+  confirmed: 1
+- id: auto-010
+  phase: generation
+  tip: For repeated identical errors like 'MISSING VULNERABLE PACKAGE', ensure the
+    error handling mechanism is robust and doesn't retry indefinitely.
+  confirmed: 1
+- id: auto-011
+  phase: generation
+  tip: For Ruby applications with specific vulnerable gems, ensure the gem is added
+    to Gemfile with a compatible version.
+  confirmed: 1
+- id: auto-012
+  phase: generation
+  tip: For repeated 'MISSING VULNERABLE PACKAGE' errors, check if the error is correctly
+    handled and implement a retry limit or backoff strategy to prevent infinite retries.
+  confirmed: 1
+- id: auto-013
+  phase: generation
+  tip: For Ruby applications, ensure that required gems are properly required in the
+    application code to avoid 'cannot load such file' errors.
+  confirmed: 1
+- id: auto-014
+  phase: generation
+  tip: For Ruby applications with vulnerable gems like 'mastodon', ensure the gem
+    is added to Gemfile with a compatible version and properly required in the application
+    code.
+  confirmed: 1
+- id: auto-015
+  phase: generation
+  tip: For Ruby applications with specific vulnerable gems like 'mastodon', verify
+    that the gem version is compatible with the Ruby version being used.
+  confirmed: 1
+- id: auto-016
+  phase: generation
+  tip: For Ruby applications, ensure that the Gemfile is correctly formatted and the
+    'bundle install' command is successful before proceeding with the application
+    code.
+  confirmed: 1
+- id: auto-017
+  phase: generation
+  tip: For repeated identical errors like 'MISSING VULNERABLE PACKAGE', implement
+    a retry limit or a backoff strategy to prevent infinite retries during the build
+    process.
+  confirmed: 1

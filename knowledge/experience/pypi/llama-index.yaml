@@ -1,0 +1,34 @@
+package: llama-index
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: llama-index-core, llama-index-llms-langchain,\
+    \ langchain-core. You MUST import and use the REAL"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: llama-index-core, llama-index-llms-langchain.\
+    \ You MUST import and use the REAL library, not bu"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: llama-index-core. You MUST import and use the\
+    \ REAL library, not build mocked/simulated code. |"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-12704
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:12:59.592923'

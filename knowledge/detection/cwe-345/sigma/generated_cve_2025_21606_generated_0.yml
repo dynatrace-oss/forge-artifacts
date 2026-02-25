@@ -1,0 +1,27 @@
+title: CVE-2025-21606 Command Injection via Samplers Parameter
+id: 2a451b69-f826-51dd-83c7-d9bb12b995ca
+status: experimental
+level: critical
+description: Detects exploitation of CVE-2025-21606, where the application fails to
+  verify the integrity/authenticity of sampler names submitted via the JSON API, allowing
+  OS command injection through shell metacharacters appended to sampler identifiers.
+logsource:
+  category: webserver
+detection:
+  selection_path:
+    cs-method: POST
+  selection_body:
+    cs-body|re: '"samplers"\s*:\s*\[.*[;&|`$()]\s*(id|whoami|cat|ls|env|wget|curl|bash|sh|uname|nc|python|perl|ruby)'
+  condition: selection_path and selection_body
+falsepositives:
+- Legitimate sampler names that coincidentally contain shell metacharacters (extremely
+  unlikely)
+tags:
+- attack.execution
+- attack.t1059.004
+- attack.initial_access
+- cve.2025-21606
+- cwe.345
+- cwe.78
+source: generated
+quality: 1.0

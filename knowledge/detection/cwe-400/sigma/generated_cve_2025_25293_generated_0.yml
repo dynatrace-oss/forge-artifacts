@@ -1,0 +1,37 @@
+title: CVE-2025-25293 SAML ZIP Bomb Resource Exhaustion DoS Attempt
+id: 7f5c0405-d5d9-59d2-8dce-6544e7328755
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-25293, a resource exhaustion vulnerability
+  in ruby-saml where an attacker submits a compressed (deflated/gzip) SAMLResponse
+  whose expanded XML body far exceeds the server''s configured message_max_bytesize
+  limit. The size check is applied to the compressed payload rather than the decompressed
+  content, allowing a small POST body to expand into hundreds of megabytes of XML
+  and exhaust server memory/CPU (CWE-400).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_saml_endpoint:
+    cs-method: POST
+    cs-uri|re: (?i)(saml|sso|auth|login|sp|idp|acs|consume|callback)
+  selection_saml_response:
+    cs-body|contains: SAMLResponse=
+  selection_compressed_body:
+    cs-headers|re: (?i)Content-Type:\s*(application/x-www-form-urlencoded|multipart/form-data)
+  selection_large_decoded_size:
+    cs-body|re: (?i)SAMLResponse=[A-Za-z0-9+/]{500,}={0,2}
+  condition: selection_saml_response and (selection_saml_endpoint or selection_compressed_body)
+    and selection_large_decoded_size
+falsepositives:
+- Legitimate SAML SSO flows with large assertion payloads (e.g. many attributes)
+- IdP-initiated SSO with verbose attribute statements
+tags:
+- attack.impact
+- attack.t1499
+- attack.t1499.002
+- cwe.400
+- cve.2025-25293
+source: generated
+quality: 1.0

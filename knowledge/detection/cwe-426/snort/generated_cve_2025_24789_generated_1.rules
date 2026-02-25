@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-24789-generated-1
+# quality: 1.0
+alert tcp $HOME_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24789 Snowflake JDBC PATH Hijacking - Malicious xdg-open Write via Web Endpoint"; flow:to_server,established; content:"/exec"; http_uri; pcre:"/(?:xdg-open|xdg-email|xdg-mime)/Pi"; classtype:web-application-attack; sid:9068938; rev:1;)

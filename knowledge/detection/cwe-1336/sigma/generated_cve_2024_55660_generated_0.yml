@@ -1,0 +1,31 @@
+title: Go Template SSTI - Environment Variable Exfiltration (CVE-2024-55660)
+id: e590d235-1bba-5282-b255-e711232f20e4
+status: experimental
+level: high
+description: Detects Server-Side Template Injection (SSTI) attempts using Go template
+  syntax to read environment variables. Attackers inject Go template expressions such
+  as {{ env "VAR" }} or {{ expandenv "$VAR" }} into user-controlled template parameters
+  to exfiltrate secrets (API keys, DB passwords, cloud credentials). CWE-1336.
+logsource:
+  category: webserver
+detection:
+  selection_env_func:
+    cs-body|re: (?i)\{\{\s*(env|expandenv)\s+["\$]
+  selection_sensitive_vars:
+    cs-body|re: (?i)(SECRET|PASSWORD|API_KEY|AWS_SECRET|TOKEN|CREDENTIAL|PRIVATE_KEY)
+  selection_go_template_syntax:
+    cs-body|re: \{\{[^}]*(env|expandenv)[^}]*\}\}
+  condition: selection_env_func or (selection_go_template_syntax and selection_sensitive_vars)
+falsepositives:
+- Applications that legitimately accept Go template strings as input
+- Template preview or debugging endpoints with proper authentication
+tags:
+- attack.initial_access
+- attack.execution
+- attack.credential_access
+- attack.t1190
+- attack.t1552.001
+- cwe.1336
+- cve.2024-55660
+source: generated
+quality: 1.0

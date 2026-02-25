@@ -1,0 +1,97 @@
+package: nextcloud/tables
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - nextcloud/tables
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - idor_sequential_share_id_enumeration
+  - idor_table_id_enumeration_for_shares
+  - unauthenticated_share_info_disclosure
+  - cross_user_table_metadata_access
+  failed_techniques: []
+  payload_hints:
+  - /app/ and /app/vendor/ directories are accessible
+  - index.php found in multiple locations
+  - curl command executed successfully against $TARGET_URL/health
+  - docker ps command failed, indicating no docker
+  - env variables include TARGET_URL
+  - /proc/1/cmdline contains initial command
+  - Sequential ID guessing can uncover sensitive info
+  - Share-related endpoints lack auth checks
+  - Metadata access controls are insufficient
+  - Enumerating accessible endpoints reveals vulnerability surface
+detection:
+  effective_rule_patterns:
+  - "title: IDOR - Authorization Bypass via User-Controlled tableId/viewId on Row\
+    \ Endpoint (CVE-2024-52511)\nid: 69cdabf1-96ab-589c-9cf9-8c8450b3ffc9\nstatus:\
+    \ experimental\nlevel: high\ndescription: >\n  Detects potential exploitation\
+    \ of CVE-2024-52511 (CWE-639) where an authenticated user\n  supplies an arbitrary\
+    \ tableId or viewId to the /row endpoint without server-side\n  authorization\
+    \ checks, allowing unauthorized row insertion into tables or views\n  belonging\
+    \ to other users.\nlogsource:\n  category: webserver\ndetection:\n  selection_row_endpoint:\n\
+    \    cs-uri-stem|re: '^/(?:api/)?row[s]?/?$'\n    cs-method:\n      - POST\n \
+    \     - PUT\n      - PATCH\n  selection_id_param:\n    cs-uri-query|re: '(?i)(tableId|viewId)=\\\
+    d+'\n  selection_body_id:\n    cs-body|re: '(?i)\"(?:tableId|viewId)\"\\s*:\\\
+    s*\\d+'\n  condition: selection_row_endpoint and (selection_id_param or selection_body_id)\n\
+    falsepositives:\n  - Legitimate authenticated users inserting rows into their\
+    \ own tables or views\n  - Automated integrations using the row API with valid\
+    \ authorization\ntags:\n  - attack.initial_access\n  - attack.t1078\n  - attack.t1087\n\
+    \  - cwe.639\n  - cve.2024-52511"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52511
+    IDOR Authorization Bypass via User-Controlled tableId/viewId (CWE-639)"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(?:api\/)?rows?\/?(?:\?|$|\s)/Ui"; pcre:"/(?:tableId|viewId)\s*[=:]\s*\d+/Pi";
+    classtype:web-application-attack; sid:9061544; rev:1;)
+  - "title: IDOR - Authorization Bypass via User-Controlled Table/Row ID in Nextcloud\
+    \ Tables (CVE-2024-52507)\nid: f174721b-ff53-5d03-b257-4efd75f5bbaf\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects potential exploitation of CVE-2024-52507\
+    \ (CWE-639) in Nextcloud Tables where an\n  authenticated user supplies arbitrary\
+    \ numeric table, row, or column IDs to API endpoints\n  without server-side ownership\
+    \ checks, allowing unauthorized access to tables belonging\n  to other users.\
+    \ Matches repeated GET requests to Nextcloud Tables API endpoints with\n  varying\
+    \ numeric object IDs.\nlogsource:\n  category: webserver\ndetection:\n  selection_tables_api:\n\
+    \    cs-uri-stem|re: '^/(?:index\\.php/)?apps/tables/api/\\d+/(?:tables|rows|columns|views)/\\\
+    d+/?$'\n    cs-method: GET\n    sc-status: 200\n  selection_tables_ocs:\n    cs-uri-stem|re:\
+    \ '^/ocs/v2\\.php/apps/tables/api/\\d+/(?:tables|rows|columns|views)/\\d+/?$'\n\
+    \    cs-method: GET\n    sc-status: 200\n  condition: selection_tables_api or\
+    \ selection_tables_ocs\nfalsepositives:\n  - Legitimate authenticated users browsing\
+    \ their own Nextcloud Tables data\n  - Automated integrations using the Nextcloud\
+    \ Tables API with valid authorization\ntags:\n  - attack.initial_access\n  - attack.t1078\n\
+    \  - attack.t1087\n  - cwe.639\n  - cve.2024-52507"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52507
+    Nextcloud Tables IDOR Authorization Bypass Attempt (CWE-639)"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\/(?:index\.php\/)?(?:apps\/tables|ocs\/v2\.php\/apps\/tables)\/api\/\d+\/(?:tables|rows|columns|views)\/\d+\/?(?:\?|$|\s)/Ui";
+    classtype:web-application-attack; sid:9032618; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52511
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T08:37:23.367706'
+- cve_id: CVE-2024-52507
+  level: 2
+  techniques:
+  - idor_sequential_share_id_enumeration
+  - idor_table_id_enumeration_for_shares
+  - unauthenticated_share_info_disclosure
+  - cross_user_table_metadata_access
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T08:43:54.400057'

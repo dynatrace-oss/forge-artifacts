@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-22613-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-22613 Stored XSS via descricao Parameter in PHP App (CWE-79)"; flow:to_server,established; content:"action=adicionar_descricao"; http_client_body; nocase; pcre:"/(?:^|&)descricao=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)descricao=[^&]*(?:javascript\s*:|javascript%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi"; classtype:web-application-attack; sid:9069728; rev:1; reference:cve,2025-22613; reference:cwe,79;)

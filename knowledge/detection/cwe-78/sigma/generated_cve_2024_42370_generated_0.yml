@@ -1,0 +1,32 @@
+title: CVE-2024-42370 OS Command Injection via Newline-Injected Environment Variables
+id: 06fa91b2-e489-53ca-b7cc-c19efe17399f
+status: experimental
+level: critical
+description: 'Detects OS command injection attempts targeting CVE-2024-42370 where
+  attackers inject newline-delimited environment variables (e.g., LD_PRELOAD, CMD)
+  into a POST body content parameter. The injection uses URL-encoded newlines (%0A)
+  to smuggle arbitrary env vars and shell commands into the application runtime. Targets
+  the class of newline-injection / env-var injection, not a specific payload.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_newline_env_inject:
+    cs-body|re: (?i)content=[^&]*(%0[aA]|\n)[^&]*(LD_PRELOAD|LD_LIBRARY_PATH|CMD|PYTHONPATH|PATH|IFS)\s*%3D
+  selection_newline_cmd_metachar:
+    cs-body|re: (?i)content=[^&]*(%0[aA]|\n)[^&]*(%26%26|%7C%7C|%3B|%60|\$%28)
+  selection_env_cmd_exec:
+    cs-body|re: (?i)(CMD|EXEC|RUN)\s*(%3D|=)[^&]*(id\b|whoami\b|cat\s+|wget\s+|curl\s+|bash\s+|sh\s+|nc\s+|chmod\s+|python|/etc/|/proc/|/root/)
+  condition: selection_newline_env_inject or selection_newline_cmd_metachar or selection_env_cmd_exec
+falsepositives:
+- Legitimate multi-line content submissions with environment variable names
+- CI/CD pipelines posting build configuration with env var references
+tags:
+- attack.execution
+- attack.t1059.004
+- attack.t1574.006
+- cve.CVE-2024-42370
+- cwe.78
+source: generated
+quality: 1.0

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52597-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52597 XSS via SVG File Upload Script or Event Handler Injection (CWE-79/CWE-80)"; flow:to_server,established; content:".svg"; http_client_body; nocase; pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)/Pi"; classtype:web-application-attack; sid:9085233; rev:1; reference:cve,2024-52597; reference:cwe,79; reference:cwe,80;)

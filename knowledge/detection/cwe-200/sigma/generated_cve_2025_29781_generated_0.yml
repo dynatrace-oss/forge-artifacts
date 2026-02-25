@@ -1,0 +1,52 @@
+title: CVE-2025-29781 Kubernetes Secret Enumeration and Cross-Namespace Exfiltration
+id: 3bc10276-d59a-5bcf-9be4-084fe4e0180e
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-29781, a CWE-200/CWE-653 information
+  disclosure and insufficient compartmentalization vulnerability. An attacker enumerates
+  Kubernetes secrets across namespaces via unauthenticated or low-privilege API calls,
+  then creates a subscription/webhook resource that references secrets from a privileged
+  namespace and forwards credential headers to an external destination.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_secret_enum_response:
+    cs-method: GET
+    sc-status: 200
+    rs-content-type|contains: application/json
+    rs-body|re: (?i)"(kube-system|privileged[_-]?namespace|kube-public)"\s*:\s*\[
+  selection_credential_disclosure:
+    cs-method: GET
+    sc-status: 200
+    rs-content-type|contains: application/json
+    rs-body|re: (?i)"Authorization"\s*:\s*"Bearer\s+[A-Za-z0-9_\-]{8,}"
+  selection_cross_namespace_subscription:
+    cs-method: POST
+    sc-status:
+    - 200
+    - 201
+    cs-body|re: (?i)"httpHeadersRefNamespace"\s*:\s*"[^"]+"
+  selection_exfil_destination:
+    cs-method: POST
+    cs-body|re: (?i)"destination"\s*:\s*"https?://(?!(?:10\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|192\.168\.|localhost|127\.)[^"]*)[^"]+"
+    cs-body|contains: httpHeadersRef
+  condition: selection_secret_enum_response or selection_credential_disclosure or
+    (selection_cross_namespace_subscription and selection_exfil_destination)
+falsepositives:
+- Authorized Kubernetes operators enumerating secrets for legitimate administrative
+  purposes
+- Legitimate webhook/subscription configurations referencing cross-namespace secrets
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.exfiltration
+- attack.t1552
+- attack.t1083
+- attack.t1048
+- cwe.200
+- cwe.653
+- cve.2025-29781
+source: generated
+quality: 1.0

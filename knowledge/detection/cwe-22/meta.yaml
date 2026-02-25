@@ -1,0 +1,13 @@
+cwe_id: CWE-22
+cwe_name: Path Traversal
+detection_strategy: 'Tier 1 (Web): Match ../ sequences and encoded variants in URI
+
+  Tier 2 (Host): Detect sensitive file access outside web root
+
+  '
+tier_coverage:
+- web
+- host
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 41

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46812-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46812 Trix Editor SVG Namespace Confusion XSS via data-trix-attachment (CWE-79)"; flow:to_server,established; content:"data-trix-attachment"; http_client_body; nocase; pcre:"/\"html\"\s*:\s*\"[^\"]*data-trix-attachment[^\"]*(<svg[^\"]*<style[^\"]*<\/style[^\"]*<(img|svg|body|input|iframe)[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|<(img|svg|body|input|iframe|video|audio|object|embed)[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|(%3C|<)\s*script[\s>]|javascript\s*:|javascript%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi"; classtype:web-application-attack; sid:9041031; rev:1; reference:cve,2025-46812; reference:cwe,79;)

@@ -1,0 +1,47 @@
+title: CVE-2025-27520 Python Pickle Deserialization RCE Attempt
+id: c66e842e-f0f1-5fcc-8b5b-b383b25ac424
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2025-27520 \u2014 unsafe Python pickle deserialization\
+  \ in a Werkzeug/Flask application. Attackers POST crafted pickle payloads to trigger\
+  \ arbitrary code execution. Indicators include pickle protocol magic bytes, __reduce__\
+  \ gadget patterns, and base64-encoded pickle streams in request bodies."
+logsource:
+  category: webserver
+detection:
+  selection_pickle_magic:
+    cs-body|contains:
+    - "\x80\x02"
+    - "\x80\x03"
+    - "\x80\x04"
+    - "\x80\x05"
+    - 'cos
+
+      system'
+    - 'cposix
+
+      system'
+    - 'csubprocess
+
+      Popen'
+    - __reduce__
+  selection_pickle_b64:
+    cs-body|re: (?i)(gAS[VW]|gAJ[VW]|gAN[VW])[A-Za-z0-9+/]{20,}={0,2}
+  selection_error_response:
+    sc-status: 500
+    cs-body|contains:
+    - could not find MARK
+    - pickle
+    - unpickling
+  condition: selection_pickle_magic or selection_pickle_b64 or selection_error_response
+falsepositives:
+- Applications that legitimately accept serialized Python objects (internal APIs only)
+- Binary file upload endpoints that may contain coincidental byte sequences
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1203
+- cwe.502
+- cve.2025-27520
+source: generated
+quality: 1.0

@@ -1,0 +1,84 @@
+package: LabRedesCefetRJ/WeGIA
+ecosystem: packagist
+cve_count: 3
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - stored_xss_via_descricao_parameter
+  failed_techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  - log_analysis
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-22613 Stored XSS via descricao Parameter in PHP Application (CWE-79)\n\
+    id: 6aef9ccd-28e1-5318-bc83-53e322de03ab\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-22613, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP application. Attackers POST to an endpoint\
+    \ using the 'adicionar_descricao'\n  action with a 'descricao' parameter containing\
+    \ unsanitised HTML/JavaScript payloads\n  (script tags, event handlers, javascript:\
+    \ URIs, or cookie exfiltration patterns).\n  The payload is stored and later rendered\
+    \ in victim browsers, enabling session hijacking\n  and arbitrary JavaScript execution.\
+    \ Application fingerprinted by PHP/8.x backend.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_action:\n    cs-body|contains: 'action=adicionar_descricao'\n\
+    \  selection_descricao_script_tag:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_descricao_event_handler:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_descricao_javascript_uri:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_descricao_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)descricao=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: selection_action\
+    \ and (selection_descricao_script_tag or selection_descricao_event_handler or\
+    \ selection_descricao_javascript_uri or selection_descricao_cookie_exfil)\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in description\
+    \ fields\n  - Security scanners performing XSS probing against PHP application\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2025-22613"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-22613
+    Stored XSS via descricao Parameter in PHP App (CWE-79)"; flow:to_server,established;
+    content:"action=adicionar_descricao"; http_client_body; nocase; pcre:"/(?:^|&)descricao=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)descricao=[^&]*(?:javascript\s*:|javascript%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9069728; rev:1; reference:cve,2025-22613;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-22613
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - stored_xss_via_descricao_parameter
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T16:29:55.042781'
+- cve_id: CVE-2025-23037
+  level: 0
+  techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T16:45:23.827774'
+- cve_id: CVE-2025-23032
+  level: 0
+  techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:11:48.867540'

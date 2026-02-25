@@ -1,0 +1,95 @@
+package: github.com/notaryproject/notation-go
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests to notation-go endpoints return application/json content-type
+  - /sign-vulnerable endpoint is potentially vulnerable to exploitation
+  - notation-go package stores go files under /app directory
+  - go.mod and go.sum files are present in /app directory
+  - curl commands can be used to interact with notation-go endpoints
+  - notation-go package uses go programming language
+  - /app/config/secrets.ini contains sensitive config data
+  - notation-go stores sensitive files under /app/config
+  - 'exec: cat /proc/mounts reveals filesystem info'
+  - notation-go allows reading /proc/mounts
+  - unshare --mount can be used to create a user namespace
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56138 notation-go TSA Certificate Revocation Bypass Attempt\n\
+    id: 0e41ff5b-dafe-5580-81be-c5c0da1bc06c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP requests targeting notation-go signing endpoints\
+    \ that may exploit\n  CVE-2024-56138, where the TSA (Timestamp Authority) certificate\
+    \ chain revocation\n  status is not validated. Attackers probe /sign or /sign-vulnerable\
+    \ endpoints to\n  trigger timestamp signature generation with revoked certificates\
+    \ (CWE-299).\nlogsource:\n    category: webserver\ndetection:\n    selection_endpoints:\n\
+    \        cs-uri-stem|contains:\n            - '/sign'\n            - '/sign-vulnerable'\n\
+    \    selection_method:\n        cs-method: 'GET'\n    filter_legitimate:\n   \
+    \     cs-uri-stem|contains:\n            - '/sign-off'\n            - '/sign-in'\n\
+    \            - '/sign-up'\n            - '/signin'\n            - '/signup'\n\
+    \    condition: selection_endpoints and selection_method and not filter_legitimate\n\
+    falsepositives:\n    - Legitimate notation-go signing service health checks\n\
+    \    - Internal CI/CD pipeline signature operations from trusted sources\ntags:\n\
+    \    - attack.defense_evasion\n    - attack.t1553.004\n    - cve.2024-56138\n\
+    \    - cwe.299"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56138
+    notation-go TSA Certificate Revocation Bypass - Sign Endpoint Probe"; flow:to_server,established;
+    content:"/sign"; http_uri; pcre:"/\/sign(-vulnerable)?(\?|$|\/)/i"; content:"GET";
+    http_method; classtype:web-application-attack; sid:9034883; rev:1;)
+  - "title: Container Escape Reconnaissance via Proc and Mount Enumeration (CVE-2024-51491)\n\
+    id: e3a8bd1f-4420-56ba-a951-30e6466eaa92\nstatus: experimental\nlevel: high\n\
+    description: Detects container escape reconnaissance patterns associated with\
+    \ CVE-2024-51491 (CWE-703). Attackers enumerate /proc/mounts, attempt tmpfs mounts\
+    \ with CAP_SYS_ADMIN, use unshare for namespace isolation bypass, and probe container\
+    \ overlay filesystems to escape container boundaries.\nlogsource:\n    product:\
+    \ linux\n    category: process_creation\ndetection:\n    mount_recon:\n      \
+    \  CommandLine|contains:\n            - '/proc/mounts'\n            - '/proc/1/mounts'\n\
+    \    mount_attempt:\n        CommandLine|re: '(?i)(mount\\s+-t\\s+tmpfs|unshare\\\
+    s+--mount|unshare\\s+--user)'\n    container_escape:\n        CommandLine|re:\
+    \ '(?i)(docker\\s+ps|podman\\s+ps|/proc/\\d+/root|overlay.*diff|containers/storage/overlay)'\n\
+    \    sensitive_file_access:\n        CommandLine|re: '(?i)(cat\\s+/proc/mounts|ls\\\
+    s+/proc/[0-9]+/root|find\\s+/proc\\s+-name\\s+.mounts.)'\n    condition: mount_recon\
+    \ or mount_attempt or container_escape or sensitive_file_access\nfalsepositives:\n\
+    \    - Legitimate container orchestration tools reading /proc/mounts\n    - System\
+    \ administrators performing mount diagnostics\n    - Container health-check scripts\n\
+    tags:\n    - attack.discovery\n    - attack.privilege_escalation\n    - attack.t1611\n\
+    \    - attack.t1082\n    - cve.2024-51491\n    - cwe.703"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-51491 Container
+    Info Disclosure via CRL Endpoint"; flow:to_server,established; content:"/crl/";
+    http_uri; pcre:"/\/crl\/[a-z]+/Ui"; classtype:web-application-attack; sid:9035359;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56138
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - log_analysis
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T16:35:09.980567'
+- cve_id: CVE-2024-51491
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T16:40:09.197440'

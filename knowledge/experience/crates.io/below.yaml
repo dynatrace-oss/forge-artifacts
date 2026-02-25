@@ -1,0 +1,65 @@
+package: below
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.88
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use Rust 1.88 or compatible version to build below package.
+  - Leverage Docker caching by copying Cargo.toml and building dependencies before
+    source code.
+  - Dummy src/main.rs can be used to pre-build dependencies in Dockerfile.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - world-writable-directory-abuse
+  - symlink-attack-CVE-2025-27591
+  - credential-exfiltration-via-symlink
+  - arbitrary-file-read-via-symlink
+  - arbitrary-file-write-via-symlink
+  - sensitive-file-modification
+  failed_techniques: []
+  payload_hints:
+  - Server uses tiny-http (Rust) framework.
+  - Unauthenticated GET requests are successful.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27591 Symlink Attack via World-Writable Log Directory\nid: 5a754591-6996-509d-b7c0-8b55d851d8d9\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects symlink creation\
+    \ in world-writable log directories (e.g. /var/log/below)\n  pointing to sensitive\
+    \ system files such as /etc/passwd, /etc/shadow, or application\n  secrets. Indicative\
+    \ of CWE-732 exploitation where incorrect directory permissions\n  allow unprivileged\
+    \ users to plant symlinks and read privileged file content.\nlogsource:\n    product:\
+    \ linux\n    category: file_event\ndetection:\n    symlink_in_writable_log:\n\
+    \        TargetFilename|re: '^/var/log/[^/]+/.*\\.(log|txt|out)$'\n        TargetFilename|contains:\n\
+    \            - '/var/log/below/'\n            - '/var/log/app/'\n            -\
+    \ '/var/log/service/'\n    symlink_target_sensitive:\n        TargetFilename|re:\
+    \ '(?i)(etc/passwd|etc/shadow|etc/sudoers|etc/ssh/|\\.ini|\\.conf|secrets|credentials|\\\
+    .key|\\.pem)'\n    condition: symlink_in_writable_log or symlink_target_sensitive\n\
+    falsepositives:\n    - Legitimate log rotation or log management tools creating\
+    \ symlinks\n    - Authorized system administrators managing log directories\n\
+    tags:\n    - attack.credential_access\n    - attack.t1552.001\n    - attack.t1222.002\n\
+    \    - cwe.732\n    - cve.2025-27591"
+  - alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"CVE-2025-27591 Symlink Attack
+    Succeeded - Sensitive File Disclosure via World-Writable Dir"; flow:to_client,established;
+    content:"symlink_attack_succeeded"; http_server_body; pcre:"/\"target\"\s*:\s*\"[^\"]*(?:etc\/passwd|etc\/shadow|etc\/sudoers|etc\/ssh|secrets|credentials|\.key|\.pem|\.ini|\.conf)[^\"]*\"/i";
+    classtype:web-application-attack; sid:9093312; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27591
+  level: 2
+  techniques:
+  - world-writable-directory-abuse
+  - symlink-attack-CVE-2025-27591
+  - credential-exfiltration-via-symlink
+  - arbitrary-file-read-via-symlink
+  - arbitrary-file-write-via-symlink
+  - sensitive-file-modification
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T02:05:52.552263'

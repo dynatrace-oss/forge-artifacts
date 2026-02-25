@@ -1,0 +1,68 @@
+package: '@misskey-dev/summaly'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@misskey-dev/summaly'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - redirect_filter_bypass
+  - ssrf_via_redirect_chain
+  - internal_service_enumeration
+  - multi_hop_redirect_chain
+  failed_techniques: []
+  payload_hints:
+  - x-powered-by header indicates Express framework
+  - HTTP 500 on certain GET requests may indicate internal service details
+  - run_exploit_script with 'timeout' parameter was used multiple times
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46553 Open Redirect Filter Bypass and SSRF Attempt\nid: d9d8a222-4c3f-5857-9491-e2f321e20316\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-46553,\
+    \ a redirect filter bypass vulnerability in an Express.js\n  application where\
+    \ the server follows redirects even when followRedirects=false is configured.\n\
+    \  Attackers supply external or internal URLs (including loopback/RFC-1918 addresses)\
+    \ in redirect\n  or callback parameters to achieve Open Redirect (CWE-601) or\
+    \ SSRF (CWE-669) against internal\n  services. Covers common redirect parameter\
+    \ names, protocol-relative URLs, and SSRF-targeted\n  internal address patterns.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_redirect_external:\n\
+    \    cs-uri-query|re: '(?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\\\
+    s*=\\s*(https?:\\/\\/(?!localhost|127\\.|10\\.|192\\.168\\.|::1)[^&\\s]+|\\/\\\
+    /[^&\\s]+|%2F%2F[^&\\s]+)'\n  selection_redirect_ssrf:\n    cs-uri-query|re: '(?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\\\
+    s*=\\s*(https?:\\/\\/(localhost|127\\.\\d+\\.\\d+\\.\\d+|0\\.0\\.0\\.0|10\\.\\\
+    d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\\
+    d+|::1)|file:\\/\\/|gopher:\\/\\/|dict:\\/\\/)'\n  selection_redirect_bypass:\n\
+    \    cs-uri-query|re: '(?i)[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)\\\
+    s*=\\s*(https?:\\/\\/[^@\\s]+@|[^&\\s]*(127\\.0\\.0\\.1|localhost|0x7f|0177\\\
+    .0\\.0\\.1|2130706433))'\n  condition: selection_redirect_external or selection_redirect_ssrf\
+    \ or selection_redirect_bypass\nfalsepositives:\n  - Legitimate SSO or OAuth flows\
+    \ redirecting to known trusted external identity providers\n  - Applications explicitly\
+    \ configured to allow external callback or redirect URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1090\n  - cwe.601\n  - cwe.669\n  - cwe.693\n \
+    \ - cve.2025-46553"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46553
+    Redirect Filter Bypass SSRF Attempt - Internal Target"; flow:to_server,established;
+    pcre:"/[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)=(https?(%3A|:)(\/|%2F){2}|%2F%2F|\/\/)(localhost|127[.[\[]|0\.0\.0\.0|10[.[\[]|192\.168[.[\[]|172\.(1[6-9]|2[0-9]|3[01])[.[\[]|0x7f|2130706433|file(%3A|:)|gopher(%3A|:)|dict(%3A|:))/Ui";
+    classtype:web-application-attack; sid:9034895; rev:1; reference:cve,2025-46553;
+    reference:cwe,601; reference:cwe,669;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46553
+  level: 2
+  techniques:
+  - redirect_filter_bypass
+  - ssrf_via_redirect_chain
+  - internal_service_enumeration
+  - multi_hop_redirect_chain
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T15:01:42.670355'

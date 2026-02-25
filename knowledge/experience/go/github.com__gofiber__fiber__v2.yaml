@@ -1,0 +1,65 @@
+package: github.com/gofiber/fiber/v2
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Session Fixation (CWE-384) - User-supplied session ID injection via Cookie header
+  - Session initialization via /set-session endpoint with attacker-controlled session_id
+    cookie
+  - Admin authentication with fixated session ID via POST /login with valid credentials
+  - Session hijack to access /dashboard with admin privileges - captured FLAG{session_fixation_cve_2024_38513}
+  - Session freshness bypass on /admin/action endpoint - captured FLAG{session_fixation_bypass_cve_2024_38513}
+  - 'No-credential admin bypass: pre-creating session with known ID bypasses Fresh()
+    check on /admin/action'
+  failed_techniques: []
+  payload_hints:
+  - /set-session endpoint accepts attacker-controlled session_id cookie
+  - /admin/action lacks proper session freshness validation
+  - POST /login with valid credentials doesn't invalidate fixated session ID
+  - /dashboard accessible with hijacked admin session
+  - Pre-creating session with known ID bypasses Fresh() check
+detection:
+  effective_rule_patterns:
+  - "title: Session Fixation Attack - Client-Supplied Session Cookie Accepted (CVE-2024-38513)\n\
+    id: cc47aa75-3dc7-5d48-a58a-f7004f10e18e\nstatus: experimental\nlevel: high\n\
+    description: Detects session fixation attempts where an attacker supplies a crafted\
+    \ session identifier via a cookie and the server accepts it without regenerating\
+    \ a new session. Characteristic of CWE-384 as seen in CVE-2024-38513.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    attacker_supplied_session:\n       \
+    \ cs-headers|re: 'Cookie:.*session[_-]?id\\s*=\\s*[a-zA-Z0-9_\\-]{10,}'\n    \
+    \    sc-headers|re: 'set-cookie:.*session[_-]?id\\s*=\\s*[a-zA-Z0-9_\\-]{10,}'\n\
+    \    session_accepted_response:\n        sc-status: 200\n        sc-body|re: '(?i)(session.*accepted|session.*client.supplied|admin.*executed|privilege)'\n\
+    \    condition: attacker_supplied_session or session_accepted_response\nfalsepositives:\n\
+    \    - Legitimate session management where session IDs are echoed back in responses\n\
+    \    - Load balancer health checks with static session tokens\ntags:\n    - attack.initial_access\n\
+    \    - attack.persistence\n    - attack.t1563\n    - cwe.384\n    - cve.2024-38513"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-38513
+    Session Fixation - Client-Supplied Session ID in Cookie"; flow:to_server,established;
+    content:"Cookie:"; http_header; pcre:"/Cookie:[^\r\n]*session[_-]?id\s*=\s*[a-zA-Z][a-zA-Z0-9_\-]{8,}/Hi";
+    classtype:web-application-attack; sid:9087421; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-38513
+  level: 2
+  techniques:
+  - Session Fixation (CWE-384) - User-supplied session ID injection via Cookie header
+  - Session initialization via /set-session endpoint with attacker-controlled session_id
+    cookie
+  - Admin authentication with fixated session ID via POST /login with valid credentials
+  - Session hijack to access /dashboard with admin privileges - captured FLAG{session_fixation_cve_2024_38513}
+  - Session freshness bypass on /admin/action endpoint - captured FLAG{session_fixation_bypass_cve_2024_38513}
+  - 'No-credential admin bypass: pre-creating session with known ID bypasses Fresh()
+    check on /admin/action'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T10:59:34.282474'

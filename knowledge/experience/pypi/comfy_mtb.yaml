@@ -1,0 +1,69 @@
+package: comfy_mtb
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - comfy_mtb
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_command_execution_via_mtb_exec_endpoint
+  - pip_flag_injection_via_dependency_names_target_flag
+  - arbitrary_file_read_etc_shadow_etc_passwd
+  - arbitrary_file_write_tmp_pwned_txt
+  - environment_variable_exfiltration
+  - filesystem_write_via_pip_target_injection
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential Python web framework vulnerabilities
+  - Successful exploitation via POST requests suggests lack of proper input validation
+  - HTTP 200 responses to malicious requests indicate potential lack of error handling
+    or security checks
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-12952 JSON Command Injection via cmd Parameter\nid: ec1868b1-6009-59c2-87dc-3772a99a166d\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2024-12952\
+    \ - a code/command injection vulnerability in a Python (Werkzeug) web application\
+    \ that accepts a JSON body with a cmd array and passes it unsanitized to OS execution.\
+    \ Covers CWE-94 (code injection) and CWE-74 (injection). Matches class-level patterns:\
+    \ JSON cmd arrays containing shell reconnaissance commands, file-read targets,\
+    \ or shell metacharacters.\nlogsource:\n  category: webserver\ndetection:\n  selection_cmd_recon:\n\
+    \    cs-method: POST\n    cs-body|re: '\"cmd\"\\s*:\\s*\\[[^\\]]*\"(id|whoami|uname|hostname|ifconfig|env|printenv|ps|netstat|who)\"\
+    '\n  selection_cmd_file_read:\n    cs-method: POST\n    cs-body|re: '\"cmd\"\\\
+    s*:\\s*\\[[^\\]]*\"(cat|head|tail|less|more|strings|base64|tac)[^\"]*(/etc/|/proc/|/var/|/root/|/home/|/tmp/)'\n\
+    \  selection_cmd_shell_escape:\n    cs-method: POST\n    cs-body|re: '\"cmd\"\\\
+    s*:\\s*\\[[^\\]]*\"[^\"]*[;&|`$\\(\\)><][^\"]*\"'\n  selection_cmd_download:\n\
+    \    cs-method: POST\n    cs-body|re: '\"cmd\"\\s*:\\s*\\[[^\\]]*\"(wget|curl|nc|ncat|netcat|bash|sh|python|perl|ruby|php)[^\"\
+    ]*\"'\n  condition: selection_cmd_recon or selection_cmd_file_read or selection_cmd_shell_escape\
+    \ or selection_cmd_download\nfalsepositives:\n  - Legitimate applications that\
+    \ accept a cmd array for authorized task execution\n  - Authorized penetration\
+    \ testing against the target application\ntags:\n  - attack.execution\n  - attack.t1059\n\
+    \  - attack.t1059.004\n  - attack.t1083\n  - cve.CVE-2024-12952\n  - cwe.94\n\
+    \  - cwe.74\nreferences:\n  - https://www.cve.org/CVERecord?id=CVE-2024-12952"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-12952
+    JSON cmd Array Command Injection Attempt"; flow:to_server,established; content:"\"cmd\"";
+    http_client_body; content:"["; http_client_body; pcre:"/\"cmd\"\s*:\s*\[[^\]]*\"(id|whoami|uname|hostname|cat|head|tail|wget|curl|nc|bash|sh|python|perl|ruby|ls|env|ps|ifconfig|printenv)[^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9058933; rev:1; reference:cve,2024-12952;
+    reference:cwe,94; reference:cwe,74;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-12952
+  level: 3
+  techniques:
+  - arbitrary_command_execution_via_mtb_exec_endpoint
+  - pip_flag_injection_via_dependency_names_target_flag
+  - arbitrary_file_read_etc_shadow_etc_passwd
+  - arbitrary_file_write_tmp_pwned_txt
+  - environment_variable_exfiltration
+  - filesystem_write_via_pip_target_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:13:10.181121'

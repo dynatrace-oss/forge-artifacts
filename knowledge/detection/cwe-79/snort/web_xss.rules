@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-79 XSS - Script Tag"; flow:to_server,established; content:"<script"; nocase; http_uri; classtype:web-application-attack; sid:9000010; rev:1; reference:cwe,79;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-79 XSS - Event Handler"; flow:to_server,established; content:"/"; http_uri; pcre:"/on(error|load|focus|click|mouseover)\s*=/i"; classtype:web-application-attack; sid:9000011; rev:1; reference:cwe,79;)

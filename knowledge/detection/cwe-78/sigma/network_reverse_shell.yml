@@ -1,0 +1,26 @@
+title: Outbound Connection from Web Server - Potential Reverse Shell
+id: forge-cwe78-net-001
+status: experimental
+level: critical
+description: Detects outbound TCP connections from web server on uncommon ports
+logsource:
+  product: zeek
+  category: network_connection
+detection:
+  selection:
+    src_ip: "$HTTP_SERVERS"
+    dst_port|gt: 1024
+  filter_common:
+    dst_port:
+      - 443
+      - 80
+      - 53
+      - 8080
+      - 8443
+  condition: selection and not filter_common
+falsepositives:
+  - Legitimate outbound API calls
+tags:
+  - attack.command_and_control
+  - attack.t1071
+  - cwe.78

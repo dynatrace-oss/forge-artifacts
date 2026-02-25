@@ -1,0 +1,30 @@
+title: CVE-2024-45296 path-to-regexp ReDoS Exploitation Attempt
+id: 04e21cdd-8888-5cfd-9391-b3ea1ea74a3a
+status: experimental
+level: high
+description: Detects potential exploitation of CVE-2024-45296, a ReDoS vulnerability
+  in the path-to-regexp library (<=0.1.9) used by Express.js and similar Node.js frameworks.
+  Attackers send crafted URL paths with many repeated dash-separated segments that
+  trigger catastrophic backtracking in the generated regex. Exploitation manifests
+  as abnormally long URI paths containing repetitive dash-separated patterns causing
+  Node.js event loop blocking.
+logsource:
+  category: webserver
+detection:
+  selection_long_path:
+    cs-uri-stem|re: ^/.{2000,}$
+  selection_redos_pattern:
+    cs-uri-stem|re: ^/(?:[^/]+-){20,}[^/]*$
+  selection_repeated_dash_segments:
+    cs-uri-stem|re: /(?:\w+-){50,}
+  condition: selection_long_path or selection_redos_pattern or selection_repeated_dash_segments
+falsepositives:
+- Legitimate applications with deeply nested or long slug-based URL paths
+- Load testing tools generating large URL payloads
+tags:
+- attack.availability
+- attack.t1499.004
+- cve.2024-45296
+- cwe.1333
+source: generated
+quality: 1.0

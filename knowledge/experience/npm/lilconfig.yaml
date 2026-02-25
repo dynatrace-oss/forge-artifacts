@@ -1,0 +1,63 @@
+package: lilconfig
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - lilconfig
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server detected via 'x-powered-by' header
+  - Successful file read on '/app/node_modules/lilconfig/dist/index.js'
+  - Directory listing possible on '/app/node_modules/'
+  - Command execution achieved via exploit script
+  - lilconfig installation found at '/app/node_modules/lilconfig/'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-21537 lilconfig Code Injection via Module Name Injection\nid:\
+    \ 62fe359f-3114-577a-b102-511443b220d8\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2024-21537 - a code injection vulnerability in the\
+    \ lilconfig Node.js library. Attackers supply a crafted module name or file path\
+    \ to an endpoint that invokes lilconfig's loader, injecting JavaScript expressions\
+    \ such as require('child_process') into the module resolution path.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_load_endpoint:\n    cs-uri-stem|contains:\n\
+    \      - '/load'\n      - '/config'\n      - '/resolve'\n  selection_injection_body:\n\
+    \    cs-body|re: '(?i)(require\\s*\\(|child_process|execSync|spawnSync|exec\\\
+    s*\\(|eval\\s*\\(|Function\\s*\\(|process\\.binding|__proto__|constructor\\s*\\\
+    [)[^\\'\"]{0,200}[;|&`]'\n  selection_injection_query:\n    cs-uri-query|re: '(?i)(require\\\
+    s*\\(|child_process|execSync|spawnSync|exec\\s*\\(|eval\\s*\\(|Function\\s*\\\
+    (|process\\.binding)[^&]{0,200}[;|&`]'\n  selection_metachar_in_module:\n    cs-body|re:\
+    \ '(?i)(file|path|module|name|loader|config)\\s*[=:][^&\\n]{0,100}[);`|]\\s*(require|import|process|child_process|fs\\\
+    .|os\\.)'\n  condition: selection_load_endpoint and (selection_injection_body\
+    \ or selection_injection_query or selection_metachar_in_module)\nfalsepositives:\n\
+    \  - Legitimate dynamic module loading APIs that accept module names as parameters\n\
+    \  - Security testing tools scanning for this vulnerability class\ntags:\n  -\
+    \ attack.execution\n  - attack.t1059.007\n  - cve.CVE-2024-21537\n  - cwe.94\n\
+    references:\n  - https://www.cve.org/CVERecord?id=CVE-2024-21537\n  - https://github.com/antonk52/lilconfig"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-21537
+    lilconfig Node.js Code Injection via require() Injection"; flow:to_server,established;
+    content:"/load"; http_uri; pcre:"/(?:require\s*\(|child_process|execSync|spawnSync|Function\s*\(|eval\s*\(|process\.binding)[^\x0a]{0,200}[;|&`]/Pi";
+    classtype:web-application-attack; sid:9095761; rev:1; reference:cve,2024-21537;
+    reference:cwe,94;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-21537
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T04:51:35.785176'

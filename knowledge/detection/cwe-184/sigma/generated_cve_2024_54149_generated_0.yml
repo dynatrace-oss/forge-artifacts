@@ -1,0 +1,28 @@
+title: SSTI via Template Parameter - CVE-2024-54149
+id: 9560bc4c-da2e-5352-9074-ebbf9d80b381
+status: experimental
+level: high
+description: Detects Server-Side Template Injection (SSTI) attempts via a user-supplied
+  'template' POST parameter using Twig/Blade-style syntax to manipulate ORM model
+  attributes, exfiltrate data, or delete records. Related to CVE-2024-54149 (CWE-184
+  incomplete input denylist).
+logsource:
+  category: webserver
+detection:
+  selection_param:
+    cs-body|contains: template=
+  selection_twig_block:
+    cs-body|re: template=.*(\{%|\{\{).*(\}\}|%\})
+  selection_model_abuse:
+    cs-body|re: (?i)model\.(setAttribute|getAttribute|fill|save|delete|forceDelete|getAttributes)
+  condition: selection_param and (selection_twig_block or selection_model_abuse)
+falsepositives:
+- Legitimate template rendering endpoints that accept trusted template input
+- Internal tooling that passes Twig/Blade fragments via API
+tags:
+- attack.initial_access
+- attack.t1190
+- cwe.184
+- cve.2024-54149
+source: generated
+quality: 1.0

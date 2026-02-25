@@ -1,0 +1,39 @@
+title: CVE-2025-27616 Spoofed Repository Transfer Webhook Event
+id: e6b7b5ee-0bbc-5eec-a932-7111dae4545a
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-27616, a CWE-290/CWE-345 vulnerability
+  where an attacker sends a spoofed GitHub-style webhook with action "transferred"
+  and a manipulated repository identity (previous_name differs from name) to bypass
+  authentication or gain unauthorized access. The server fails to verify the authenticity
+  of the webhook payload, accepting the attacker-controlled repository context and
+  elevating privileges to L2.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_webhook_path:
+    cs-method: POST
+    cs-uri|re: (?i)/(webhook|hooks?|events?|callback|github|vela)
+  selection_transfer_action:
+    cs-body|re: '"action"\s*:\s*"transferred"'
+  selection_identity_mismatch:
+    cs-body|re: '"previous_name"\s*:\s*"[^"]{3,}"'
+  selection_attacker_controlled:
+    cs-body|re: '"owner"\s*:\s*\{[^}]*"login"\s*:\s*"[^"]+"[^}]*\}'
+  condition: selection_webhook_path and selection_transfer_action and (selection_identity_mismatch
+    or selection_attacker_controlled)
+falsepositives:
+- Legitimate repository transfer webhook events from trusted CI/CD systems
+- Authorized GitHub App integrations processing real transfer events
+tags:
+- attack.initial_access
+- attack.defense_evasion
+- attack.t1078
+- attack.t1550
+- cve.2025-27616
+- cwe.290
+- cwe.345
+source: generated
+quality: 1.0

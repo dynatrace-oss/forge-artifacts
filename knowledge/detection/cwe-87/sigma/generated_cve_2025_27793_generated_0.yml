@@ -1,0 +1,41 @@
+title: CVE-2025-27793 Vega Expression Sandbox Escape via Prototype Pollution XSS
+id: 99102125-bbc6-5ab2-96d4-9130a332b219
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-27793, a Cross-Site Scripting vulnerability
+  in vega-functions (CWE-87/CWE-79). Attackers submit crafted Vega expressions or
+  Vega spec JSON that abuse JavaScript prototype pollution (__proto__) to escape the
+  vega-expression sandbox and execute arbitrary JavaScript. The attack targets the
+  replace() function with a manipulated options object that overrides RegExp.prototype
+  methods via __proto__, bypassing the expression sanitizer. Covers both direct expression
+  API calls and Vega spec submissions with malicious signals.update payloads.
+logsource:
+  category: webserver
+detection:
+  selection_proto_replace_expr:
+    cs-body|re: (?i)"expression"\s*:\s*"[^"]*replace\s*\([^)]*__proto__
+  selection_proto_replace_body:
+    cs-body|re: (?i)replace\s*\([^)]*\{[^}]*__proto__[^}]*constructor\.prototype
+  selection_vega_spec_proto:
+    cs-body|re: (?i)vega\.github\.io/schema/vega[^"]*"[^}]*__proto__
+  selection_vega_signals_proto:
+    cs-body|re: (?i)"signals"\s*:\s*\[[^\]]*"update"\s*:\s*"[^"]*__proto__
+  selection_proto_exec_bypass:
+    cs-body|re: (?i)__proto__[^}]*exec\s*:\s*function
+  selection_proto_constructor_chain:
+    cs-body|re: (?i)__proto__[^}]*/[a-z]/\.constructor\.prototype
+  condition: selection_proto_replace_expr or selection_proto_replace_body or selection_vega_spec_proto
+    or selection_vega_signals_proto or selection_proto_exec_bypass or selection_proto_constructor_chain
+falsepositives:
+- Legitimate Vega visualisation applications using replace() with complex options
+  objects
+- Security scanners probing Vega expression endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cwe.87
+- cve.2025-27793
+source: generated
+quality: 1.0

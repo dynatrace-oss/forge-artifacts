@@ -1,0 +1,126 @@
+package: io.dataease:dataease
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - "Do not mask mvn errors with '|| true' on dependency:go-offline \u2014 let CI\
+    \ fail and show root cause"
+  - If project is multi-module, copy all pom.xml files not just root pom to resolve
+    submodule dependency builds
+  - COPY --from=build /app/target/*.jar /app.jar will fail if multiple jars produced;
+    copy to a dir or use exact filename
+  - Set a deterministic artifact name (mvn -DfinalName=app) so runtime COPY path is
+    predictable
+  - Keep build and runtime Java major versions identical (here both must be Java 17)
+  - Cache dependencies by copying pom.xml and running mvn dependency:go-offline, but
+    don't suppress its failures
+  - Large Maven builds can OOM in Docker; set MAVEN_OPTS (heap) in the build stage
+    to avoid OOM kills
+  - Network timeouts downloading Maven artifacts cause Docker build flakiness; configure
+    Maven mirrors or retries
+  - Wildcards in COPY can match sources/javadoc jars; filter for the actual runtime
+    jar (exclude classifiers)
+  - Run mvn package after copying full source tree to ensure the expected artifact
+    lands in target/
+  - If build produces shaded/fat jar, reference the exact shaded artifact name rather
+    than generic *.jar
+  - Verify final artifact name with 'mvn help:evaluate -Dexpression=project.build.finalName'
+    before Docker COPY
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - jdbc_url_injection
+  - extraParams_injection
+  - socketFactory_parameter_injection
+  - fake_pg_server_connection
+  - ClassPathXmlApplicationContext_ssrf_attempt
+  - loggerFile_write_attempt
+  - build_url_endpoint_confirmation
+  - PostgreSQL JDBC parameter injection via extraParams
+  - loggerFile arbitrary file write
+  - socketFactory class instantiation attempts
+  - Information disclosure via error messages
+  - Stack trace analysis for sensitive data exfiltration
+  failed_techniques: []
+  payload_hints:
+  - dtCookie=v_4_srv_ is set on every request
+  - Multiple POST requests accepted with same cookie
+  - Hostname and /etc/hosts readable by exploit script
+  - Postgresql jar files found on system via find command
+  - Unauthenticated endpoints accept repeated automated POSTs; no CSRF or rate-limiting
+    observed
+  - HTTP 200 is returned for failed backend JDBC connects; use response body or timing
+    to detect success
+  - "Error messages leak attempted class names and absolute file paths\u2014use them\
+    \ to enumerate classpath jars"
+  - Discover jar filenames on disk and derive full class names to force classloader
+    resolution via JDBC params
+  - Write a jar/class into an app-writable path, then trigger JDBC-driven class load
+    to execute code
+  - Connection config accepts appended key=value pairs; URL-encode payloads to keep
+    separators intact
+  - "Failed class instantiation stack traces are echoed in HTTP bodies\u2014use them\
+    \ to confirm loader attempts"
+  - Logger-target write accepts absolute paths; drop jars or marker files in app-owned
+    dirs for later load
+  - Chain log-file write then JDBC-driven class resolution to escalate from file write
+    to code execution
+  - Automate multi-stage attacks reusing the same cookie; session state isn't enforced
+    between steps
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47074 JDBC socketFactory Spring Context Injection (Unsafe Deserialization)\n\
+    id: a3f7c821-4d9e-4b2a-8e1f-d06c3a5b9e72\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects exploitation of CVE-2024-47074 \u2014 unsafe deserialization\
+    \ via JDBC connection\n  string injection. Attackers POST a JSON body containing\
+    \ extraParams with\n  socketFactory=org.springframework.context.support.ClassPathXmlApplicationContext\n\
+    \  and socketFactoryArg pointing to a remote Spring beans XML, triggering remote\
+    \ code\n  execution via ClassPathXmlApplicationContext instantiation.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_socket_factory:\n    cs-body|re:\
+    \ '(?i)socketFactory\\s*=\\s*org\\.springframework\\.context\\.support\\.(ClassPathXml|FileSystem)ApplicationContext'\n\
+    \  selection_socket_factory_arg_remote:\n    cs-body|re: '(?i)socketFactoryArg\\\
+    s*=\\s*https?://'\n  selection_extra_params:\n    cs-body|contains:\n      - 'extraParams'\n\
+    \      - 'socketFactory'\n  condition: selection_socket_factory or (selection_socket_factory_arg_remote\
+    \ and selection_extra_params)\nfalsepositives:\n  - Legitimate Spring application\
+    \ context loading via JDBC (extremely rare in production)\ntags:\n  - attack.execution\n\
+    \  - attack.t1059\n  - attack.t1190\n  - cwe.502\n  - cve.2024-47074\nreferences:\n\
+    \  - https://nvd.nist.gov/vuln/detail/CVE-2024-47074"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"FORGE CVE-2024-47074
+    JDBC Spring ClassPathXmlApplicationContext Injection RCE"; flow:to_server,established;
+    content:"extraParams"; http_client_body; nocase; content:"socketFactory"; http_client_body;
+    nocase; pcre:"/socketFactory\s*=\s*org\.springframework\.context\.support\.(ClassPathXml|FileSystem)ApplicationContext/Pi";
+    classtype:web-application-attack; sid:9019560; rev:1; reference:cve,2024-47074;
+    reference:cwe,502;)
+  - "title: JDBC Deserialization Attack via socketFactory Parameter\nid: 435ebb73-691b-5c50-afa7-f908e9763d61\n\
+    status: experimental\nlevel: critical\ndescription: Detects JDBC connection string\
+    \ manipulation with malicious socketFactory parameters indicating deserialization\
+    \ attack attempts\nlogsource:\n    category: webserver\ndetection:\n    selection_jdbc:\n\
+    \        cs-body|contains: 'socketFactory'\n    selection_gadget:\n        cs-body|re:\
+    \ '(?i)(socketFactory=|socketFactoryArg=).*\\.(class|jar|LibPQFactory)'\n    condition:\
+    \ selection_jdbc and selection_gadget\nfalsepositives:\n    - Legitimate JDBC\
+    \ connections with custom socket factories\ntags:\n    - attack.execution\n  \
+    \  - attack.initial_access\n    - cwe.502\n    - cve.CVE-2024-47074"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"JDBC Deserialization
+    via socketFactory Parameter Injection"; flow:to_server,established; content:"socketFactory";
+    http_client_body; pcre:"/socketFactory(Arg)?=.*\.(class|jar|LibPQFactory)/Pi";
+    classtype:web-application-attack; sid:9019560; rev:1; reference:cwe,502; reference:cve,CVE-2024-47074;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47074
+  level: 3
+  techniques:
+  - PostgreSQL JDBC parameter injection via extraParams
+  - loggerFile arbitrary file write
+  - socketFactory class instantiation attempts
+  - Information disclosure via error messages
+  - Stack trace analysis for sensitive data exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:18:07.387960'

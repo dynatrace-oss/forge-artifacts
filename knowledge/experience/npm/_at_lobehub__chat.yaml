@@ -1,0 +1,33 @@
+package: '@lobehub/chat'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: @lobehub/chat. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | bu"
+  - "MISSING VULNERABLE PACKAGE \u2014 '@lobehub/chat' is not declared in package.json\
+    \ dependencies. You MUST add it and require/import it in your application code.\
+    \ | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-32965
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T10:03:58.412100'

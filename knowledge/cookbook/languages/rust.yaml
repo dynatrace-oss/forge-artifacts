@@ -1,0 +1,92 @@
+language: Rust
+cwe_category: ''
+tips:
+- id: auto-001
+  phase: generation
+  tip: Ensure the Rust version in the Dockerfile matches or exceeds the required version
+    by dependencies, and consider using a version manager like rustup to simplify
+    version management.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: Implement a retry mechanism for downloading dependencies in Docker builds to
+    handle transient network issues.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: Validate the Cargo.toml manifest for syntax errors and ensure it is correctly
+    formatted before attempting a Docker build.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: Verify that all dependencies, including transitive ones required for the vulnerable
+    functionality, are correctly declared in Cargo.toml.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: Pin dependency versions in Cargo.toml to avoid unexpected breaks due to upstream
+    updates.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: Check that the required vulnerable package is correctly declared in Cargo.toml
+    with the correct version.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: When generating a vulnerable Rust application for CWE-378, ensure that all
+    required vulnerable dependencies are correctly declared in Cargo.toml with the
+    correct version before attempting a build.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: Ensure custom build commands in build.rs are correctly implemented and compatible
+    with the Docker build environment.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: Verify that the methods and functions used in the code are compatible with
+    the versions of the dependencies declared in Cargo.toml.
+  confirmed: 1
+- id: auto-010
+  phase: generation
+  tip: Ensure the Rust compiler version in the Dockerfile is set to 'nightly' if the
+    application uses unstable features.
+  confirmed: 1
+- id: auto-011
+  phase: generation
+  tip: Ensure Docker has a stable internet connection to download base images and
+    dependencies.
+  confirmed: 1
+- id: auto-012
+  phase: generation
+  tip: Implement a timeout or retry mechanism for Cargo downloads in Docker builds
+    to mitigate transient network failures.
+  confirmed: 1
+- id: auto-013
+  phase: generation
+  tip: When a dependency requires a newer Rust version, either update the Rust version
+    in the Dockerfile or choose a compatible version of the dependency that matches
+    the current Rust version, and consider specifying the Rust version in Cargo.toml
+    using the 'rust-version' field.
+  confirmed: 1
+- id: auto-014
+  phase: generation
+  tip: Increase the timeout for Cargo builds in Docker to prevent command timeouts
+    during dependency downloads.
+  confirmed: 1
+- id: auto-015
+  phase: generation
+  tip: Check the Cargo registry index for availability and accessibility issues if
+    Cargo fails to parse the manifest.
+  confirmed: 1
+- id: auto-016
+  phase: generation
+  tip: Check the integrity of the Cargo registry index and ensure it's not corrupted
+    or outdated, as it may cause manifest parsing failures during Docker builds.
+  confirmed: 1
+- id: auto-017
+  phase: generation
+  tip: Ensure apt-utils is installed in the Dockerfile before running apt-get install
+    commands that require configuration.
+  confirmed: 1

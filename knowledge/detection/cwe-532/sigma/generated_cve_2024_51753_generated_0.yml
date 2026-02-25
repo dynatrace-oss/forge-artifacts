@@ -1,0 +1,31 @@
+title: CVE-2024-51753 Sensitive Token Exposure in HTTP Request Body (CWE-532)
+id: 9bc6c090-6233-5585-88e0-5dd99f70478f
+status: experimental
+level: high
+description: 'Detects HTTP POST requests that transmit sensitive authentication tokens
+  (accessToken, refreshToken, JWT bearer tokens) in plaintext request bodies, potentially
+  exposing them to application logs. Relevant to CVE-2024-51753 and CWE-532 (Insertion
+  of Sensitive Information into Log File).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+  selection_token_body:
+    cs-body|re: (?i)(accessToken|refreshToken|access_token|refresh_token|bearerToken|bearer_token|id_token|auth_token)\s*[":=]\s*["\x27]?[A-Za-z0-9\-_\.]{20,}
+  selection_debug_flag:
+    cs-body|contains: '"debug"'
+  condition: selection_method and (selection_token_body or selection_debug_flag)
+falsepositives:
+- Legitimate OAuth2 token refresh endpoints over secured internal channels
+- Automated provisioning or integration scripts transmitting tokens to trusted APIs
+tags:
+- attack.credential_access
+- attack.t1552
+- attack.t1552.001
+- cwe.532
+- cve.2024-51753
+source: generated
+quality: 1.0

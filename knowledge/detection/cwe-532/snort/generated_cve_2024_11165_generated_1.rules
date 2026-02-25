@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-11165-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-11165 CWE-532 SAS Token Exposure via Backup Config API"; flow:to_server,established; content:"GET"; http_method; pcre:"/\/(?:api\/)?backup[s]?(?:\/config[s]?|\/setting[s]?|\/list|\/status)?(?:\/|\?|$)/Ui"; pcre:"/(?:sas[_-]?token|sig=|sv=|se=|sp=|sr=|location=|connection[_-]?string)[^&\s]{8,}/Ui"; classtype:policy-violation; sid:9045008; rev:1;)

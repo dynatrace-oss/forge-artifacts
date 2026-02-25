@@ -1,0 +1,42 @@
+title: CVE-2024-41811 CSRF State-Changing POST Without Token
+id: b6fda046-11d5-5c59-8509-d339789bcb02
+status: experimental
+level: high
+description: 'Detects Cross-Site Request Forgery (CSRF) exploitation matching CVE-2024-41811.
+  A forged POST request is submitted to a state-changing endpoint without any recognizable
+  CSRF token in the request body or headers. The application (PHP-based) processes
+  the action and returns a JSON confirmation, indicating the CSRF protection is absent
+  or bypassable. Matches CWE-352 pattern.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+  selection_action:
+    cs-body|re: action=[a-zA-Z0-9_]+
+  filter_csrf_body:
+    cs-body|contains:
+    - csrf_token
+    - _token
+    - csrfmiddlewaretoken
+    - authenticity_token
+  filter_csrf_header:
+    cs-headers|contains:
+    - X-CSRF-Token
+    - X-CSRFToken
+    - X-Requested-With
+  condition: (selection_method and selection_action) and not (filter_csrf_body or
+    filter_csrf_header)
+falsepositives:
+- API endpoints using Bearer/JWT token authentication instead of CSRF tokens
+- Legitimate AJAX requests with custom anti-CSRF headers not listed in filter
+- Internal service-to-service calls without browser-based CSRF requirements
+tags:
+- attack.initial_access
+- attack.t1189
+- cwe.352
+- cve.2024-41811
+source: generated
+quality: 1.0

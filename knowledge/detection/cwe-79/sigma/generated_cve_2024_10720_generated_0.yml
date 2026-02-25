@@ -1,0 +1,51 @@
+title: CVE-2024-10720 Stored XSS via tname/tdescription Parameters in PHP Application
+id: e66468ef-d6e1-59bb-9a35-280ded034123
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-10720, a stored Cross-Site Scripting
+  vulnerability in a PHP/8.1 application. Attackers POST unsanitised HTML/JavaScript
+  payloads into the ''tname'' and/or ''tdescription'' form parameters. Script tags,
+  HTML event handlers (onerror, onload, etc.), and javascript: URIs are stored and
+  later rendered unescaped in HTML responses, enabling cookie exfiltration and arbitrary
+  JavaScript execution. Covers raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_tname_script_tag:
+    cs-body|re: (?i)(^|&)tname=[^&]*(%3C|<)\s*script[\s>]
+  selection_tname_event_handler:
+    cs-body|re: (?i)(^|&)tname=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_tname_javascript_uri:
+    cs-body|re: (?i)(^|&)tname=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_tname_cookie_exfil:
+    cs-body|re: (?i)(^|&)tname=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_tdescription_script_tag:
+    cs-body|re: (?i)(^|&)tdescription=[^&]*(%3C|<)\s*script[\s>]
+  selection_tdescription_event_handler:
+    cs-body|re: (?i)(^|&)tdescription=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_tdescription_javascript_uri:
+    cs-body|re: (?i)(^|&)tdescription=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_tdescription_cookie_exfil:
+    cs-body|re: (?i)(^|&)tdescription=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_tdescription_encoded_xss:
+    cs-body|re: (?i)(^|&)tdescription=[^&]*(%3Cscript|%3C[^%]*%20on\w+%3D)
+  condition: 'selection_tname_script_tag or selection_tname_event_handler or selection_tname_javascript_uri
+    or selection_tname_cookie_exfil or selection_tdescription_script_tag or selection_tdescription_event_handler
+    or selection_tdescription_javascript_uri or selection_tdescription_cookie_exfil
+    or selection_tdescription_encoded_xss
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in name/description
+  fields
+- Security scanners performing XSS probing against PHP application endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-10720
+source: generated
+quality: 1.0

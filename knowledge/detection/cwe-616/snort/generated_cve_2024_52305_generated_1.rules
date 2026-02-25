@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52305-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52305 Stored XSS SVG Upload with Embedded Script"; flow:to_server,established; content:"POST"; http_method; content:".svg"; http_uri; pcre:"/(?:upload|avatar|profile|image|photo)/Ui"; file_data; pcre:"/<(?:script|on\w+\s*=)[^>]*>/i"; classtype:web-application-attack; sid:9059799; rev:1;)

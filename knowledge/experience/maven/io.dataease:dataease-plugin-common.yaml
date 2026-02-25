@@ -1,0 +1,111 @@
+package: io.dataease:dataease-plugin-common
+ecosystem: maven
+cve_count: 2
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use maven:3.9-eclipse-temurin-17 for builds requiring Java 17
+  - Install curl in maven image if needed for build scripts
+  - Stub missing dependencies with 'mvn install' for offline builds
+  - Run 'mvn dependency:go-offline' before copying src/ to optimize layer caching
+  - Stub non-Maven dependencies with javac and jar
+  - Use 'mvn install:install-file' for local jar installation
+  - Compile stub classes before 'mvn dependency:go-offline'
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - jdbc_url_injection_via_host_parameter
+  - rogue_mysql_server_file_read_attempt
+  - allowLoadLocalInfile_injection
+  - autoDeserialize_queryInterceptors_injection
+  failed_techniques: []
+  payload_hints:
+  - POST requests to /api/datasource/validate are vulnerable to command execution
+  - dtCookie is set with 'v_4_srv_' value for both GET and POST requests
+  - Java is available on the target system, potentially allowing deserialization attacks
+  - curl is available on the target system for potential data exfiltration
+  - Target URL's /api/d endpoint is accessible without authentication
+  - /api/d endpoint is unauthenticated
+  - dtCookie is consistently set to 'v_4_srv_'
+  - jdbc URL injection via host parameter is effective
+  - Rogue MySQL server can be used for file read attempts
+  - allowLoadLocalInfile injection is a viable technique
+  - autoDeserialize queryInterceptors injection is successful
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47074 Unsafe Deserialization via JDBC socketFactory Parameter\n\
+    id: 435ebb73-691b-5c50-afa7-f908e9763d61\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects exploitation of CVE-2024-47074 \u2014 unsafe Java deserialization\
+    \ triggered via\n  JDBC connection parameters. Attackers inject a malicious socketFactory\
+    \ class\n  (e.g., ClassPathXmlApplicationContext) with a remote XML payload URL\
+    \ into the\n  extraParams field of a database connection request, causing RCE\
+    \ via Spring gadget chains.\nlogsource:\n  category: webserver\ndetection:\n \
+    \ selection_socket_factory:\n    cs-body|re: '(?i)socketFactory\\s*=\\s*[^\\s&\"\
+    ]*(?:ClassPathXmlApplicationContext|FileSystemXmlApplicationContext|XmlWebApplicationContext|AnnotationConfigApplicationContext)'\n\
+    \  selection_remote_payload:\n    cs-body|re: '(?i)socketFactoryArg\\s*=\\s*https?://'\n\
+    \  selection_extra_params_injection:\n    cs-body|contains:\n      - 'extraParams'\n\
+    \    cs-body|re: '(?i)socketFactory\\s*='\n  condition: selection_socket_factory\
+    \ or selection_remote_payload or selection_extra_params_injection\nfalsepositives:\n\
+    \  - Legitimate JDBC connection configuration endpoints (rare in external-facing\
+    \ APIs)\n  - Internal tooling that passes socketFactory parameters over HTTP\n\
+    tags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n  - cwe.502\n\
+    \  - cve.2024-47074"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47074
+    JDBC socketFactory Spring RCE Attempt"; flow:to_server,established; content:"socketFactory=";
+    http_client_body; nocase; pcre:"/socketFactory\s*=\s*[^\s&\"]*(?:ClassPathXmlApplicationContext|FileSystemXmlApplicationContext|XmlWebApplicationContext)/Pi";
+    classtype:web-application-attack; sid:9019560; rev:1; reference:cve,2024-47074;
+    reference:cwe,502;)
+  - "title: CVE-2024-55953 JDBC Connection String Injection via Datasource Validate\
+    \ Endpoint\nid: 99d388ee-2b2d-5670-9625-1eb63486966c\nstatus: experimental\nlevel:\
+    \ critical\ndescription: >\n  Detects exploitation of CVE-2024-55953 \u2014 a\
+    \ JDBC connection string injection vulnerability\n  in a datasource validation\
+    \ endpoint. Attackers supply a crafted JDBC URL containing\n  dangerous parameters\
+    \ (autoDeserialize=true, queryInterceptors pointing to\n  ServerStatusDiffInterceptor)\
+    \ that cause the server to connect to an attacker-controlled\n  MySQL server and\
+    \ trigger Java deserialization of arbitrary objects.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains: '/datasource/validate'\n\
+    \  selection_jdbc_injection:\n    cs-body|re: '(?i)jdbc:[a-z0-9+\\-]+://[^\"''&\\\
+    s]*(?:autoDeserialize\\s*=\\s*true|queryInterceptors\\s*=\\s*[^\"''&\\s]*ServerStatus|allowUrlInLocalInfile\\\
+    s*=\\s*true|autoReconnect\\s*=\\s*true)'\n  selection_jdbc_rogue_host:\n    cs-body|re:\
+    \ '(?i)\"host\"\\s*:\\s*\"[^\"]*\\.(ngrok|burp|attacker|evil|rogue|pwn|hack)[^\"\
+    ]*\"'\n  selection_jdbc_suspicious_params:\n    cs-body|re: '(?i)jdbc:[a-z0-9+\\\
+    -]+://[^\"''&\\s]*(?:characterEncoding|useSSL|requireSSL|verifyServerCertificate)\\\
+    s*=\\s*[^\"''&\\s]*(?:autoDeserialize|queryInterceptors|allowUrlInLocalInfile)'\n\
+    \  condition: selection_endpoint or (selection_jdbc_injection) or (selection_jdbc_rogue_host\
+    \ and selection_jdbc_suspicious_params)\nfalsepositives:\n  - Legitimate datasource\
+    \ configuration with unusual but benign JDBC parameters\n  - Internal database\
+    \ migration tooling\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1059\n\
+    \  - cwe.89\n  - cve.2024-55953\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-55953"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-55953 JDBC
+    Connection String Injection via Datasource Validate Endpoint"; flow:to_server,established;
+    content:"/datasource/validate"; http_uri; content:"jdbc:"; http_client_body; pcre:"/jdbc:[a-z0-9+\-]+:\/\/[^\x22\x27&\s]*(?:autoDeserialize\s*=\s*true|queryInterceptors\s*=[^\x22\x27&\s]*ServerStatus(?:Diff)?Interceptor|allowUrlInLocalInfile\s*=\s*true)/Pi";
+    classtype:web-application-attack; sid:9064823; rev:1; reference:cve,2024-55953;
+    reference:cwe,89;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47074
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T12:53:38.646482'
+- cve_id: CVE-2024-55953
+  level: 2
+  techniques:
+  - jdbc_url_injection_via_host_parameter
+  - rogue_mysql_server_file_read_attempt
+  - allowLoadLocalInfile_injection
+  - autoDeserialize_queryInterceptors_injection
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T13:09:50.559851'

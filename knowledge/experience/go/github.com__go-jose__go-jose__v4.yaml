@@ -1,0 +1,25 @@
+package: github.com/go-jose/go-jose/v4
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-27144
+  level: 0
+  techniques: []
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:38:16.082054'

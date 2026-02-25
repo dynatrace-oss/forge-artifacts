@@ -1,0 +1,38 @@
+title: CVE-2024-51757 happy-dom SyncFetch Template Literal Code Injection
+id: fdb461e0-5d51-5278-bc71-04984f5b916e
+status: experimental
+level: critical
+description: Detects exploitation of CVE-2024-51757, a server-side code injection
+  vulnerability in happy-dom's SyncFetchScriptBuilder. Attackers supply a URL containing
+  backtick template literal expressions (e.g. `+require('child_process').execSync('cmd')+`)
+  that are evaluated as JavaScript by the Node.js runtime, achieving arbitrary command
+  execution. Covers CWE-94 (code injection) and CWE-79 (XSS via template literal escape)
+  attack vectors.
+logsource:
+  category: webserver
+detection:
+  selection_template_exec_uri:
+    cs-uri-query|re: (?i)`[^`]*\+?\s*(require\s*\(|eval\s*\(|Function\s*\(|process\.binding|execSync|spawnSync|child_process)
+  selection_template_exec_body:
+    cs-body|re: (?i)`[^`]*\+?\s*(require\s*\(|eval\s*\(|Function\s*\(|process\.binding|execSync|spawnSync|child_process)
+  selection_url_param_template_uri:
+    cs-uri-query|re: (?i)(url|href|src|link|fetch|endpoint)=[^&]*`[^`]*\$\{[^}]*(require|process|eval|exec)
+  selection_url_param_template_body:
+    cs-body|re: (?i)(url|href|src|link|fetch|endpoint)=[^&]*`[^`]*\$\{[^}]*(require|process|eval|exec)
+  condition: selection_template_exec_uri or selection_template_exec_body or selection_url_param_template_uri
+    or selection_url_param_template_body
+falsepositives:
+- Legitimate Node.js code submitted via developer tools or code editor APIs
+- Security scanners probing Node.js template literal injection
+tags:
+- attack.execution
+- attack.initial_access
+- attack.t1059.007
+- attack.t1190
+- cve.CVE-2024-51757
+- cwe.94
+- cwe.79
+references:
+- https://github.com/capricorn86/happy-dom/security/advisories
+source: generated
+quality: 1.0

@@ -1,0 +1,128 @@
+package: megabot
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - MEGABOT
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'megabot' is not declared in requirements.txt\
+    \ or pyproject.toml. You MUST add it as a dependency and import/use it in your\
+    \ code. | build=False deploy=False health=False"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: pydantic. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=F"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Python eval() injection via GET /math?expression= parameter
+  - Python eval() injection via POST /math JSON body
+  - OS command execution via __import__('os').popen()
+  - Arbitrary file read via open() in eval context
+  - Environment variable dumping via os.environ
+  - System enumeration (id, whoami, /etc/passwd, ls -la)
+  - Python eval() injection via /math endpoint
+  - os.popen() shell command execution
+  - File read via open() in eval context
+  - Environment variable exfiltration
+  - Arbitrary file write via eval
+  - eval() injection via /math endpoint
+  - Python __import__('os').getpid() for RCE confirmation
+  - File read via open() to exfiltrate secrets.ini
+  - OS command execution via os.popen() as root
+  - File write to /tmp for persistence demonstration
+  - /etc/shadow read confirming root access
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential Python framework
+  - GET /math and POST /math share same eval() vulnerability
+  - __import__('os').popen() allows OS command execution in eval context
+  - open() function accessible within eval() for file reads
+  - os.environ available for environment variable enumeration
+  - /math endpoint vulnerable to eval() injection via GET/POST
+  - Use __import__('os').popen() for OS command execution in eval context
+  - open() in eval context allows arbitrary file reads
+  - os.environ accessible for environment variable enumeration
+  - Arbitrary file write possible via eval() injection
+  - /math endpoint vulnerable to eval() via GET/POST params
+  - Use __import__('os').popen() for RCE in eval context
+  - open() in eval() allows file reads like secrets.ini
+  - Werkzeug/3.1.8 indicates Python framework, likely Flask
+  - File write to /tmp possible via eval() injection
+  - /etc/shadow readable after gaining root via os.popen()
+detection:
+  effective_rule_patterns:
+  - "title: Python Eval Injection via Expression Parameter (CVE-2024-43404)\nid: d3067513-dd1c-5a7e-aff8-9da663ed1807\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects Python eval/exec\
+    \ injection attempts targeting web endpoints that accept\n  an \"expression\"\
+    \ parameter. Attackers supply Python built-in functions such as\n  __import__,\
+    \ __builtins__, open(), popen(), or subprocess to achieve remote code\n  execution\
+    \ or sensitive file disclosure. Covers CVE-2024-43404 and similar\n  server-side\
+    \ eval injection vulnerabilities (CWE-95).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_field:\n    cs-body|contains: '\"expression\"'\n  selection_python_builtins:\n\
+    \    cs-body|re: '(?i)(__import__|__builtins__|__class__|__subclasses__|__globals__|__mro__)'\n\
+    \  selection_dangerous_calls:\n    cs-body|re: '(?i)(eval\\s*\\(|exec\\s*\\(|compile\\\
+    s*\\(|open\\s*\\(|popen\\s*\\(|subprocess|os\\.system|importlib)'\n  condition:\
+    \ selection_field and (selection_python_builtins or selection_dangerous_calls)\n\
+    falsepositives:\n  - Legitimate expression evaluation endpoints with strict input\
+    \ validation\n  - Unit tests or developer tooling that POST Python expressions\n\
+    tags:\n  - attack.execution\n  - attack.t1059.006\n  - cwe.95\n  - cve.2024-43404"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43404
+    Python Eval Injection via Expression Parameter"; flow:to_server,established; content:"expression";
+    http_client_body; pcre:"/\"expression\"\s*:\s*\"[^\"]*(__ import__|__builtins__|__class__|__subclasses__|__globals__|eval\s*\(|exec\s*\(|open\s*\(|popen\s*\(|subprocess|os\.system)/Pi";
+    classtype:web-application-attack; sid:9060372; rev:1;)
+  - "title: Python Eval Injection via Expression API - CVE-2024-43404\nid: d3067513-dd1c-5a7e-aff8-9da663ed1807\n\
+    status: experimental\nlevel: critical\ndescription: Detects Python eval/exec injection\
+    \ attempts via an expression evaluation API endpoint. Attackers submit Python\
+    \ code constructs such as __import__, open(), os.popen(), or environment access\
+    \ to achieve remote code execution (CWE-95).\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_import:\n        cs-body|re: '(?i)__import__\\s*\\('\n\
+    \    selection_builtins:\n        cs-body|re: '(?i)(os\\.(popen|system|execv|execve|spawn)|subprocess\\\
+    .(Popen|call|run|check_output))'\n    selection_file_read:\n        cs-body|re:\
+    \ '(?i)open\\s*\\([\\'\"]\\/?(etc|proc|app|home|root|var|tmp)'\n    selection_env:\n\
+    \        cs-body|re: '(?i)(os\\.environ|getenv\\s*\\(|__builtins__|__globals__|__class__)'\n\
+    \    condition: selection_import or selection_builtins or selection_file_read\
+    \ or selection_env\nfalsepositives:\n    - Legitimate Python expression evaluation\
+    \ services with strict sandboxing\n    - Unit test frameworks submitting code\
+    \ snippets\ntags:\n    - attack.execution\n    - attack.t1059.006\n    - cwe.95\n\
+    \    - cve.2024-43404"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43404
+    Python Eval Injection Attempt"; flow:to_server,established; content:"expression";
+    http_client_body; pcre:"/\"expression\"\s*:\s*\"[^\"]*(__ import__|os\.(popen|system|execv|environ)|subprocess\.(Popen|call|run)|open\s*\([\x27\x22]\x2f?(etc|proc|app|root|home)|__builtins__|__globals__|__class__)/Pi";
+    classtype:web-application-attack; sid:9060372; rev:1;)
+  - "title: CVE-2024-43404 Python Eval/Expression Injection Attempt\nid: d3067513-dd1c-5a7e-aff8-9da663ed1807\n\
+    status: experimental\nlevel: critical\ndescription: Detects Python eval/expression\
+    \ injection attempts via the expression parameter. Attackers submit Python code\
+    \ constructs such as __import__, os.popen, open(), or __builtins__ to achieve\
+    \ remote code execution or sensitive file disclosure (CWE-95).\nlogsource:\n \
+    \   category: webserver\ndetection:\n    selection_field:\n        cs-body|contains:\
+    \ '\"expression\"'\n    selection_patterns:\n        cs-body|re: '(?i)(__import__|__builtins__|__globals__|__class__|os\\\
+    .(popen|system|execv|environ)|subprocess\\.(Popen|call|run)|open\\s*\\([\\x27\\\
+    x22]\\s*\\/?(etc|proc|app|root|home|var)|eval\\s*\\(|exec\\s*\\()'\n    condition:\
+    \ selection_field and selection_patterns\nfalsepositives:\n    - Legitimate mathematical\
+    \ or safe expression evaluators that do not expose Python builtins\ntags:\n  \
+    \  - attack.execution\n    - attack.t1059.006\n    - cwe.95\n    - cve.2024-43404"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43404
+    Python Eval Injection via Expression Parameter"; flow:to_server,established; content:"expression";
+    http_client_body; pcre:"/\"expression\"\s*:\s*\"[^\"]*(__ import__|__builtins__|__globals__|__class__|os\.(popen|system|execv|environ)|subprocess\.(Popen|call|run)|open\s*\([\x27\x22]\s*\/?(etc|proc|app|root|home|var)|eval\s*\(|exec\s*\()/Pi";
+    classtype:web-application-attack; sid:9060372; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43404
+  level: 3
+  techniques:
+  - eval() injection via /math endpoint
+  - Python __import__('os').getpid() for RCE confirmation
+  - File read via open() to exfiltrate secrets.ini
+  - OS command execution via os.popen() as root
+  - File write to /tmp for persistence demonstration
+  - /etc/shadow read confirming root access
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-23T17:01:27.634210'

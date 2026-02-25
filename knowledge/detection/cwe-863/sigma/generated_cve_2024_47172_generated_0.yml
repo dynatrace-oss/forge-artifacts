@@ -1,0 +1,29 @@
+title: CVE-2024-47172 CVAT Incorrect Authorization Bypass via API
+id: 335c8197-ead2-552d-8e07-b29d376b9e23
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-47172 in CVAT (Computer Vision Annotation
+  Tool), where an attacker bypasses authorization checks (CWE-863) by sending PATCH
+  requests with empty or minimal bodies to restricted API endpoints (projects, tasks,
+  jobs, memberships, organizations) to access or modify resources without proper permission.
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: PATCH
+    cs-uri-stem|re: (?i)/api/(projects|tasks|jobs|memberships|organizations)/\d+
+  selection_body:
+    cs-body|re: ^\s*\{\s*\}\s*$
+  selection_success:
+    sc-status: 200
+  condition: selection_method and selection_body and selection_success
+falsepositives:
+- Legitimate CVAT API clients sending empty PATCH requests for no-op updates
+- Authorized automation scripts interacting with CVAT REST API
+tags:
+- attack.privilege_escalation
+- attack.t1078
+- cwe.863
+- cve.2024-47172
+source: generated
+quality: 1.0

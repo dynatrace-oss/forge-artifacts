@@ -1,0 +1,44 @@
+title: SSRF via LLM Proxy Base URL Parameter - CVE-2024-6587
+id: aea4b047-f4b3-5f9c-9cf9-1890dc0df1f7
+status: experimental
+level: high
+description: 'Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-6587.
+  Attackers supply internal/loopback addresses or dangerous URI schemes in the ''api_base''
+  or ''base_url'' JSON body fields of LLM proxy API requests (e.g., LiteLLM). The
+  application forwards the LLM completion request to the attacker-controlled internal
+  URL, enabling access to internal services and sensitive configuration files.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_api_base_loopback:
+    cs-body|re: '"api_base"\s*:\s*"https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)'
+  selection_base_url_loopback:
+    cs-body|re: '"base_url"\s*:\s*"https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)'
+  selection_api_base_private:
+    cs-body|re: '"api_base"\s*:\s*"https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)'
+  selection_base_url_private:
+    cs-body|re: '"base_url"\s*:\s*"https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)'
+  selection_api_base_metadata:
+    cs-body|re: '"api_base"\s*:\s*"https?://(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)'
+  selection_base_url_metadata:
+    cs-body|re: '"base_url"\s*:\s*"https?://(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)'
+  selection_dangerous_scheme:
+    cs-body|re: '"(api_base|base_url)"\s*:\s*"(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'
+  condition: 'selection_api_base_loopback or selection_base_url_loopback or selection_api_base_private
+    or selection_base_url_private or selection_api_base_metadata or selection_base_url_metadata
+    or selection_dangerous_scheme
+
+    '
+falsepositives:
+- Legitimate LLM proxy configurations pointing to internal model-serving endpoints
+- Developer testing environments with internal base URLs
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2024-6587
+- cwe.918
+source: generated
+quality: 1.0

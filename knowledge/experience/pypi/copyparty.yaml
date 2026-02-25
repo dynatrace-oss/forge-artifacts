@@ -1,0 +1,76 @@
+package: copyparty
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - copyparty
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - dom_based_xss_via_malicious_empty_filename
+  - vuln_demo_endpoint_exploitation
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27145 copyparty Filename XSS via innerHTML Sink (CWE-83/CWE-79)\n\
+    id: e59701a2-a551-5027-809a-daecfecb1397\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-27145, a stored/reflected Cross-Site\
+    \ Scripting\n  vulnerability in copyparty (versions <= 1.16.14). Attackers upload\
+    \ files whose\n  filenames contain HTML/JavaScript payloads (script tags, event\
+    \ handlers, javascript:\n  URIs). The filename is inserted unsanitised into a\
+    \ JavaScript string that is later\n  assigned to innerHTML, enabling arbitrary\
+    \ JavaScript execution. Covers raw and\n  URL-encoded variants in the upload filename\
+    \ parameter and URI path.\nlogsource:\n  category: webserver\ndetection:\n  selection_filename_script_tag:\n\
+    \    cs-uri|re: '(?i)(filename|name)=[^&\\s]*(%3C|<)\\s*script[\\s>%]'\n  selection_filename_event_handler:\n\
+    \    cs-uri|re: '(?i)(filename|name)=[^&\\s]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&\\\
+    s]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_filename_javascript_uri:\n    cs-uri|re: '(?i)(filename|name)=[^&\\\
+    s]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_path_script_tag:\n\
+    \    cs-uri-stem|re: '(?i)(%3C|<)\\s*script[\\s>%]'\n  selection_path_event_handler:\n\
+    \    cs-uri-stem|re: '(?i)(%3C|<)(img|svg|body|input|iframe)[^/]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_script_tag:\n    cs-body|re: '(?i)(filename|name)\\s*=\\\
+    s*[^;\\r\\n]*(%3C|<)\\s*script[\\s>%]'\n  selection_body_event_handler:\n    cs-body|re:\
+    \ '(?i)(filename|name)\\s*=\\s*[^;\\r\\n]*(img|svg|body|input|iframe)[^;\\r\\\
+    n]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_javascript_uri:\n    cs-body|re: '(?i)(filename|name)\\\
+    s*=\\s*[^;\\r\\n]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_body_cookie_exfil:\n    cs-body|re: '(?i)(filename|name)\\s*=\\s*[^;\\\
+    r\\n]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  condition: >\n    selection_filename_script_tag or selection_filename_event_handler\
+    \ or\n    selection_filename_javascript_uri or selection_path_script_tag or\n\
+    \    selection_path_event_handler or selection_body_script_tag or\n    selection_body_event_handler\
+    \ or selection_body_javascript_uri or\n    selection_body_cookie_exfil\nfalsepositives:\n\
+    \  - Legitimate file uploads with HTML-like characters in filenames from rich-text\
+    \ or code editors\n  - Security scanners performing XSS probing against copyparty\
+    \ or similar file-sharing endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.83\n  - cwe.79\n  - cve.2025-27145"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27145
+    copyparty Filename XSS via innerHTML Sink (CWE-83/CWE-79)"; flow:to_server,established;
+    pcre:"/(?:filename|name)\s*=\s*[^;\r\n]*(?:%3C|<)(?:script[\s>%]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^;\r\n]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9026609; rev:1; reference:cve,2025-27145;
+    reference:cwe,83; reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27145
+  level: 2
+  techniques:
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - dom_based_xss_via_malicious_empty_filename
+  - vuln_demo_endpoint_exploitation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:52:06.481786'

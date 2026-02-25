@@ -1,0 +1,32 @@
+title: CVE-2024-6781 Path Traversal via JSON RPC extra_file Parameter
+id: 1ec37e56-669c-5940-9304-8521f24af4d2
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-6781, a path traversal vulnerability
+  in a Werkzeug/Python web application. Attackers send POST requests with a JSON array
+  body containing traversal sequences or absolute paths in the third element of an
+  "extra_file" RPC-style call to read arbitrary files such as /etc/passwd, /proc/self/environ,
+  or application configuration files.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_extra_file_call:
+    cs-body|re: (?i)\[\s*"extra_file"\s*,\s*\d+
+  selection_traversal_path:
+    cs-body|re: (?i)(\.\.[/\\\\].*){2,}
+  selection_sensitive_target:
+    cs-body|re: (?i)(\/etc\/passwd|\/etc\/shadow|\/etc\/hosts|\/proc\/self\/|\/root\/|\/home\/[^"]+\.(env|ssh|bash_history)|secrets\.(ini|cfg|env|json|yml)|config\.(ini|json|yml|cfg)|\.env[^a-z]|database\.yml|settings\.py)
+  condition: selection_extra_file_call and (selection_traversal_path or selection_sensitive_target)
+falsepositives:
+- Legitimate RPC calls with controlled file path inputs in development environments
+- Authorized file inspection utilities using the extra_file API
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1083
+- cwe.22
+- cve.2024-6781
+source: generated
+quality: 1.0

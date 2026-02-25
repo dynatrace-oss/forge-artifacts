@@ -1,0 +1,24 @@
+title: Deserialization Gadget Execution
+id: forge-cwe502-app-001
+status: experimental
+level: critical
+description: Detects execution of known deserialization gadget chains
+logsource:
+  category: application
+detection:
+  selection:
+    log_message|contains:
+      - "java.lang.Runtime.exec"
+      - "ProcessBuilder.start"
+      - "__reduce__"
+      - "pickle.loads"
+      - "yaml.unsafe_load"
+      - "ysoserial"
+      - "CommonsCollections"
+  condition: selection
+falsepositives:
+  - Legitimate process execution in application
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.502

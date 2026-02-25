@@ -1,0 +1,14 @@
+language: C++
+cwe_category: ''
+tips:
+- id: auto-001
+  phase: generation
+  tip: Ensure that all required dependencies are declared in the project's manifest
+    file (e.g., requirements.txt or pyproject.toml) and are properly imported in the
+    source code.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: Verify that the Dockerfile is correctly configured and dependencies are properly
+    installed to avoid Docker build failures.
+  confirmed: 1

@@ -1,0 +1,67 @@
+package: next-forge
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - dotenv
+  - express
+  - next-forge
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 as base image for next-forge
+  - Install deps before copying source code
+  - Use --force flag with npm install for next-forge
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - cleartext_token_extraction_from_env_example_file
+  - api_endpoint_credential_dumping_via_/leak
+  - api_endpoint_credential_dumping_via_/secrets
+  - api_endpoint_credential_dumping_via_/config
+  - raw_env_file_retrieval_via_/env-example
+  failed_techniques: []
+  payload_hints:
+  - /leak, /secrets, and /config endpoints expose sensitive credentials
+  - 'x-powered-by: Express header indicates framework used'
+  - /env-example file contains cleartext tokens
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-23027 Cleartext Sensitive Data Exposure via Express API\nid:\
+    \ 270eab99-9726-5a9b-a84d-19ffbfe07905\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects cleartext exposure of sensitive credentials or secrets in JSON API responses\
+    \ from Express-based applications, indicative of CWE-312 (Cleartext Storage of\
+    \ Sensitive Information) as exploited in CVE-2025-23027. The application returns\
+    \ plaintext secrets, tokens, passwords, or API keys in HTTP JSON responses.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_express_json_response:\n\
+    \        cs-method: GET\n        sc-status: 200\n        sc-body|re: '(?i)\"(password|secret|api[_\\\
+    -]?key|token|private[_\\-]?key|access[_\\-]?key|auth[_\\-]?token|jwt[_\\-]?secret|db[_\\\
+    -]?pass(?:word)?|credentials?)\"\\s*:\\s*\"[^\"]{4,}'\n    selection_env_exposure:\n\
+    \        cs-uri|re: '(?i)(\\.env|\\.env\\.example|config|secrets|credentials)(\\\
+    .\\w+)?$'\n        sc-status: 200\n    condition: selection_express_json_response\
+    \ or selection_env_exposure\nfalsepositives:\n    - Intentional credential management\
+    \ APIs with proper authorization controls\n    - Automated security scanning tools\n\
+    \    - Password change endpoints that legitimately accept password fields\ntags:\n\
+    \    - attack.credential_access\n    - attack.t1552.001\n    - attack.t1552.004\n\
+    \    - cwe.312\n    - cve.2025-23027"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2025-23027 CWE-312
+    Cleartext Credential or Secret Exposure in Express JSON API Response"; flow:to_client,established;
+    content:"application/json"; http_header; pcre:"/\"(password|secret|api[_\-]?key|token|private[_\-]?key|access[_\-]?key|auth[_\-]?token|jwt[_\-]?secret|db[_\-]?pass(?:word)?|credentials?)\"\s*:\s*\"[^\"]{4,}/i";
+    classtype:policy-violation; sid:9028151; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-23027
+  level: 2
+  techniques:
+  - cleartext_token_extraction_from_env_example_file
+  - api_endpoint_credential_dumping_via_/leak
+  - api_endpoint_credential_dumping_via_/secrets
+  - api_endpoint_credential_dumping_via_/config
+  - raw_env_file_retrieval_via_/env-example
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T16:01:17.063393'

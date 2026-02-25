@@ -1,0 +1,48 @@
+title: CVE-2025-24017 YesWiki Tag Search Reflected XSS Attempt (CWE-79)
+id: 0792a203-89f5-55bc-a6d5-d3ef4a27021a
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-24017, a reflected/DOM-based Cross-Site
+  Scripting vulnerability in YesWiki (PHP). Attackers inject XSS payloads into the
+  tag search parameter which is reflected verbatim into the HTML response without
+  sanitisation. Patterns cover script tag injection, HTML event handlers (onerror,
+  onload, etc.), javascript: URI schemes, and cookie/credential exfiltration payloads
+  submitted via GET requests to the YesWiki tag search endpoint. Covers raw and URL-encoded
+  variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_tag_script_tag:
+    cs-uri-query|re: (?i)(^|&)tag=[^&]*(%3C|<)\s*script[\s>]
+  selection_tag_event_handler:
+    cs-uri-query|re: (?i)(^|&)tag=[^&]*(%3C|<)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_tag_javascript_uri:
+    cs-uri-query|re: (?i)(^|&)tag=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_tag_cookie_exfil:
+    cs-uri-query|re: (?i)(^|&)tag=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_tag_encoded_xss:
+    cs-uri-query|re: (?i)(^|&)tag=[^&]*(%3Cscript|%3C[^%]*%20on\w+%3D)
+  selection_generic_script_uri:
+    cs-uri|re: (?i)(<script[\s>]|%3Cscript[\s%]|<\/script>|%3C%2Fscript)
+  selection_generic_event_handler_uri:
+    cs-uri|re: (?i)(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\s*%3D)
+  selection_generic_javascript_uri:
+    cs-uri|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  condition: 'selection_tag_script_tag or selection_tag_event_handler or selection_tag_javascript_uri
+    or selection_tag_cookie_exfil or selection_tag_encoded_xss or selection_generic_script_uri
+    or selection_generic_event_handler_uri or selection_generic_javascript_uri
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in tag search fields
+- Security scanners performing XSS probing against YesWiki endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2025-24017
+source: generated
+quality: 1.0

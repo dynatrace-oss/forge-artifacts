@@ -1,0 +1,62 @@
+package: '@saltcorn/server'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - body-parser
+  - '@saltcorn/server'
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_arbitrary_file_delete_via_clean_sync_dir
+  - relative_path_traversal_with_dotdot_sequences
+  - absolute_path_injection
+  - recursive_directory_deletion
+  - targeted_deletion_of_config_and_credential_files
+  failed_techniques: []
+  payload_hints:
+  - Express server may allow lenient request handling
+  - Inadequate auth checks for file operations
+  - Dot-dot sequences in payloads can be effective
+  - Absolute paths in requests can lead to arbitrary file access/deletion
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47818 Path Traversal via dir_name Parameter\nid: f30e5f14-8c4a-5644-86f9-fe3241d92193\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-47818,\
+    \ a path traversal vulnerability in an Express.js application. Attackers supply\
+    \ dot-dot traversal sequences in the POST body parameter dir_name to escape the\
+    \ application root and read arbitrary files such as config secrets or system files.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_traversal_body:\n \
+    \   cs-body|re: '(?i)dir_name=([^&]*(\\.\\.[/\\\\]){2,}[^&]*)'\n  selection_sensitive_target:\n\
+    \    cs-body|re: '(?i)dir_name=[^&]*(etc/passwd|etc/shadow|proc/self|\\.env|secrets\\\
+    .(ini|cfg|env|json|yml)|config/|app/config|/tmp/)'\n  condition: selection_traversal_body\
+    \ or selection_sensitive_target\nfalsepositives:\n  - Legitimate directory listing\
+    \ APIs with controlled relative path inputs\n  - Authorized administrative tools\
+    \ using dir_name parameter\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - attack.t1083\n  - cwe.22\n  - cve.2024-47818"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47818
+    Path Traversal via dir_name Parameter"; flow:to_server,established; content:"POST";
+    http_method; content:"dir_name="; http_client_body; pcre:"/dir_name=[^&]*(\.\.[/\\]){2,}/Pi";
+    classtype:web-application-attack; sid:9096512; rev:1; reference:cve,2024-47818;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47818
+  level: 2
+  techniques:
+  - path_traversal_arbitrary_file_delete_via_clean_sync_dir
+  - relative_path_traversal_with_dotdot_sequences
+  - absolute_path_injection
+  - recursive_directory_deletion
+  - targeted_deletion_of_config_and_credential_files
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:13:22.267039'

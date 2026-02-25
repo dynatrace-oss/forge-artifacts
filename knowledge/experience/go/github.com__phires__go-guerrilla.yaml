@@ -1,0 +1,64 @@
+package: github.com/phires/go-guerrilla
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - proxy_command_ip_spoofing
+  - multiple_proxy_headers_mid_session
+  - smtp_raw_tcp_exploitation
+  - http_api_demo_endpoint
+  - server_log_verification
+  failed_techniques: []
+  payload_hints:
+  - 'API returns JSON on GET with content-type: application/jso'
+  - Repeated GET requests yield same response code
+  - Script execution timed out, check server logs for errors
+  - Server logs available via get_app_logs with filter and lines options
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-31135 go-guerrilla Multiple PROXY Command IP Spoofing Attempt\n\
+    id: 0d9292e9-84ae-5b20-aed1-0f82374fe499\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-31135 in go-guerrilla v1.6.6, where\
+    \ an attacker sends multiple PROXY protocol commands in a single SMTP session.\
+    \ The second PROXY command overrides the first, allowing source IP spoofing. This\
+    \ is a CWE-20 improper input validation flaw \u2014 a compliant PROXY protocol\
+    \ implementation must reject sessions presenting more than one PROXY header.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_multi_proxy_body:\n\
+    \    cs-method: POST\n    cs-body|re: '(?i)(PROXY\\s+TCP[46]\\s+[\\d:.a-fA-F]+\\\
+    s+[\\d:.a-fA-F]+\\s+\\d+\\s+\\d+.*){2,}'\n  selection_proxy_endpoint:\n    cs-uri-stem|contains:\n\
+    \      - '/smtp'\n      - '/proxy'\n      - '/mail'\n      - '/sm'\n    cs-body|re:\
+    \ '(?i)PROXY\\s+TCP[46]\\s+[\\d:.a-fA-F]+\\s+[\\d:.a-fA-F]+\\s+\\d+\\s+\\d+'\n\
+    \  selection_proxy_query:\n    cs-uri-query|re: '(?i)(proxy|src_ip|source_ip|client_ip|real_ip)\\\
+    s*[=:]\\s*[\\d:.a-fA-F]+'\n  condition: selection_multi_proxy_body or selection_proxy_endpoint\
+    \ or selection_proxy_query\nfalsepositives:\n  - Legitimate SMTP relay health-check\
+    \ endpoints that echo PROXY protocol metadata\n  - Internal load-balancer probes\
+    \ that inject PROXY headers for diagnostics\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1562.001\n  - cwe.20\n  - cve.2025-31135"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31135
+    go-guerrilla Multiple PROXY Command IP Spoofing"; flow:to_server,established;
+    pcre:"/PROXY\s+TCP[46]\s+[\d:.a-fA-F]+\s+[\d:.a-fA-F]+\s+\d+\s+\d+[^\r\n]*[\r\n]+[^\r\n]*PROXY\s+TCP[46]\s+/i";
+    classtype:web-application-attack; sid:9027756; rev:1; reference:cve,2025-31135;
+    reference:cwe,20;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-31135
+  level: 2
+  techniques:
+  - proxy_command_ip_spoofing
+  - multiple_proxy_headers_mid_session
+  - smtp_raw_tcp_exploitation
+  - http_api_demo_endpoint
+  - server_log_verification
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:41:51.397489'

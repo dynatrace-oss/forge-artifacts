@@ -1,0 +1,57 @@
+package: find-my-way
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - find-my-way
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return application/json content-type
+  - Exploit script runs successfully with ['script', 'timeout'] args
+  - Package version info available in package.json
+  - find-my-way path traversals possible via crafted URLs
+  - index.js contains find-my-way references
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45813 find-my-way ReDoS via Dash-Segmented URI\nid: 1ac9e0a3-578f-5974-b7ec-ff1889209655\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects potential exploitation\
+    \ of CVE-2024-45813, a ReDoS vulnerability in the\n  find-my-way Node.js router\
+    \ library. Attackers send crafted URI paths containing\n  long sequences of repeated\
+    \ dash characters that trigger catastrophic backtracking\n  in the parametric\
+    \ route matching regex. Exploitation manifests as abnormally long\n  URI paths\
+    \ with repetitive dash patterns causing Node.js event loop blocking and\n  denial\
+    \ of service.\nlogsource:\n  category: webserver\ndetection:\n  selection_long_dash_uri:\n\
+    \    cs-uri-stem|re: '^/.{500,}-{50,}'\n  selection_redos_pattern:\n    cs-uri-stem|re:\
+    \ '^/(?:[^/]*-){30,}[^/]*$'\n  selection_repeated_dashes:\n    cs-uri-stem|re:\
+    \ '-{200,}'\n  condition: selection_long_dash_uri or selection_redos_pattern or\
+    \ selection_repeated_dashes\nfalsepositives:\n  - Legitimate applications with\
+    \ long slug-based URL paths containing dashes\n  - Load testing tools generating\
+    \ large URI payloads\ntags:\n  - attack.availability\n  - attack.t1499.004\n \
+    \ - cve.2024-45813\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45813
+    find-my-way ReDoS Dash-Segmented URI"; flow:to_server,established; content:"-";
+    http_uri; pcre:"/^\/(?:[^\/]*-){30,}[^\/]*$/Ui"; threshold:type limit,track by_src,count
+    3,seconds 10; classtype:web-application-attack; sid:9097982; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45813
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:13:38.665557'

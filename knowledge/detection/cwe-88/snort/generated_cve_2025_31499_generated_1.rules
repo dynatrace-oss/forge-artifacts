@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31499-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-31499 FFmpeg Argument Injection via Level Parameter"; flow:to_server,established; content:"level"; http_uri; pcre:"/[Ll]evel[=%22\s]+[\d.]+\s+(-f\s+\w+|-i\s+\S+|-y\s+\S+|-map\s|-acodec\s|-vcodec\s|-ignore_unknown)/Ui"; classtype:web-application-attack; sid:9043756; rev:1;)

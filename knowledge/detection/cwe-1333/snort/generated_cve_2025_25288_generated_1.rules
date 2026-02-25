@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-25288-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25288 octokit plugin-paginate-rest ReDoS Oversized Payload"; flow:to_server,established; dsize:>10000; pcre:"/(?:[^\x26\x3d]{200,}\x26?){10,}/Pi"; threshold:type limit,track by_src,count 3,seconds 10; classtype:web-application-attack; sid:9073906; rev:1;)

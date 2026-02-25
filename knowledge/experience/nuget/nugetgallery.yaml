@@ -1,0 +1,61 @@
+package: NuGetGallery
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - xss_markdown_autolink_javascript_uri
+  - cookie_exfiltration_payload_via_fetch
+  - reflected_xss_get_endpoint
+  - javascript_uri_href_injection
+  failed_techniques: []
+  payload_hints:
+  - Endpoints handling markdown or user links are vulnerable to XSS.
+  - Sensitive cookies are accessible via JavaScript, check for HttpOnly flag.
+  - GET endpoints are susceptible to reflected XSS attacks.
+  - POST requests with HTML content can be used for XSS.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37304 XSS via JavaScript URI in Markdown Parameter\nid: d9f7d1b6-5303-5f23-a717-9c99bf95cb54\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-37304,\
+    \ a Cross-Site Scripting vulnerability in a\n  .NET/Kestrel Markdown rendering\
+    \ application. Attackers inject javascript: URI schemes\n  or HTML event handlers\
+    \ into the 'markdown' POST parameter, which are rendered unsanitised\n  into the\
+    \ HTML response. Patterns cover javascript: URI injection, script tag injection,\n\
+    \  and HTML event handler attributes targeting the markdown rendering endpoint.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_javascript_uri:\n \
+    \   cs-body|re: '(?i)markdown=.*(%3C|<)\\s*javascript\\s*:'\n  selection_script_tag:\n\
+    \    cs-body|re: '(?i)markdown=.*(%3C|<)\\s*script[\\s>]'\n  selection_event_handler:\n\
+    \    cs-body|re: '(?i)markdown=.*(%3C|<)[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_data_uri:\n    cs-body|re: '(?i)markdown=.*(%3C|<)[^>]+\\s+src\\\
+    s*=\\s*[\"\\x27]?\\s*data\\s*:'\n  condition: selection_javascript_uri or selection_script_tag\
+    \ or selection_event_handler or selection_data_uri\nfalsepositives:\n  - Legitimate\
+    \ Markdown editors submitting HTML-containing content\n  - Security scanners performing\
+    \ XSS probing\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-37304"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37304
+    XSS via JavaScript URI or Script Injection in Markdown Renderer (CWE-79)"; flow:to_server,established;
+    content:"markdown="; http_client_body; nocase; pcre:"/markdown=[^&]*(%3C|<)\s*(javascript\s*:|script[\s>]|[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9095378; rev:1; reference:cve,2024-37304;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37304
+  level: 2
+  techniques:
+  - xss_markdown_autolink_javascript_uri
+  - cookie_exfiltration_payload_via_fetch
+  - reflected_xss_get_endpoint
+  - javascript_uri_href_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:11:47.948913'

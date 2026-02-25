@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-45337-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET 2222 (msg:"CVE-2024-45337 SSH PublicKeyCallback Bypass - Multiple Auth Attempts Same Connection"; flow:to_server,established; content:"SSH-"; depth:4; pcre:"/SSH-2\.0-/i"; threshold:type threshold, track by_src, count 3, seconds 10; classtype:attempted-admin; sid:1000337; rev:1;)

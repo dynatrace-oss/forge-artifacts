@@ -1,0 +1,120 @@
+package: grist
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - grist
+  env_requirements: []
+  dockerfile_notes:
+  - Use --force flag with npm install for grist to resolve dependencies
+  - Node 20 is compatible with grist
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - javascript_uri_href_injection
+  - iframe_src_javascript_uri_injection
+  - reflected_xss_via_javascript_uri
+  - cookie_exfiltration_payload
+  - localstorage_exfiltration_payload
+  - data_uri_injection
+  - stored_xss_via_post_api
+  - reflected_xss_via_cell_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Express server indicates potential lack of security headers
+  - Cell endpoint vulnerable to reflected XSS
+  - POST API susceptible to stored XSS
+  - JavaScript URI injection effective
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56357 XSS via JavaScript URI in successURL Parameter (CWE-79)\n\
+    id: 122abbd9-966e-59fd-bffc-0ecdcfa7719c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-56357, a Cross-Site Scripting\
+    \ vulnerability in an\n  Express.js application. Attackers inject javascript:\
+    \ URI schemes or data: URIs into\n  redirect/callback URL parameters (successURL,\
+    \ redirectURL, returnURL, next, callback, etc.)\n  submitted via POST body. The\
+    \ unsanitised value is reflected or followed without validation,\n  enabling arbitrary\
+    \ JavaScript execution in victim browsers. Covers raw and URL-encoded\n  variants,\
+    \ as well as cookie exfiltration payloads.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_successurl_javascript:\n    cs-body|re: '(?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\\\
+    s*=\\s*[^&]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_successurl_data_uri:\n    cs-body|re: '(?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\\\
+    s*=\\s*[^&]*(data\\s*:|data%3A)'\n  selection_successurl_script_tag:\n    cs-body|re:\
+    \ '(?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\\\
+    s*=\\s*[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_successurl_event_handler:\n\
+    \    cs-body|re: '(?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\\\
+    s*=\\s*[^&]*(%3C|<)[^&]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_successurl_cookie_exfil:\n    cs-body|re: '(?i)(successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\\\
+    s*=\\s*[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  condition: selection_successurl_javascript or selection_successurl_data_uri\
+    \ or selection_successurl_script_tag or selection_successurl_event_handler or\
+    \ selection_successurl_cookie_exfil\nfalsepositives:\n  - Legitimate redirect\
+    \ parameters containing javascript: in developer/test environments\n  - Security\
+    \ scanners performing XSS probing against redirect endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56357"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56357
+    XSS via JavaScript URI in Redirect URL Parameter (CWE-79)"; flow:to_server,established;
+    pcre:"/(?:successURL|redirectURL|returnURL|redirect_uri|next|callback|return|goto|dest|destination)\s*=\s*[^&\r\n]*(javascript\s*:|javascript%3A|data\s*:|data%3A|%6A%61%76%61%73%63%72%69%70%74%3A)/Pi";
+    classtype:web-application-attack; sid:9011267; rev:1; reference:cve,2024-56357;
+    reference:cwe,79;)
+  - "title: CVE-2024-56359 Stored XSS via JavaScript URI in URL/Link Field (CWE-79)\n\
+    id: 6794f2a3-b81e-5b7b-abc3-f431fcd2bff9\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-56359, a stored Cross-Site\
+    \ Scripting vulnerability\n  in an Express.js application. Attackers POST a JSON\
+    \ body containing a \"url\" field\n  with a javascript: URI scheme (or data: URI)\
+    \ that is stored and later rendered\n  unsanitised in victim browsers, enabling\
+    \ cookie and localStorage exfiltration.\n  Covers raw and URL-encoded variants\
+    \ submitted to bookmark/link creation endpoints.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_url_javascript_uri:\n    cs-body|re: '(?i)\"url\"\\s*:\\\
+    s*\"[^\"]*javascript\\s*:'\n  selection_url_data_uri:\n    cs-body|re: '(?i)\"\
+    url\"\\s*:\\s*\"[^\"]*data\\s*:'\n  selection_url_encoded_javascript:\n    cs-body|re:\
+    \ '(?i)\"url\"\\s*:\\s*\"[^\"]*(javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_url_cookie_exfil:\n    cs-body|re: '(?i)\"url\"\\s*:\\s*\"[^\"]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_url_script_tag:\n    cs-body|re: '(?i)\"url\"\\s*:\\s*\"\
+    [^\"]*(%3C|<)\\s*script[\\s>]'\n  selection_url_event_handler:\n    cs-body|re:\
+    \ '(?i)\"url\"\\s*:\\s*\"[^\"]*(%3C|<)[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  condition: >\n    selection_url_javascript_uri or selection_url_data_uri\
+    \ or\n    selection_url_encoded_javascript or selection_url_cookie_exfil or\n\
+    \    selection_url_script_tag or selection_url_event_handler\nfalsepositives:\n\
+    \  - Legitimate bookmark managers or link-shortener APIs accepting javascript:\
+    \ URIs in developer/test environments\n  - Security scanners performing XSS probing\
+    \ against link/URL submission endpoints\ntags:\n  - attack.initial_access\n  -\
+    \ attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56359"
+  - 'alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56359
+    Stored XSS via JavaScript URI in JSON URL Field (CWE-79)"; flow:to_server,established;
+    content:"\"url\""; http_client_body; nocase; pcre:"/\"url\"\s*:\s*\"[^\"]*(?:
+    javascript\s*:|javascript%3A|data\s*:|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9007454; rev:1; reference:cve,2024-56359;
+    reference:cwe,79;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56357
+  level: 2
+  techniques:
+  - javascript_uri_href_injection
+  - iframe_src_javascript_uri_injection
+  - reflected_xss_via_javascript_uri
+  - cookie_exfiltration_payload
+  - localstorage_exfiltration_payload
+  - data_uri_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:42:44.240309'
+- cve_id: CVE-2024-56359
+  level: 2
+  techniques:
+  - javascript_uri_href_injection
+  - stored_xss_via_post_api
+  - reflected_xss_via_cell_endpoint
+  - cookie_exfiltration_payload
+  - localstorage_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T13:48:25.955862'

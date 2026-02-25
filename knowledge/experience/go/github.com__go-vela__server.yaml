@@ -1,0 +1,66 @@
+package: github.com/go-vela/server
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Ensure 'github.com/go-vela/server' is declared in go.mod with a require directive
+  - Import 'github.com/go-vela/server' in Go source files to avoid missing package
+    errors
+  - Use 'go mod tidy' to manage dependencies in Dockerfile
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - webhook_payload_spoofing
+  - repository_transfer_via_spoofed_webhook_id
+  - secret_exfiltration_via_build_trigger
+  - cors_misconfiguration_analysis
+  failed_techniques: []
+  payload_hints:
+  - access-control-allow-credentials header present on multiple endpoints
+  - CORS misconfiguration allows credentialed requests
+  - GET and POST requests accepted with credentials
+  - Potential for sensitive data exposure via CORS
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27616 Spoofed Repository Transfer Webhook Event\nid: e6b7b5ee-0bbc-5eec-a932-7111dae4545a\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-27616,\
+    \ a CWE-290/CWE-345 vulnerability where an\n  attacker sends a spoofed GitHub-style\
+    \ webhook with action \"transferred\" and a\n  manipulated repository identity\
+    \ (previous_name differs from name) to bypass\n  authentication or gain unauthorized\
+    \ access. The server fails to verify the\n  authenticity of the webhook payload,\
+    \ accepting the attacker-controlled repository\n  context and elevating privileges\
+    \ to L2.\nlogsource:\n  category: webserver\ndetection:\n  selection_webhook_path:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)/(webhook|hooks?|events?|callback|github|vela)'\n\
+    \  selection_transfer_action:\n    cs-body|re: '\"action\"\\s*:\\s*\"transferred\"\
+    '\n  selection_identity_mismatch:\n    cs-body|re: '\"previous_name\"\\s*:\\s*\"\
+    [^\"]{3,}\"'\n  selection_attacker_controlled:\n    cs-body|re: '\"owner\"\\s*:\\\
+    s*\\{[^}]*\"login\"\\s*:\\s*\"[^\"]+\"[^}]*\\}'\n  condition: selection_webhook_path\
+    \ and selection_transfer_action and (selection_identity_mismatch or selection_attacker_controlled)\n\
+    falsepositives:\n  - Legitimate repository transfer webhook events from trusted\
+    \ CI/CD systems\n  - Authorized GitHub App integrations processing real transfer\
+    \ events\ntags:\n  - attack.initial_access\n  - attack.defense_evasion\n  - attack.t1078\n\
+    \  - attack.t1550\n  - cve.2025-27616\n  - cwe.290\n  - cwe.345"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27616
+    Spoofed Repository Transfer Webhook - Auth Bypass Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"/webhook"; http_uri; pcre:"/\"action\"\s*:\s*\"transferred\"/Pi";
+    pcre:"/\"previous_name\"\s*:\s*\"[^\"]{3,}\"/Pi"; classtype:web-application-attack;
+    sid:9089059; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27616
+  level: 2
+  techniques:
+  - webhook_payload_spoofing
+  - repository_transfer_via_spoofed_webhook_id
+  - secret_exfiltration_via_build_trigger
+  - cors_misconfiguration_analysis
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T01:46:36.252664'

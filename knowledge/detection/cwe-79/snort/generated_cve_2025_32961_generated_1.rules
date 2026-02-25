@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32961-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32961 XSS Script Tag Cookie Exfiltration via POST Body (CWE-79)"; flow:to_server,established; pcre:"/(< script[\s>][^<]*(document\.cookie|localStorage|sessionStorage)[^<]*(XMLHttpRequest|fetch\s*\x28|new\s+Image\s*\x28)|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=[^>]*(document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)|javascript\s*:[^&"']*?(document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28))/Pi"; http_client_body; classtype:web-application-attack; sid:9096240; rev:1; reference:cve,2025-32961; reference:cwe,79;)

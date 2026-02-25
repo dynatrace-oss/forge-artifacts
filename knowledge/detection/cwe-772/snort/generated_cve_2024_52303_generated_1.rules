@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52303-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52303 aiohttp Unbounded Cache Exhaustion - Repeated Unsupported Method Flood"; flow:to_server,established; pcre:"/^(PATCH|TRACE|CONNECT|PROPFIND|MKCOL|SEARCH|LOCK|UNLOCK|COPY|MOVE)\s+\/[^\s]*\s+HTTP\/[12]/"; detection_filter:track by_src, count 100, seconds 10; classtype:attempted-dos; sid:9010376; rev:1;)

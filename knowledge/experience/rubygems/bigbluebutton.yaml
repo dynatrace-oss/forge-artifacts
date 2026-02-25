@@ -1,0 +1,79 @@
+package: bigbluebutton
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - resque
+  - json
+  - webrick
+  - bigbluebutton
+  env_requirements: []
+  dockerfile_notes:
+  - Specify ruby version in Gemfile
+  - Use bundle config to avoid native extension issues
+  - Set proper permissions for resque bin files
+  - Pin resque version to avoid unexpected updates
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Version fingerprinting via /vuln/info endpoint confirming resque-2.6.0 with world-writable
+    (0777) permissions
+  - Permission enumeration via /vuln/permissions endpoint identifying vulnerable files
+    in resque bin/ and lib/resque/server/public/
+  - World-writable binary exploitation via /vuln/exploit endpoint - successfully wrote
+    CVE-2024-39302 exploit marker to resque executables
+  - Sensitive file read of /app/config/secrets.ini extracting DB credentials (bbb_admin:Sup3rS3cr3tBBBPass!),
+    BBB API key, and Redis password
+  - Confirmed resque binary modification - /usr/local/bundle/gems/resque-2.6.0/bin/resque
+    overwritten with malicious payload marker
+  failed_techniques: []
+  payload_hints:
+  - /vuln/info endpoint exposes version info
+  - /vuln/permissions endpoint reveals vulnerable file paths
+  - Exploit via /vuln/exploit endpoint allows binary modification
+  - Sensitive data in /app/config/secrets.ini
+  - Resque bin/ and lib/resque/server/public/ have world-writable permissions
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39302 Resque Gem Binary Tampering - Host Level\nid: 382d18ec-f5d5-5e50-971b-738512227d8c\n\
+    status: experimental\nlevel: critical\ndescription: Detects host-level indicators\
+    \ of CVE-2024-39302 exploitation - enumeration or modification of Resque gem binaries\
+    \ and access to sensitive application config files indicating CWE-269 privilege\
+    \ escalation via world-writable gem binaries.\nlogsource:\n    category: process_creation\n\
+    \    product: linux\ndetection:\n    selection_gem_enum:\n        CommandLine|re:\
+    \ '(?i)(ls\\s+-[la]+\\s+.*gems.*resque|find\\s+/.*resque.*bin|cat\\s+.*gems.*resque.*bin)'\n\
+    \    selection_secrets_access:\n        CommandLine|re: '(?i)(cat|head|tail|less|more|strings)\\\
+    s+.*(secrets\\.(ini|yml|yaml|env)|config\\.(ini|yml|yaml))'\n    selection_gem_write:\n\
+    \        CommandLine|re: '(?i)(chmod\\s+(777|a\\+w|o\\+w)\\s+.*gems|tee\\s+.*gems.*bin|>\\\
+    s*.*gems.*resque.*bin)'\n    condition: selection_gem_enum or selection_secrets_access\
+    \ or selection_gem_write\nfalsepositives:\n    - Legitimate gem maintenance or\
+    \ deployment scripts\n    - Security scanning tools\ntags:\n    - attack.privilege_escalation\n\
+    \    - attack.t1574.006\n    - cve.CVE-2024-39302\n    - cwe.269"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39302
+    Resque Gem Privilege Escalation Probe"; flow:to_server,established; pcre:"/\/(api|admin|jobs|workers|resque)[^\s]*(\?|$)/Ui";
+    pcre:"/(?:world.?writ|gem.*bin|resque.*exploit|bundle.*gems.*resque)/Pi"; classtype:web-application-attack;
+    sid:9042874; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39302
+  level: 2
+  techniques:
+  - Version fingerprinting via /vuln/info endpoint confirming resque-2.6.0 with world-writable
+    (0777) permissions
+  - Permission enumeration via /vuln/permissions endpoint identifying vulnerable files
+    in resque bin/ and lib/resque/server/public/
+  - World-writable binary exploitation via /vuln/exploit endpoint - successfully wrote
+    CVE-2024-39302 exploit marker to resque executables
+  - Sensitive file read of /app/config/secrets.ini extracting DB credentials (bbb_admin:Sup3rS3cr3tBBBPass!),
+    BBB API key, and Redis password
+  - Confirmed resque binary modification - /usr/local/bundle/gems/resque-2.6.0/bin/resque
+    overwritten with malicious payload marker
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T10:48:13.456337'

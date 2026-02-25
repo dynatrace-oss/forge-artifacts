@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27794-generated-1
+# quality: 1.0
+alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-27794 Flarum Session Fixation Cookie Injection - Remember Token in Set-Cookie"; flow:to_client,established; content:"Set-Cookie"; http_header; content:"flarum_remember="; http_header; pcre:"/Set-Cookie\s*:[^\r\n]*PHPSESSID=[a-f0-9]+[^\r\n]*,\s*flarum_remember=/Hi"; classtype:web-application-attack; sid:9067545; rev:1;)

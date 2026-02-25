@@ -1,0 +1,64 @@
+package: mod_auth_openidc
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - unauthenticated_get_to_protected_resource_with_oidc_post_auth_method
+  - raw_response_body_parsing_beyond_content_length
+  - protected_content_extraction_from_oidc_form_response
+  failed_techniques: []
+  payload_hints:
+  - OIDC form response contains sensitive data in HTML
+  - Server returns JSON error responses
+  - Content-Type header indicates response body format
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-31492 OIDC POST Auth Bypass - Protected Content Disclosure\n\
+    id: 8ec65775-6565-5558-ae23-687e658de9cf\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-31492, a CWE-200 information\
+    \ disclosure vulnerability\n  in applications using OIDC auth_request with POST\
+    \ method. An attacker bypasses OIDC\n  authentication by exploiting the POST-based\
+    \ auth_request flow, causing the server\n  (Kestrel/.NET) to return protected\
+    \ content or sensitive JSON metadata to unauthenticated\n  or insufficiently authorized\
+    \ callers. Key indicators include the x-oidc-auth-method\n  response header set\
+    \ to POST and JSON responses disclosing auth configuration details.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_oidc_post_auth_header:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    rs-headers|contains: 'x-oidc-auth-method'\n   \
+    \ rs-headers|re: 'x-oidc-auth-method\\s*:\\s*POST'\n  selection_oidc_json_disclosure:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-content-type|contains: 'application/json'\n\
+    \    rs-body|re: '\"auth_request_method\"\\s*:\\s*\"POST\"'\n  selection_oidc_protected_content_leak:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|contains: 'x-oidc-auth-method'\n\
+    \    rs-content-type|contains: 'text/html'\n  selection_kestrel_oidc_server:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|contains: 'Kestrel'\n\
+    \    rs-headers|re: 'x-oidc-auth-method\\s*:\\s*POST'\n  condition: selection_oidc_post_auth_header\
+    \ or selection_oidc_json_disclosure or selection_oidc_protected_content_leak or\
+    \ selection_kestrel_oidc_server\nfalsepositives:\n  - Legitimate OIDC-authenticated\
+    \ applications that intentionally expose auth method headers\n  - Internal health-check\
+    \ or monitoring systems probing OIDC-protected endpoints\ntags:\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n  - cwe.200\n\
+    \  - cve.2025-31492"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31492
+    OIDC POST Auth Bypass Protected Content Disclosure"; flow:to_client,established;
+    content:"x-oidc-auth-method|3a 20|POST"; http_header; nocase; classtype:web-application-attack;
+    sid:9093725; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-31492
+  level: 2
+  techniques:
+  - unauthenticated_get_to_protected_resource_with_oidc_post_auth_method
+  - raw_response_body_parsing_beyond_content_length
+  - protected_content_extraction_from_oidc_form_response
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T10:12:37.547266'

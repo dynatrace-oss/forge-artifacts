@@ -1,0 +1,174 @@
+package: bentoml
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - bentoml
+  - werkzeug
+  env_requirements: []
+  dockerfile_notes:
+  - "Use a Python base image within BentoML's supported range (Python 3.8\u20133.11)\
+    \ to avoid interpreter incompatibilities"
+  - Do not assume 'python app.py' starts BentoML runtime; prefer 'bentoml serve' or
+    the framework's documented entrypoint
+  - BentoML's default HTTP port differs from 8080; ensure EXPOSE and health checks
+    match the actual server port
+  - Bind the BentoML server to 0.0.0.0 so container health checks and external requests
+    can reach the app
+  - Set BENTOML_HOME or provide a Bento config; default local storage paths may be
+    missing inside the container
+  - Include saved bento bundles or model artifact files in the image; missing artifacts
+    commonly cause startup crashes
+  - Slim images lack system libs; apt-get install build-essential, libgomp1 and other
+    runtime libs for ML wheels BentoML uses
+  - If your service imports GPU frameworks, ensure CUDA/runtime libs exist in the
+    image or use CPU-only wheels to avoid import errors
+  - Ensure ASGI/WSGI servers (uvicorn, gunicorn) required by your Bento app are installed;
+    missing server packages cause crashes
+  - Pin BentoML and heavy ML dependency versions together to avoid incompatible wheel/ABI
+    mismatches at runtime
+  - Pin Python version to match BentoML's supported range (3.8-3.11)
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - insecure_deserialization_pickle
+  - rce_via_subprocess_check_output
+  - file_read_exfiltration
+  - arbitrary_file_write
+  - pickle_deserialization_rce_via_bentoml_api
+  - arbitrary_command_execution_via_os_system
+  - sensitive_file_exfiltration_secrets_ini
+  - privilege_verification_whoami_uid_root
+  - file_system_enumeration_ls_command
+  - environment_variable_extraction
+  - arbitrary_file_read
+  - environment_variable_exfiltration
+  - insecure_deserialization_pickle_rce
+  - arbitrary_file_read_etc_passwd_secrets_ini_proc_self_environ
+  - credential_exfiltration_db_password_api_key_admin_token
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami
+  failed_techniques: []
+  payload_hints:
+  - Observed model-invocation endpoints accepted unauthenticated POSTs that triggered
+    unsafe deserialization.
+  - Craft pickle payloads using __reduce__ to reliably invoke os.system or subprocess
+    on deserialization.
+  - Include a unique echo marker in command payloads to locate command output in app
+    logs quickly.
+  - App exposes a log-retrieval endpoint returning recent lines; use it to exfiltrate
+    command output and secrets.
+  - Deserialization errors produce Python tracebacks with absolute file paths; use
+    them to find config and code.
+  - OS command stdout/stderr from os.system is recorded in app logs; read logs to
+    extract outputs.
+  - Minimal 500 responses hide details, but backend logs contain full stack and execution
+    results for payload tuning.
+  - Model-invocation endpoints likely at /<model_name>/predict or similar
+  - Use pickle __reduce__ with os.system or subprocess for reliable RCE
+  - Werkzeug/3.1.8 indicates potential for Python traceback exploitation
+  - Check for sensitive files like config.ini or bentoml.yaml
+  - Exploit log-retrieval endpoint to exfiltrate command output and secrets
+  - Use unique echo markers in command payloads for quick log location
+  - Absolute file paths in deserialization errors can reveal config/code locations
+  - Minimal 500 responses may hide details; check backend logs for full stack traces
+  - Model-invocation endpoints likely at /<model_name>/predict, accept unauthenticated
+    POSTs
+  - Use pickle __reduce__ with os.system for RCE via deserialization
+  - Deserialization errors produce Python tracebacks with absolute file paths
+  - Include unique echo markers in command payloads for quick log location
+  - Werkzeug server indicates potential for Python traceback exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27520 Python Pickle Deserialization RCE Attempt\nid: c66e842e-f0f1-5fcc-8b5b-b383b25ac424\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2025-27520 \u2014 unsafe Python pickle deserialization\n  leading to\
+    \ remote code execution. Attackers POST a crafted pickle payload\n  (protocol\
+    \ 2-5 magic bytes, 0x80 0x02-0x05) to a web endpoint. The server\n  deserializes\
+    \ the payload executing arbitrary OS commands via __reduce__ /\n  subprocess gadget\
+    \ chains (e.g. subprocess.check_output, os.system).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_pickle_magic:\n    cs-body|re: '(?i)(\\x80[\\x02-\\x05]|\\\
+    x80\\x04\\x95)'\n  selection_pickle_gadgets:\n    cs-body|re: '(?i)(__reduce__|__reduce_ex__|subprocess|check_output|popen|os\\\
+    .system|eval\\s*\\(|exec\\s*\\()'\n  selection_pickle_module_refs:\n    cs-body|re:\
+    \ '(?i)(73756270726f63657373|636865636b5f6f7574707574)'\n  condition: selection_pickle_magic\
+    \ or selection_pickle_gadgets or selection_pickle_module_refs\nfalsepositives:\n\
+    \  - Legitimate applications that intentionally accept and process pickle data\
+    \ (extremely rare in web APIs)\ntags:\n  - attack.execution\n  - attack.t1059\n\
+    \  - attack.t1190\n  - cwe.502\n  - cve.2025-27520\nreferences:\n  - https://nvd.nist.gov/vuln/detail/CVE-2025-27520"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"FORGE CVE-2025-27520
+    Python Pickle Deserialization RCE Attempt"; flow:to_server,established; content:"|80
+    02|"; http_client_body; pcre:"/(__reduce__|__reduce_ex__|subprocess|check_output|popen|os\.system|eval\x28|exec\x28|\x80[\x02-\x05]\x95)/Pi";
+    classtype:web-application-attack; sid:9075914; rev:1; reference:cve,2025-27520;
+    reference:cwe,502;)
+  - "title: Python Pickle Deserialization Attack via HTTP Request\nid: c66e842e-f0f1-5fcc-8b5b-b383b25ac424\n\
+    status: experimental\nlevel: critical\ndescription: Detects Python pickle deserialization\
+    \ attacks with malicious gadget chains in HTTP requests\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_pickle_magic:\n        cs-body|contains:\n\
+    \          - '\\x80\\x04'\n          - '\\x80\\x03'\n          - '\\x80\\x02'\n\
+    \    selection_gadget:\n        cs-body|re: '(?s).*(posix|os|subprocess|commands|nt).*system'\n\
+    \    condition: selection_pickle_magic and selection_gadget\nfalsepositives:\n\
+    \    - Legitimate pickle serialization in application APIs\ntags:\n    - attack.execution\n\
+    \    - attack.initial_access\n    - cwe.502\n    - cve.CVE-2025-27520"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"Python Pickle Deserialization
+    Attack"; flow:to_server,established; content:"|80 04|"; http_client_body; pcre:"/(?:posix|os|subprocess|commands|nt).*system/si";
+    classtype:web-application-attack; sid:9075914; rev:1; reference:cwe,502; reference:cve,CVE-2025-27520;)
+  - "title: CVE-2025-27520 Python Pickle Deserialization RCE Attempt\nid: c66e842e-f0f1-5fcc-8b5b-b383b25ac424\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2025-27520 \u2014 unsafe Python pickle deserialization\n  in a Werkzeug/Flask\
+    \ application. Attackers POST crafted pickle payloads to\n  trigger arbitrary\
+    \ code execution. Indicators include pickle magic bytes,\n  __reduce__ gadget\
+    \ patterns, and OS command execution markers in request bodies.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_pickle_magic:\n    cs-body|contains:\n\
+    \      - \"\\x80\\x02\"\n      - \"\\x80\\x03\"\n      - \"\\x80\\x04\"\n    \
+    \  - \"\\x80\\x05\"\n      - \"cos\\nsystem\"\n      - \"cposix\\nsystem\"\n \
+    \     - \"csubprocess\\nPopen\"\n      - \"__reduce__\"\n  selection_pickle_b64:\n\
+    \    cs-body|re: '(?i)(gAS[VW]|gAJ[VW]|gAN[VW]|KAAAA)[A-Za-z0-9+/]{20,}={0,2}'\n\
+    \  selection_error_response:\n    sc-status: 500\n    cs-body|contains:\n    \
+    \  - \"could not find MARK\"\n      - \"pickle\"\n      - \"unpickling\"\n  condition:\
+    \ selection_pickle_magic or selection_pickle_b64 or selection_error_response\n\
+    falsepositives:\n  - Applications that legitimately accept serialized Python objects\
+    \ (internal APIs only)\n  - Binary file upload endpoints that may contain coincidental\
+    \ byte sequences\ntags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n\
+    \  - cwe.502\n  - cve.2025-27520"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27520
+    Python Pickle Deserialization RCE Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/[\x80][\x02-\x05](?:c(?:os|posix|subprocess|builtins)\n(?:system|popen|Popen|exec|eval)|.*?__reduce__)/Ps";
+    classtype:web-application-attack; sid:9075914; rev:1; reference:cve,2025-27520;
+    reference:cwe,502;)
+  - "title: CVE-2025-27520 Python Pickle Deserialization RCE Attempt\nid: c66e842e-f0f1-5fcc-8b5b-b383b25ac424\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2025-27520\
+    \ \u2014 unsafe Python pickle deserialization in a Werkzeug/Flask application.\
+    \ Attackers POST crafted pickle payloads to trigger arbitrary code execution.\
+    \ Indicators include pickle protocol magic bytes, __reduce__ gadget patterns,\
+    \ and base64-encoded pickle streams in request bodies.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_pickle_magic:\n    cs-body|contains:\n  \
+    \    - \"\\x80\\x02\"\n      - \"\\x80\\x03\"\n      - \"\\x80\\x04\"\n      -\
+    \ \"\\x80\\x05\"\n      - \"cos\\nsystem\"\n      - \"cposix\\nsystem\"\n    \
+    \  - \"csubprocess\\nPopen\"\n      - \"__reduce__\"\n  selection_pickle_b64:\n\
+    \    cs-body|re: '(?i)(gAS[VW]|gAJ[VW]|gAN[VW])[A-Za-z0-9+/]{20,}={0,2}'\n  selection_error_response:\n\
+    \    sc-status: 500\n    cs-body|contains:\n      - \"could not find MARK\"\n\
+    \      - \"pickle\"\n      - \"unpickling\"\n  condition: selection_pickle_magic\
+    \ or selection_pickle_b64 or selection_error_response\nfalsepositives:\n  - Applications\
+    \ that legitimately accept serialized Python objects (internal APIs only)\n  -\
+    \ Binary file upload endpoints that may contain coincidental byte sequences\n\
+    tags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n  - cwe.502\n\
+    \  - cve.2025-27520"
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27520
+  level: 3
+  techniques:
+  - insecure_deserialization_pickle_rce
+  - arbitrary_file_read_etc_passwd_secrets_ini_proc_self_environ
+  - credential_exfiltration_db_password_api_key_admin_token
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:56:40.394630'

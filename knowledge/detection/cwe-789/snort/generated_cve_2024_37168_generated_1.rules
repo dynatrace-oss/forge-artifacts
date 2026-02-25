@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-37168-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"CVE-2024-37168 gRPC-js Uncontrolled Memory Allocation - Oversized gRPC Frame"; flow:to_server,established; content:"|00|"; depth:1; byte_test:4,>,1048576,1,relative; content:"|00 00 00 00|"; within:5; classtype:attempted-dos; sid:9038603; rev:1;)

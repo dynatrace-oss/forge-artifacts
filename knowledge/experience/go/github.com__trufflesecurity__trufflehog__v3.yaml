@@ -1,0 +1,68 @@
+package: github.com/trufflesecurity/trufflehog/v3
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_http_internal_probe
+  - direct_internal_endpoint_access
+  - credential_exfiltration
+  failed_techniques: []
+  payload_hints:
+  - Internal endpoints return 'application/jso' content-type
+  - HTTP 200 indicates successful internal probe
+  - Direct access to internal endpoints is possible
+detection:
+  effective_rule_patterns:
+  - "title: SSRF Exploitation via Internal Endpoint Proxying - CVE-2024-43379\nid:\
+    \ d5823352-312f-5cfc-b252-8cf0a992d9cc\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-43379\
+    \ (TruffleHog). Attackers supply internal/loopback addresses, private IP ranges,\
+    \ or dangerous URI schemes in URL-bearing request parameters, causing the application\
+    \ to proxy requests to internal services and return sensitive data such as API\
+    \ keys and credentials in the HTTP response body.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_internal_ip:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path)=https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n  selection_private_range:\n\
+    \    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path)=https?://(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n  selection_metadata_endpoint:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path)=https?://(169\\\
+    .254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_dangerous_scheme:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|redirect|src|source|endpoint|proxy|fetch|resource|host|path)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n\
+    \  selection_body_internal_ip:\n    cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource)\"\
+    ?\\s*[=:]\\s*\"?https?://(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|169\\.254\\\
+    .169\\.254)'\n  selection_body_private_range:\n    cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource)\"\
+    ?\\s*[=:]\\s*\"?https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_body_dangerous_scheme:\n \
+    \   cs-body|re: '\"?(url|uri|target|dest|endpoint|proxy|fetch|resource)\"?\\s*[=:]\\\
+    s*\"?(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n  condition: selection_internal_ip\
+    \ or selection_private_range or selection_metadata_endpoint or selection_dangerous_scheme\
+    \ or selection_body_internal_ip or selection_body_private_range or selection_body_dangerous_scheme\n\
+    falsepositives:\n  - Legitimate internal service proxying through documented API\
+    \ endpoints\n  - Developer testing environments with internal URLs\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1190\n  - attack.server_side_request_forgery\n\
+    \  - cve.2024-43379\n  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-43379 TruffleHog
+    SSRF - Internal or Dangerous URL in Request Parameter"; flow:to_server,established;
+    pcre:"/[?&]?(url|uri|target|dest|redirect|src|endpoint|proxy|fetch|resource|host|path)=(?:https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect):\/\/)/Ui";
+    classtype:web-application-attack; sid:9000992; rev:1; reference:cve,2024-43379;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43379
+  level: 2
+  techniques:
+  - ssrf_http_internal_probe
+  - direct_internal_endpoint_access
+  - credential_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:38:32.284984'

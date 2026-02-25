@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-53258-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-53258 Autolab IDOR Unauthorized Submission Access - CWE-359/CWE-862"; flow:to_server,established; content:"GET"; http_method; pcre:"/\/(courses?\/[^\/\?]+\/)?(submissions?|download_all_submissions?|handin|results?)(\/[0-9]+)?(\?[^\s]*target_user[^\s]*)?(\x20|$|\?)/Ui"; classtype:web-application-attack; sid:9090243; rev:1;)

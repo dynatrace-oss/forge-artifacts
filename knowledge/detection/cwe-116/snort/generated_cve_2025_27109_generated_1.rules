@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27109-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27109 XSS via Dynatrace Agent ETag/Server-Timing Header Injection (CWE-79/CWE-116)"; flow:to_server,established; pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript[\s%3E]|javascript%3A|document\.cookie|eval\s*\x28)/Ui"; classtype:web-application-attack; sid:9058978; rev:1; reference:cve,2025-27109; reference:cwe,79; reference:cwe,116;)

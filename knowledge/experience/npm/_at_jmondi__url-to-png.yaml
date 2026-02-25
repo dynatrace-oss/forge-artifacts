@@ -1,0 +1,73 @@
+package: '@jmondi/url-to-png'
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@jmondi/url-to-png'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\n230311+deb12u1) ...\ndebconf: unable to initialize frontend:\
+    \ Dialog\ndebconf: (TERM is not set, so the"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: @types/express, @types/node. You MUST import\
+    \ and use the REAL library, not build mocked/simula"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> d498a8b13c5a\nSTEP 4/10: RUN\
+    \ npm install --force\n\nnpm warn using --force Re"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - SSRF via localhost - GET /screenshot?url=http://localhost:8080/internal
+  - SSRF via 127.0.0.1 - GET /screenshot?url=http://127.0.0.1:8080/internal
+  - IPv6 loopback attempt - GET /screenshot?url=http://[::1]:8080/internal
+  failed_techniques: []
+  payload_hints:
+  - /screenshot endpoint vulnerable to SSRF via 'url' parameter
+  - Express server returns 'x-powered-by' header in all responses
+  - HTTP 500 on invalid internal URL
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39919 Information Disclosure via Unauthenticated JSON Endpoint\n\
+    id: e466b565-000a-5e34-9c2a-bd97a225de17\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-39919, a CWE-200 information disclosure\
+    \ vulnerability in an Express.js application. Unauthenticated HTTP GET requests\
+    \ return large JSON payloads leaking internal Dynatrace agent metadata in ETag\
+    \ headers and distributed trace IDs in server-timing headers.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_etag_leak:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|re: 'dtagent\\d{10,}'\n  selection_server_timing_leak:\n\
+    \    cs-method: GET\n    sc-status:\n      - 200\n      - 500\n    rs-headers|contains:\
+    \ 'dtTrId'\n  selection_json_info_disclosure:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-content-type|contains: 'application/json'\n    sc-bytes|gte: 1000\n\
+    \  condition: selection_etag_leak or selection_server_timing_leak or selection_json_info_disclosure\n\
+    falsepositives:\n  - Legitimate authenticated API endpoints returning large JSON\
+    \ responses\n  - Internal monitoring systems using Dynatrace instrumentation\n\
+    tags:\n  - attack.discovery\n  - attack.credential_access\n  - attack.t1552\n\
+    \  - attack.t1083\n  - cwe.200\n  - cve.2024-39919"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-39919
+    Information Disclosure via JSON Response with Internal Agent Metadata"; flow:to_client,established;
+    content:"application/json"; http_header; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi";
+    classtype:web-application-attack; sid:9029847; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37169
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T09:00:07.671776'
+- cve_id: CVE-2024-39919
+  level: 2
+  techniques:
+  - SSRF via localhost - GET /screenshot?url=http://localhost:8080/internal
+  - SSRF via 127.0.0.1 - GET /screenshot?url=http://127.0.0.1:8080/internal
+  - IPv6 loopback attempt - GET /screenshot?url=http://[::1]:8080/internal
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T14:28:57.612783'

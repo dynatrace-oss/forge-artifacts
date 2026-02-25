@@ -1,0 +1,36 @@
+title: CVE-2024-12254 asyncio writelines Buffer Exhaustion DoS Attempt
+id: 30de9d0d-c505-55af-8c6d-736a634cc9d3
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-12254, a resource exhaustion vulnerability
+  in Python asyncio StreamWriter.writelines() (CWE-400/CWE-770). An attacker sends
+  repeated HTTP GET requests to a Werkzeug/asyncio-backed endpoint with large chunk_size
+  parameters, causing unbounded write-buffer growth and server memory/CPU exhaustion.
+logsource:
+  category: webserver
+detection:
+  selection_chunk_param:
+    cs-uri|re: (?i)[?&]chunk_size=\d{4,}
+  selection_connection_close_flood:
+    cs-method: GET
+    cs-headers|contains: 'connection: close'
+    sc-status:
+    - 200
+    - 503
+    - 500
+  selection_large_response:
+    cs-method: GET
+    sc-bytes|gt: 500000
+  condition: selection_chunk_param or (selection_connection_close_flood and selection_large_response)
+falsepositives:
+- Legitimate high-throughput streaming endpoints with large chunk sizes
+- CDN or proxy health checks generating large responses
+tags:
+- attack.impact
+- attack.t1499
+- attack.t1499.002
+- cwe.400
+- cwe.770
+- cve.2024-12254
+source: generated
+quality: 1.0

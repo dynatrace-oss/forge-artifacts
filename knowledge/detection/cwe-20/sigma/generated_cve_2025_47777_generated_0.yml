@@ -1,0 +1,47 @@
+title: CVE-2025-47777 XSS via content Parameter in Express.js Chat/Messaging API
+id: aece7009-545d-5a4d-8b61-79a5eb482d95
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-47777, a stored/reflected Cross-Site
+  Scripting vulnerability (CWE-79/CWE-20) in an Express.js chat or messaging application.
+  Attackers inject XSS payloads into the ''content'' POST parameter (form-encoded
+  or JSON body) alongside a ''role'' field (e.g., role=assistant), which are stored
+  and later rendered unsanitised in HTML responses. Covers script tags, HTML event
+  handlers (onerror, onload, etc.), javascript: URIs, and cookie/session exfiltration
+  patterns. The application is fingerprinted by the Express x-powered-by header and
+  Dynatrace agent ETag values.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_content_event_handler:
+    cs-body|re: (?i)(^|&)content=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_content_script_tag:
+    cs-body|re: (?i)(^|&)content=[^&]*(%3C|<)\s*script[\s>]
+  selection_content_javascript_uri:
+    cs-body|re: (?i)(^|&)content=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_content_cookie_exfil:
+    cs-body|re: (?i)(^|&)content=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_json_content_script:
+    cs-body|re: (?i)"content"\s*:\s*"[^"]*(<script[\s>]|<\/script>|javascript\s*:)
+  selection_json_content_event_handler:
+    cs-body|re: (?i)"content"\s*:\s*"[^"]*(<[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_json_content_exfil:
+    cs-body|re: (?i)"content"\s*:\s*"[^"]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_content_event_handler or selection_content_script_tag or selection_content_javascript_uri
+    or selection_content_cookie_exfil or selection_json_content_script or selection_json_content_event_handler
+    or selection_json_content_exfil
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in chat/messaging
+  fields
+- Security scanners performing XSS probing against Express.js messaging endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cwe.20
+- cve.2025-47777
+source: generated
+quality: 1.0

@@ -1,0 +1,8 @@
+cwe_id: CWE-611
+cwe_name: XML External Entity
+detection_strategy: |
+  Tier 1 (Web): Match DOCTYPE and ENTITY declarations in XML request bodies
+  Tier 3 (Network): Detect outbound connections triggered by XXE
+tier_coverage: [web, network]
+last_updated: "2026-04-17"
+source: curated

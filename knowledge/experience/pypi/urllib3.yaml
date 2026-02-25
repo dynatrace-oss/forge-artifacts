@@ -1,0 +1,67 @@
+package: urllib3
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - urllib3
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - url_validator_bypass_probe
+  - url_encoded_bracket_bypass
+  - differential_parsing_demonstration
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server indicates potential Python environment
+  - urllib.parse module located at predictable path
+  - parse.py file found in urllib package directory
+  - python3 --version reveals potential exploitation environment
+  - _check_bracketed function exists in urllib.parse module
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-0938 Python urllib.parse URL-Encoded Bracket Bypass in Hostname\n\
+    id: b6b7c6e4-b5e3-5577-9370-372d5a6d8021\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-0938, an improper input validation\
+    \ (CWE-20) flaw\n  in Python's urllib.parse. The _check_bracketed_netloc() function\
+    \ rejects literal\n  bracket characters in hostnames but fails to reject URL-encoded\
+    \ equivalents (%5B/%5D).\n  Attackers craft URLs such as http://prefix.%5B127.0.0.1%5D/\
+    \ to bypass hostname\n  validation, enabling SSRF or URL-parsing differential\
+    \ attacks. Detection targets\n  HTTP requests whose URI or body contains URL-encoded\
+    \ bracket sequences in the\n  hostname/netloc position.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_encoded_bracket_uri:\n    cs-uri|re: '(?i)https?://[^/\\\
+    s]*%5[Bb][^/\\s]*%5[Dd]'\n  selection_encoded_bracket_query:\n    cs-uri-query|re:\
+    \ '(?i)(url|uri|host|netloc|target|redirect|next|src|href|endpoint)=[^&]*%5[Bb][^&]*%5[Dd]'\n\
+    \  selection_encoded_bracket_body:\n    cs-method:\n      - POST\n      - PUT\n\
+    \      - PATCH\n    cs-body|re: '(?i)(url|uri|host|netloc|target|redirect|next|src|href|endpoint)\\\
+    s*[=:]\\s*[^\\s&\"'']*%5[Bb][^\\s&\"'']*%5[Dd]'\n  selection_parse_endpoint:\n\
+    \    cs-uri-stem|contains:\n      - /parse\n      - /validate\n      - /fetch\n\
+    \      - /proxy\n      - /redirect\n    cs-uri-query|re: '(?i)%5[Bb].*%5[Dd]|%5[Dd].*%5[Bb]'\n\
+    \  condition: selection_encoded_bracket_uri or selection_encoded_bracket_query\
+    \ or selection_encoded_bracket_body or selection_parse_endpoint\nfalsepositives:\n\
+    \  - Legitimate URL-encoded bracket characters in non-hostname contexts (e.g.\
+    \ array parameters)\n  - Security scanners performing URL parsing validation tests\n\
+    tags:\n  - attack.initial_access\n  - attack.t1190\n  - cwe.20\n  - cve.2025-0938"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-0938
+    Python urllib.parse URL-Encoded Bracket Hostname Bypass"; flow:to_server,established;
+    pcre:"/(?:url|uri|host|netloc|target|redirect|next|src|href|endpoint)[=:][^\s&\"']*%5[Bb][^\s&\"']*%5[Dd]/Ui";
+    classtype:web-application-attack; sid:9055337; rev:1; reference:cve,2025-0938;
+    reference:cwe,20;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-0938
+  level: 2
+  techniques:
+  - url_validator_bypass_probe
+  - url_encoded_bracket_bypass
+  - differential_parsing_demonstration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T20:55:07.275508'

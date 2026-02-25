@@ -1,0 +1,56 @@
+package: PlexRipper
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - 'CORS misconfiguration probe via OPTIONS preflight with Origin: http://attacker.com'
+  - Cross-origin credentialed GET to /api/PlexAccount to exfiltrate username/password/authToken
+  - Cross-origin GET to /api/PlexAccount/{id} for individual account credential theft
+  failed_techniques: []
+  payload_hints:
+  - /api/PlexAccount endpoint exposes sensitive auth data
+  - PlexAccount/{id} leaks individual account credentials
+  - CORS preflight responds with insufficient Access-Control-Allow-Origin restrictions
+detection:
+  effective_rule_patterns:
+  - "title: Permissive CORS Policy with Credentials - CVE-2024-49763\nid: 4c002ae1-a01f-578a-9564-3a0b09e61f4a\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects responses from a\
+    \ Kestrel/.NET server that reflect an arbitrary\n  attacker-controlled Origin\
+    \ in Access-Control-Allow-Origin while also\n  setting Access-Control-Allow-Credentials:\
+    \ true. This combination\n  constitutes a permissive CORS misconfiguration (CWE-942)\
+    \ exploitable\n  via cross-site requests to steal authenticated data.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  cors_preflight_or_request:\n    cs-method|contains:\n\
+    \      - 'OPTIONS'\n      - 'GET'\n      - 'POST'\n  cors_wildcard_origin:\n \
+    \   sc-header-access-control-allow-origin|re: '^https?://(?!.*\\.(internal|corp|local|company\\\
+    .com))[^/]+\\.[^/]+'\n  cors_credentials_true:\n    sc-header-access-control-allow-credentials:\
+    \ 'true'\n  condition: cors_preflight_or_request and cors_wildcard_origin and\
+    \ cors_credentials_true\nfalsepositives:\n  - Intentionally public APIs that allow\
+    \ cross-origin requests with credentials\n  - CDN or proxy configurations that\
+    \ legitimately reflect origins\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - cwe.942\n  - cve.2024-49763"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-49763
+    Permissive CORS with Credentials - Arbitrary Origin Reflected"; flow:to_client,established;
+    content:"Access-Control-Allow-Origin:"; http_header; pcre:"/Access-Control-Allow-Origin:\s*https?:\/\/(?!.*\.(internal|corp|local))[^\r\n]+/Hi";
+    content:"Access-Control-Allow-Credentials:"; http_header; content:"true"; within:10;
+    http_header; classtype:web-application-attack; sid:9037714; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49763
+  level: 2
+  techniques:
+  - 'CORS misconfiguration probe via OPTIONS preflight with Origin: http://attacker.com'
+  - Cross-origin credentialed GET to /api/PlexAccount to exfiltrate username/password/authToken
+  - Cross-origin GET to /api/PlexAccount/{id} for individual account credential theft
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:29:13.770563'

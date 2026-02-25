@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-6781-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-6781 Path Traversal via JSON extra_file RPC"; flow:to_server,established; content:"extra_file"; http_client_body; pcre:"/\[\s*\"extra_file\"\s*,\s*\d+\s*,\s*\"([^\"]*(\.\.[\/\\\\]){2,}[^\"]*(etc\/passwd|etc\/shadow|proc\/self|\.env|secrets\.|config\.)|(\/etc\/|\/proc\/self\/))[^\"]*\"/Pi"; classtype:web-application-attack; sid:9063304; rev:1; reference:cve,2024-6781; reference:cwe,22;)
