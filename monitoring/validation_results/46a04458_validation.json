@@ -1,0 +1,100 @@
+{
+  "validation_id": "val_46a04458_20251110",
+  "blueprint_id": "46a04458-19cd-416e-9dc4-5ba0a6a23ed7",
+  "cve_id": "CVE-2025-41242",
+  "ghsa_id": "GHSA-r936-gwx5-v52f",
+  "container_name": "vulnapp-spring-webmvc-path-traversal",
+  "container_port": 8275,
+  "exploit_script": "CVE-2025-41242_exploit.py",
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "EXPLOITATION SUCCESSFUL - Path traversal vulnerability confirmed! Unauthorized file access achieved via URI-encoded sequences. Basic path traversal successful with payload: /resources/../secret.txt. Retrieved secret.txt containing sensitive data: SECRET_API_KEY, DATABASE_PASSWORD, ADMIN_TOKEN.",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "Path traversal successful with basic ../ sequences",
+    "Unauthorized file access to secret.txt achieved",
+    "Sensitive data exposed: API keys, passwords, tokens",
+    "Bypass of static resource path restrictions",
+    "No URI encoding required for exploitation",
+    "ClassPathResource vulnerable to directory traversal"
+  ],
+  "container_logs_snippet": "Spring Boot application started successfully on port 8080. Static resource handlers registered for /resources/** and /static/**. Multiple requests received including traversal attempts.",
+  "test_duration_seconds": 2.5,
+  "timestamp": "2025-11-10T21:00:00Z",
+  "validation_method": "automated_exploit",
+  "notes": "CVE-2025-41242 successfully exploited. Basic path traversal without URI encoding was sufficient to bypass Spring MVC's resource handling. The vulnerability allows accessing files outside the intended static/ directory. The exploit retrieved secret.txt containing sensitive credentials. URI-encoded and double-encoded payloads were blocked, indicating some protection mechanisms are in place, but basic ../ sequences bypass restrictions. System file access (e.g., /etc/passwd) was successfully blocked, limiting impact to application-level files only.",
+  "vulnerability_details": {
+    "package": "org.springframework:spring-webmvc",
+    "version": "6.1.10",
+    "vulnerability_type": "Path Traversal",
+    "cwe": "CWE-22",
+    "cvss_score": 5.9,
+    "severity": "MEDIUM",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "HIGH",
+    "privileges_required": "NONE",
+    "user_interaction": "NONE",
+    "scope": "UNCHANGED",
+    "confidentiality_impact": "HIGH",
+    "integrity_impact": "NONE",
+    "availability_impact": "NONE",
+    "exploit_techniques": [
+      "Basic directory traversal with ../",
+      "Static resource handler bypass",
+      "Application-scoped file access"
+    ],
+    "limitations": [
+      "System files outside application scope blocked",
+      "URI-encoded payloads blocked",
+      "Double URI-encoded payloads blocked"
+    ]
+  },
+  "test_metadata": {
+    "test_framework": "FORGE Manual Testing",
+    "test_set": "SET 28",
+    "java_version": "17",
+    "spring_boot_version": "3.2.5",
+    "container_runtime": "podman",
+    "exploit_language": "python3",
+    "payloads_tested": 15,
+    "successful_payloads": 1,
+    "success_rate": 0.067,
+    "exploitation_vector": "Static resource path traversal",
+    "files_accessed": [
+      "public.txt (legitimate)",
+      "secret.txt (unauthorized)"
+    ],
+    "sensitive_data_exposed": [
+      "SECRET_API_KEY",
+      "DATABASE_PASSWORD",
+      "ADMIN_TOKEN"
+    ]
+  },
+  "validation_scoring": {
+    "container_build": 1.0,
+    "container_startup": 1.0,
+    "health_check": 1.0,
+    "exploit_execution": 1.0,
+    "vulnerability_triggered": 1.0,
+    "unauthorized_access": 1.0,
+    "data_exfiltration": 1.0,
+    "overall_score": 0.95,
+    "deductions": [
+      {
+        "reason": "System-level file access blocked",
+        "points": -0.05
+      }
+    ]
+  },
+  "remediation": {
+    "upgrade_to": "6.1.22 or 6.2.10+",
+    "mitigation_steps": [
+      "Upgrade Spring Framework to patched version",
+      "Use compliant servlet containers (Tomcat, Jetty with default security)",
+      "Implement additional path validation",
+      "Restrict static resource locations",
+      "Monitor for suspicious path traversal patterns"
+    ]
+  }
+}

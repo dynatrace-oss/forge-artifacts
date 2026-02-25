@@ -1,0 +1,55 @@
+# Containerfile for Struts 2 File Upload Path Traversal Vulnerability
+# CVE-2024-53677 (GHSA-43mq-6xmg-29vm)
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Build the WAR
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "WAR files created:" && \
+    ls -lh /app/target/*.war 2>/dev/null || true
+
+# Run stage - using Tomcat base image
+FROM tomcat:9.0-jre11
+
+# Remove default Tomcat webapps
+RUN rm -rf /usr/local/tomcat/webapps/*
+
+# Copy our WAR file as ROOT
+COPY --from=build /app/target/struts2-vuln.war /usr/local/tomcat/webapps/ROOT.war
+
+# Expose port 8080
+EXPOSE 8080
+
+# Set environment variables
+ENV JAVA_OPTS="-Xmx512m -Xms256m"
+
+# Add startup message and fix uploads directory after WAR extraction
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE: CVE-2024-53677 (GHSA-43mq-6xmg-29vm)"\n\
+echo "Package: org.apache.struts:struts2-core:6.3.0"\n\
+echo "Vulnerability: File Upload Path Traversal (S2-067)"\n\
+echo "========================================="\n\
+echo "Starting Struts 2 application on port 8080..."\n\
+echo\n\
+catalina.sh run &\n\
+CATALINA_PID=$!\n\
+sleep 10\n\
+mkdir -p /usr/local/tomcat/webapps/ROOT/uploads 2>/dev/null\n\
+chmod 777 /usr/local/tomcat/webapps/ROOT/uploads 2>/dev/null\n\
+echo "Uploads directory created and permissions set"\n\
+wait $CATALINA_PID' > /usr/local/tomcat/bin/start.sh && \
+    chmod +x /usr/local/tomcat/bin/start.sh
+
+# Start Tomcat
+CMD ["/usr/local/tomcat/bin/start.sh"]

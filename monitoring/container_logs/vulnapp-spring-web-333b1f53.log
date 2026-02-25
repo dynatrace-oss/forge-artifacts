@@ -1,0 +1,46 @@
+=== FORGE Vulnerability Research Framework ===
+CVE IDs: CVE-2024-38820
+Package: org.springframework:spring-web 6.1.10
+Application Type: Spring Boot Web Application
+WARNING: This container demonstrates vulnerabilities!
+=========================================
+
+[*] Starting Spring Web CVE-2024-38820 Demo Application
+[VULN] DataBinder case-insensitive field bypass
+[*] Locale: Turkish (TR) - demonstrates String.toLowerCase() issue
+[*] Port: 8080
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2025-11-08T14:49:29.210Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] com.vuln.VulnApplication                 : Starting VulnApplication v1.0-SNAPSHOT using Java 17.0.16 with PID 1 (/app/app.jar started by vulnapp in /app)
+2025-11-08T14:49:29.213Z DEBUG 1 --- [spring-web-cve-2024-38820] [           main] com.vuln.VulnApplication                 : Running with Spring Boot v3.2.5, Spring v6.1.10
+2025-11-08T14:49:29.213Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] com.vuln.VulnApplication                 : No active profile set, falling back to 1 default profile: "default"
+2025-11-08T14:49:29.737Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2025-11-08T14:49:29.741Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2025-11-08T14:49:29.742Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.20]
+2025-11-08T14:49:29.753Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2025-11-08T14:49:29.754Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 491 ms
+2025-11-08T14:49:29.937Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoint(s) beneath base path '/actuator'
+2025-11-08T14:49:29.960Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path ''
+2025-11-08T14:49:29.971Z  INFO 1 --- [spring-web-cve-2024-38820] [           main] com.vuln.VulnApplication                 : Started VulnApplication in 0.939 seconds (process running for 1.114)
+2025-11-08T14:49:53.962Z  INFO 1 --- [spring-web-cve-2024-38820] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-08T14:49:53.962Z  INFO 1 --- [spring-web-cve-2024-38820] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2025-11-08T14:49:53.963Z  INFO 1 --- [spring-web-cve-2024-38820] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[*] DataBinder configured with disallowed fields: isAdmin, role
+[*] Locale: tr_TR
+[*] DataBinder configured with disallowed fields: isAdmin, role
+[*] Locale: tr_TR
+[VULN] Admin field was set! Field disallow pattern bypassed!
+[*] DataBinder configured with disallowed fields: isAdmin, role
+[*] Locale: tr_TR
+[*] DataBinder configured with disallowed fields: isAdmin, role
+[*] Locale: tr_TR
+[*] DataBinder configured with disallowed fields: isAdmin, role
+[*] Locale: tr_TR
+[VULN] Admin field was set! Field disallow pattern bypassed!

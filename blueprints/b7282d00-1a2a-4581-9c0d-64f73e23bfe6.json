@@ -1,0 +1,39 @@
+{
+  "blueprint_id": "b7282d00-1a2a-4581-9c0d-64f73e23bfe6",
+  "cve_id": "CVE-2019-12402",
+  "package_name": "org.apache.commons:commons-compress",
+  "package_version": "1.18",
+  "vulnerability_type": "DENIAL_OF_SERVICE",
+  "cwe_id": "CWE-835",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnerableApplication.java": "// Spring Boot app with endpoints that trigger NioZipEncoding.encode() via ZipArchiveOutputStream.\n// /api/zip - creates ZIP with user-supplied filename\n// /api/test-encode - tests encode() with various inputs via timeout-protected thread\n// /api/test-thread-exhaustion - demonstrates thread exhaustion DoS"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/api/zip", "/api/test-encode", "/api/test-thread-exhaustion"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.commons.compress.archivers.zip.NioZipEncoding",
+      "method": "encode",
+      "evidence": "Directly triggered via ZipArchiveOutputStream.putArchiveEntry() which calls NioZipEncoding.encode(entryName). Orphan high surrogate (\\uD83C) causes CharsetEncoder to return underflow/error, but the while loop has no break for these states, causing infinite loop. Confirmed: 3s timeout hit, thread exhaustion with 3/3 threads blocked."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "summary": "The file name encoding algorithm used internally in Apache Commons Compress 1.15 to 1.18 can get into an infinite loop when faced with specially crafted inputs. This can lead to a denial of service attack if an attacker can choose the file names inside of an archive created by Compress.",
+      "ghsa_id": "GHSA-53x6-4x5p-rrvv",
+      "cwe": "CWE-835"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/commons-compress/commit/4ad5d80a6272e007f64a6ac66829ca189a8093b9",
+      "fix_description": "Added 'else if (res.isUnderflow() || res.isError()) { break; }' to the while loop in NioZipEncoding.encode(). Before the fix, the loop only handled overflow (growing the buffer) but had no exit condition for underflow or error results from CharsetEncoder.encode()."
+    }
+  }
+}

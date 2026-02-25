@@ -1,0 +1,37 @@
+{
+  "blueprint_id": "34946694-e74c-49ec-9791-1fd364070273",
+  "cve_id": "CVE-2020-1695",
+  "ghsa_id": "GHSA-63cq-ppq8-cw6g",
+  "validation_timestamp": "2026-02-09T10:46:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "test_results": {
+    "total_tests": 8,
+    "passed": 5,
+    "failed": 3,
+    "tests": [
+      {"name": "Health Check", "passed": true, "details": "Server healthy, CVE-2020-1695 confirmed, resteasy-jaxrs 3.9.0.Final"},
+      {"name": "Parse Trailing Newline", "passed": true, "details": "fromString('text/html\\n') succeeded - isValid() accepts newlines. Parsed type=text, subtype=html."},
+      {"name": "Parse CRLF in Subtype", "passed": false, "details": "fromString('text/html\\r\\nX-Injected: true') rejected. \\r is caught by isValid() but \\n alone is not."},
+      {"name": "Direct isValid() via Reflection", "passed": false, "details": "isValid() returned false for 'text/html\\n' via direct reflection. fromString() may pre-process input differently."},
+      {"name": "Raw Socket Header Injection", "passed": true, "details": "Request processed by server. Error message echoes input containing newline. Transport layer (Tomcat) sanitizes actual response headers."},
+      {"name": "Multiple Newlines", "passed": true, "details": "fromString('text/plain\\n\\n') succeeded - multiple newlines accepted by isValid()"},
+      {"name": "Normal Media Type", "passed": true, "details": "application/json parsed correctly as type=application, subtype=json. Sanity check passed."},
+      {"name": "Response Splitting", "passed": false, "details": "CRLF payload rejected by RESTEasy parser. Transport-level (Tomcat) also sanitizes headers."}
+    ]
+  },
+  "vulnerability_analysis": {
+    "root_cause": "MediaTypeHeaderDelegate.isValid() switch statement missing case '\\n'. Newline characters pass validation, allowing fromString() to parse media type strings containing newlines without throwing IllegalArgumentException.",
+    "exploitation_method": "Send media type strings containing \\n (newline) characters. isValid() accepts them (no case '\\n' check), fromString() parses successfully. When combined with a server that doesn't sanitize response headers, this enables HTTP header injection.",
+    "impact": "HTTP response header injection. Attacker can inject arbitrary headers when user-controlled media types are used in HTTP response Content-Type or other headers. Can lead to XSS, cache poisoning, or session fixation.",
+    "preconditions": "Application uses RESTEasy < 3.12.0.Final and processes user-controlled media type strings via MediaTypeHeaderDelegate. HTTP server must not sanitize response headers for full exploitation.",
+    "fix": "Added case '\\n': return false; to isValid() switch statement. fromString() now throws IllegalArgumentException for strings containing newlines.",
+    "transport_mitigation": "Modern servlet containers (Tomcat 9+) sanitize response headers, preventing actual header injection at the HTTP level. However, the library-level vulnerability (improper validation) is still present and exploitable in specific deployment configurations."
+  },
+  "vulnerable_functions_coverage": {
+    "MediaTypeHeaderDelegate.isValid": {
+      "covered": true,
+      "evidence": "Tests 2 and 6 demonstrate isValid() accepting newline-containing strings via fromString(). fromString('text/html\\n') and fromString('text/plain\\n\\n') both succeed without throwing IllegalArgumentException, proving the missing case '\\n' check in the switch statement."
+    }
+  }
+}

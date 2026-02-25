@@ -1,0 +1,76 @@
+{
+  "validation_id": "ba8cc6c5-3911-4400-a1c3-12a5cd0fc9d0_validation",
+  "blueprint_id": "ba8cc6c5-3911-4400-a1c3-12a5cd0fc9d0",
+  "cve_id": "CVE-2014-3596",
+  "ghsa_id": "GHSA-r53v-vm87-f72c",
+  "package": "axis:axis",
+  "version": "1.4",
+
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "confidence": "HIGH",
+  "timestamp": "2026-02-07T19:45:00",
+
+  "exploit_script": "CVE-2014-3596_exploit.py",
+  "exit_code": 0,
+
+  "test_results": {
+    "total_tests": 5,
+    "successful": 4,
+    "success_rate": "80%",
+    "tests": [
+      {
+        "name": "hostname_bypass_via_call",
+        "result": "PASS",
+        "description": "Axis Call API connected to HTTPS server with CN=wrong-hostname.example.com when targeting localhost. JSSESocketFactory.create() internally used without hostname verification.",
+        "payload": "Axis Call to https://localhost:<port> with cert CN=wrong-hostname.example.com",
+        "evidence": "connection_accepted=true, axis_accepted_wrong_cert=true, SSL handshake completed, verdict='VULNERABLE - Axis did not verify hostname'"
+      },
+      {
+        "name": "direct_factory_create",
+        "result": "PASS",
+        "description": "Axis connected to HTTPS server with CN=attacker-controlled.evil.com. The SOAP error (AxisFault) proves SSL handshake completed without hostname verification - error is from SOAP parsing, not SSL.",
+        "payload": "Axis Call to https://localhost:<port> with cert CN=attacker-controlled.evil.com",
+        "evidence": "connection_accepted=true, hostname_bypass=true, result='Connection established (error is SOAP, not SSL): org.apache.axis.AxisFault'"
+      },
+      {
+        "name": "axis_https_call",
+        "result": "FAIL",
+        "description": "External HTTPS call to httpbin.org failed with PKIX path building error (CA cert not in container truststore). This is a trust chain issue, NOT hostname verification.",
+        "payload": "Axis Call to https://httpbin.org/post",
+        "evidence": "SSLHandshakeException: PKIX path building failed - this is about missing CA certs in container, not hostname verification"
+      },
+      {
+        "name": "axis_version",
+        "result": "PASS",
+        "description": "Confirmed Axis 1.4 is loaded",
+        "payload": "GET /api/health",
+        "evidence": "axis_version=1.4, package=axis:axis:1.4"
+      },
+      {
+        "name": "reproducibility",
+        "result": "PASS",
+        "description": "Hostname bypass reproduced on second attempt",
+        "payload": "Repeat of test 2",
+        "evidence": "vulnerable=true, connection_accepted=true on second run"
+      }
+    ]
+  },
+
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_method": "Create HTTPS server with any certificate CN, connect via Axis 1.4 - JSSESocketFactory.create() completes SSL handshake without verifying hostname matches certificate CN/SAN. Enables Man-in-the-Middle attacks.",
+    "root_cause": "JSSESocketFactory.create() calls ((SSLSocket) sslSocket).startHandshake() and returns the socket without calling verifyHostName(). The method signature shows it receives the target hostname but never checks it against the certificate. CVE-2014-3596 is the incomplete fix for CVE-2012-5784 - distribution patches added getCN() with naive string parsing that can be bypassed.",
+    "impact": "Any Java application using Apache Axis 1.4 for SOAP/web service calls over HTTPS is vulnerable to MITM attacks. An attacker who can intercept network traffic can present any valid certificate (from any CA) and Axis will accept it, allowing the attacker to read/modify SOAP messages.",
+    "attack_complexity": "MEDIUM - requires network position for MITM (ARP spoofing, DNS hijacking, rogue WiFi)",
+    "fix_mechanism": "Fix (never released to Maven Central, commit af9c7ce8a5b0) adds verifyHostName() using javax.naming.ldap.LdapName for proper X.500 DN parsing, plus getCNs(), getDNSSubjectAlts(), and wildcard matching. Axis 1.x is EOL."
+  },
+
+  "vulnerable_functions_coverage": {
+    "org.apache.axis.components.net.JSSESocketFactory.create": {
+      "covered": true,
+      "evidence": "Both Test 2 and Test 3 exercise JSSESocketFactory.create() via the Axis Call API. When call.setTargetEndpointAddress('https://...') is used, Axis internally instantiates JSSESocketFactory and calls create(host, port, otherHeaders, useFullURL). The SSL handshake completes (connection_accepted=true) and SOAP processing occurs (AxisFault from parsing, not SSL), proving create() returned a connected socket without hostname verification. Two different wrong CN certs tested: CN=wrong-hostname.example.com and CN=attacker-controlled.evil.com - both accepted.",
+      "role": "Creates SSL socket, completes handshake, returns socket WITHOUT verifying hostname matches certificate CN/SAN"
+    }
+  }
+}

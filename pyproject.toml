@@ -1,0 +1,42 @@
+[project]
+name = "forge-research-data"
+version = "1.0.0"
+description = "Research artifacts from FORGE vulnerability research platform"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+dependencies = [
+    "requests>=2.31.0",
+    "urllib3>=2.0.0",
+    "pycryptodome>=3.19.0",
+    "cryptography>=41.0.0",
+    "openpyxl>=3.1.5",
+    "pandas>=3.0.0",
+    "numpy>=2.4.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.1.0",
+]
+visualization = [
+    "pandas>=2.0.0",
+    "matplotlib>=3.8.0",
+    "seaborn>=0.13.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.1.0",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

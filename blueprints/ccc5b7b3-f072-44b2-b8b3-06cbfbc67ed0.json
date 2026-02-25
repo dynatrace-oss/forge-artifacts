@@ -1,0 +1,39 @@
+{
+  "blueprint_id": "ccc5b7b3-f072-44b2-b8b3-06cbfbc67ed0",
+  "cve_id": "CVE-2019-10247",
+  "package_name": "org.eclipse.jetty:jetty-server",
+  "package_version": "9.4.16.v20190411",
+  "vulnerability_type": "INFORMATION_DISCLOSURE",
+  "cwe_id": "CWE-200",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "protocol_server",
+  "code_snippets": {
+    "VulnerableJettyServer.java": "// Standalone embedded Jetty with multiple servlet contexts (each with base resource paths) and DefaultHandler at end of HandlerList.\n// DefaultHandler.handle() generates 404 listing page that includes context.toString() which reveals file system paths."
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.eclipse.jetty.server.handler.DefaultHandler",
+      "method": "handle",
+      "evidence": "Requesting root '/' triggers DefaultHandler.handle() which generates HTML listing all contexts. The output includes context.toString() which reveals fully qualified base resource paths: file:///tmp/jetty-app-base-*/, file:///tmp/jetty-admin-base-*/, file:///tmp/jetty-docs-base-*/. All 3 context base paths confirmed leaked. context.toString() format: ServletContextHandler@hash{/path,file:///actual/path/,AVAILABLE}"
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "protocol_server",
+      "version": "9.4.16.v20190411"
+    },
+    "osv_data": {
+      "summary": "In Eclipse Jetty, the server reveals the configured fully qualified directory base resource location on the output of the 404 error for not finding a Context that matches the requested path. The DefaultHandler presents the various configured contexts as HTML that contains the configured fully qualified directory base resource location for each context.",
+      "ghsa_id": "GHSA-xc67-hjx6-cgg6",
+      "cwe": "CWE-200"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/eclipse/jetty.project/commit/04c994712c0b29824633598cfe0bf709f3b96f09",
+      "fix_description": "Removed context.toString() from the 404 HTML output in DefaultHandler.handle(). Before fix, the code had 'writer.write(context.toString())' after the arrow separator. Fix removes this, so only the context path (not the resource base) is shown."
+    }
+  }
+}

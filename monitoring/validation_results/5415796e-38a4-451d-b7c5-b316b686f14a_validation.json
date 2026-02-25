@@ -1,0 +1,52 @@
+{
+  "blueprint_id": "5415796e-38a4-451d-b7c5-b316b686f14a",
+  "cve_id": "CVE-2024-52317",
+  "validation_timestamp": "2025-11-08T19:15:00Z",
+  "validation_result": "SETUP_COMPLETED",
+  "validation_score": 0.50,
+  "container_name": "vulnapp-tomcat-http2-mixup",
+  "container_port": 8244,
+  "exploit_script": "CVE-2024-52317_exploit.py",
+  "exploit_exit_code": 1,
+  "vulnerability_metrics": {
+    "container_build_success": true,
+    "container_startup_success": true,
+    "health_endpoint_accessible": true,
+    "vulnerable_endpoint_accessible": true,
+    "exploit_execution_attempted": true,
+    "exploitation_successful": false,
+    "http2_configured": true,
+    "http2_upgrade_detected": true
+  },
+  "exploitation_indicators": {
+    "request_response_mixup_detected": false,
+    "concurrent_requests_sent": 30,
+    "mixup_count": 0,
+    "http2_upgrade_header_present": true,
+    "protocol_limitation": "HTTP/1.1 used instead of HTTP/2 (h2/h2c)"
+  },
+  "technical_notes": {
+    "issue": "HTTP/2 protocol-level vulnerability requires HTTP/2 client",
+    "limitation": "Standard Python requests library uses HTTP/1.1",
+    "http2_configuration": "Server configured with h2c upgrade protocol",
+    "health_check_status": "Service running and responding correctly",
+    "next_steps": "Requires hyper/httpx library with HTTP/2 support for proper exploitation"
+  },
+  "validation_breakdown": {
+    "infrastructure_setup": 1.0,
+    "container_deployment": 1.0,
+    "service_accessibility": 1.0,
+    "http2_configuration": 0.8,
+    "exploit_feasibility": 0.3,
+    "exploitation_success": 0.0,
+    "vulnerability_confirmation": 0.4
+  },
+  "score_calculation": "Average of validation components: (1.0 + 1.0 + 1.0 + 0.8 + 0.3 + 0.0 + 0.4) / 7 = 0.50",
+  "conclusion": "Container setup and service deployment successful. HTTP/2 upgrade protocol configured correctly. Vulnerability requires HTTP/2 client library for exploitation. Standard HTTP/1.1 requests cannot trigger the object recycling bug. Setup validated but exploitation not demonstrated.",
+  "recommendations": [
+    "Use hyper or httpx library with HTTP/2 support for proper exploitation",
+    "Implement h2 protocol client to send concurrent HTTP/2 streams",
+    "Verify HTTP/2 negotiation through ALPN or upgrade mechanism",
+    "Test with dedicated HTTP/2 testing tools like h2load"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "learnings": [
+    {
+      "learning_id": "resteasy-header-delegate-cast-20260209",
+      "category": "build_error",
+      "title": "MediaTypeHeaderDelegate.fromString() returns Object - needs cast",
+      "description": "MediaTypeHeaderDelegate implements RuntimeDelegate.HeaderDelegate<MediaType> but the compiler sees fromString() as returning Object due to raw type usage. Explicit cast to (MediaType) required.",
+      "problem": "Compilation error: incompatible types: java.lang.Object cannot be converted to javax.ws.rs.core.MediaType",
+      "solution": "Cast fromString() result: MediaType mt = (MediaType) delegate.fromString(type);",
+      "code_example": "MediaType mt = (MediaType) delegate.fromString(type);",
+      "severity": "high",
+      "applicable_versions": ["3.x", "4.x"],
+      "related_cves": ["CVE-2020-1695"],
+      "tags": ["resteasy", "jax-rs", "compilation", "generics"]
+    },
+    {
+      "learning_id": "resteasy-spring-boot-integration-20260209",
+      "category": "api_migration",
+      "title": "RESTEasy as library in Spring Boot app",
+      "description": "RESTEasy can be used as a library dependency in a Spring Boot application without needing full JAX-RS server setup. Simply add resteasy-jaxrs dependency and call MediaTypeHeaderDelegate directly from Spring MVC controllers.",
+      "problem": "Setting up standalone RESTEasy server with UndertowJaxrsServer is complex and error-prone",
+      "solution": "Use Spring Boot for HTTP handling, add resteasy-jaxrs as library dependency, call RESTEasy classes directly from Spring MVC controllers",
+      "code_example": "// pom.xml: add resteasy-jaxrs as dependency\n// Controller: new MediaTypeHeaderDelegate().fromString(type)",
+      "severity": "medium",
+      "applicable_versions": ["3.x", "4.x"],
+      "related_cves": ["CVE-2020-1695"],
+      "tags": ["resteasy", "spring-boot", "integration", "architecture"]
+    },
+    {
+      "learning_id": "resteasy-isvalid-newline-20260209",
+      "category": "exploit_failure",
+      "title": "Only \\n bypass works, not full CRLF",
+      "description": "MediaTypeHeaderDelegate.isValid() rejects \\r but not \\n. Full CRLF (\\r\\n) injection fails because \\r is caught. Only standalone \\n passes validation. Transport-level (Tomcat) sanitizes actual response headers, so full HTTP header injection requires a server that doesn't sanitize.",
+      "problem": "CRLF injection payloads with \\r\\n are rejected by isValid(). Also, Tomcat sanitizes response headers.",
+      "solution": "Use standalone \\n payloads for testing isValid() bypass. Demonstrate vulnerability at library level via fromString() accepting newline-containing strings.",
+      "code_example": "// Works: delegate.fromString(\"text/html\\n\")\n// Fails: delegate.fromString(\"text/html\\r\\nInjected: true\")",
+      "severity": "medium",
+      "applicable_versions": ["< 3.12.0.Final", "4.x < 4.6.0.Final"],
+      "related_cves": ["CVE-2020-1695"],
+      "tags": ["resteasy", "header-injection", "crlf", "transport-mitigation"]
+    }
+  ]
+}

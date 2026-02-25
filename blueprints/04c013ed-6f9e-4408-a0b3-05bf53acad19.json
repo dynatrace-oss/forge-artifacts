@@ -1,0 +1,76 @@
+{
+  "blueprint_id": "04c013ed-6f9e-4408-a0b3-05bf53acad19",
+  "name": "CVE-2023-42503 - Commons Compress TAR DoS",
+  "description": "Denial of Service vulnerability in Apache Commons Compress TAR parsing via BigDecimal CPU exhaustion. Manipulation of file modification time headers in TAR files with extremely long fractions or exponent notation causes hours of CPU consumption.",
+  "package_name": "org.apache.commons:commons-compress",
+  "package_version": "1.23.0",
+  "cve_ids": ["CVE-2023-42503"],
+  "ghsa_ids": ["GHSA-cgwf-w82q-5jrr"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T12:00:00",
+  "updated_at": "2025-11-10T12:00:00",
+  "tags": ["denial-of-service", "algorithmic-complexity", "tar-parsing", "bigdecimal", "commons-compress"],
+  "version": 1,
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Denial of Service (CPU Exhaustion)",
+      "cwe_ids": ["CWE-20", "CWE-400"],
+      "affected_versions": "1.22 to 1.23.0",
+      "fixed_version": "1.24.0"
+    },
+    "osv_data": {
+      "summary": "Apache Commons Compress denial of service vulnerability",
+      "severity": "MODERATE",
+      "cvss_score": 5.5,
+      "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-42503",
+        "https://github.com/apache/commons-compress/commit/aae38bfb820159ae7a0b792e779571f6a46b3889",
+        "https://lists.apache.org/thread/5xwcyr600mn074vgxq92tjssrchmc93c"
+      ]
+    }
+  },
+  "cvss_score": 5.5,
+  "severity_level": "MODERATE",
+  "attack_vector": "LOCAL",
+  "attack_complexity": "LOW",
+  "code_snippets": {
+    "VulnerableApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnerableApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnerableApplication.class, args);\n    }\n}",
+    "VulnerableTarController.java": "package com.vuln;\n\nimport org.apache.commons.compress.archivers.tar.TarArchiveEntry;\nimport org.apache.commons.compress.archivers.tar.TarArchiveInputStream;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.util.ArrayList;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\n\n/**\n * CVE-2023-42503: TAR File Parsing DoS via BigDecimal CPU Exhaustion\n * \n * This controller accepts TAR file uploads and parses them using Apache Commons Compress 1.23.0.\n * Vulnerable to DoS when TAR files contain PAX extended headers with malicious time values:\n * - Very long fractions (300,000+ digits)\n * - Exponent notation (e.g., \"9e9999999\")\n * \n * Affected fields: atime, ctime, mtime, LIBARCHIVE.creationtime\n */\n@RestController\n@RequestMapping(\"/api\")\npublic class VulnerableTarController {\n    \n    private static final Logger logger = LoggerFactory.getLogger(VulnerableTarController.class);\n    \n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, Object>> health() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"Commons Compress TAR DoS Demo\");\n        response.put(\"vulnerability\", \"CVE-2023-42503\");\n        response.put(\"package\", \"org.apache.commons:commons-compress:1.23.0\");\n        response.put(\"endpoints\", Map.of(\n            \"health\", \"/api/\",\n            \"parse_tar\", \"/api/parse-tar (POST with file upload)\",\n            \"vulnerable\", \"/api/vulnerable (GET test endpoint)\"\n        ));\n        return ResponseEntity.ok(response);\n    }\n    \n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerable() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"message\", \"TAR parsing endpoint ready\");\n        response.put(\"vulnerability\", \"CVE-2023-42503\");\n        response.put(\"method\", \"Upload a TAR file with malicious PAX headers to /api/parse-tar\");\n        response.put(\"payload_example\", \"PAX header with mtime=1.\" + \"9\".repeat(300000) + \" or mtime=9e9999999\");\n        return ResponseEntity.ok(response);\n    }\n    \n    /**\n     * Vulnerable TAR parsing endpoint.\n     * Accepts TAR file uploads and parses them using TarArchiveInputStream.\n     * \n     * VULNERABILITY: No validation of PAX extended header time values before BigDecimal parsing.\n     * Malicious TAR files with extremely long fractions or exponent notation cause CPU exhaustion.\n     */\n    @PostMapping(\"/parse-tar\")\n    public ResponseEntity<?> parseTar(@RequestParam(\"file\") MultipartFile file) {\n        if (file.isEmpty()) {\n            return ResponseEntity.badRequest().body(Map.of(\"error\", \"File is empty\"));\n        }\n        \n        if (!file.getOriginalFilename().endsWith(\".tar\")) {\n            return ResponseEntity.badRequest().body(Map.of(\"error\", \"File must be a .tar file\"));\n        }\n        \n        logger.info(\"Parsing TAR file: {}\", file.getOriginalFilename());\n        long startTime = System.currentTimeMillis();\n        \n        List<Map<String, Object>> entries = new ArrayList<>();\n        \n        try (ByteArrayInputStream bis = new ByteArrayInputStream(file.getBytes());\n             TarArchiveInputStream tarInput = new TarArchiveInputStream(bis)) {\n            \n            logger.info(\"Starting TAR entry iteration...\");\n            TarArchiveEntry entry;\n            int entryCount = 0;\n            \n            // VULNERABLE CODE: Iterates through TAR entries without validating PAX header values\n            // When entry.getNextEntry() is called, it parses PAX extended headers\n            // If PAX headers contain malicious time values, BigDecimal parsing causes CPU exhaustion\n            while ((entry = tarInput.getNextEntry()) != null) {\n                entryCount++;\n                logger.info(\"Processing entry {}: {}\", entryCount, entry.getName());\n                \n                Map<String, Object> entryInfo = new HashMap<>();\n                entryInfo.put(\"name\", entry.getName());\n                entryInfo.put(\"size\", entry.getSize());\n                entryInfo.put(\"isDirectory\", entry.isDirectory());\n                \n                // These method calls trigger PAX header parsing if present\n                // Vulnerable to BigDecimal DoS if PAX headers contain malicious time values\n                try {\n                    entryInfo.put(\"modTime\", entry.getModTime().toString());\n                    logger.info(\"Entry mod time: {}\", entry.getModTime());\n                } catch (Exception e) {\n                    logger.warn(\"Error getting mod time: {}\", e.getMessage());\n                    entryInfo.put(\"modTime\", \"error: \" + e.getMessage());\n                }\n                \n                entries.add(entryInfo);\n                \n                // Limit entries to prevent legitimate memory issues\n                if (entryCount > 100) {\n                    logger.warn(\"Too many entries, stopping at 100\");\n                    break;\n                }\n            }\n            \n            long duration = System.currentTimeMillis() - startTime;\n            logger.info(\"TAR parsing completed in {} ms\", duration);\n            \n            Map<String, Object> response = new HashMap<>();\n            response.put(\"message\", \"TAR file parsed successfully\");\n            response.put(\"filename\", file.getOriginalFilename());\n            response.put(\"entryCount\", entryCount);\n            response.put(\"entries\", entries);\n            response.put(\"parsingTime_ms\", duration);\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (IOException e) {\n            long duration = System.currentTimeMillis() - startTime;\n            logger.error(\"Error parsing TAR file: {}\", e.getMessage(), e);\n            \n            Map<String, Object> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"Failed to parse TAR file\");\n            errorResponse.put(\"message\", e.getMessage());\n            errorResponse.put(\"parsingTime_ms\", duration);\n            \n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);\n        } catch (Exception e) {\n            // Catch any other exceptions including timeout or CPU exhaustion\n            long duration = System.currentTimeMillis() - startTime;\n            logger.error(\"Unexpected error: {}\", e.getMessage(), e);\n            \n            Map<String, Object> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"Unexpected error during TAR parsing\");\n            errorResponse.put(\"message\", e.getMessage());\n            errorResponse.put(\"parsingTime_ms\", duration);\n            \n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "vulnerability_exposed": false
+    },
+    {
+      "path": "/api/vulnerable",
+      "method": "GET",
+      "description": "Test endpoint showing vulnerability information",
+      "vulnerability_exposed": false
+    },
+    {
+      "path": "/api/parse-tar",
+      "method": "POST",
+      "description": "Vulnerable TAR file parsing endpoint (CVE-2023-42503)",
+      "vulnerability_exposed": true,
+      "consumes": "multipart/form-data",
+      "parameters": [
+        {
+          "name": "file",
+          "type": "MultipartFile",
+          "required": true,
+          "description": "TAR file to parse"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "blueprint_id": "9aa99d32-77e7-4329-a0b3-1de1065c3bc5",
+  "cve_id": "CVE-2020-13934",
+  "ghsa_id": "GHSA-vf77-8h7g-gghp",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.36",
+  "vulnerability_type": "Denial of Service (H2C Processor Memory Leak)",
+  "cwe": ["CWE-400", "CWE-772"],
+  "cvss_score": 7.5,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+  "severity": "HIGH",
+  "classification": "PROTOCOL_LEVEL",
+  "description": "An h2c direct connection to Apache Tomcat 9.0.0.M5 through 9.0.36 did not release the HTTP/1.1 processor after the upgrade to HTTP/2. If a sufficient number of such requests were made, an OutOfMemoryException could occur leading to a denial of service.",
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.coyote.AbstractProtocol$ConnectionHandler",
+      "function": "process",
+      "role": "Missing release(processor) call before h2c upgrade creates new HTTP/2 processor, leaking the Http11Processor on every h2c connection",
+      "fix_description": "Add release(processor) before upgradeProtocol.getProcessor(), and change 'return SocketState.CLOSED' to 'state = SocketState.CLOSED' for proper cleanup"
+    }
+  ],
+  "fix_commit": "https://github.com/apache/tomcat/commit/172977f04a5215128f1e278a688983dcd230f399",
+  "fix_description": "Add release(processor) before creating HTTP/2 upgrade processor in AbstractProtocol.ConnectionHandler.process(). Change immediate return to state assignment for proper cleanup path.",
+  "metadata": {
+    "framework_info": {
+      "framework": "tomcat-embedded",
+      "framework_version": "9.0.36",
+      "java_version": "11",
+      "build_tool": "maven-shade-plugin"
+    },
+    "osv_data": {
+      "id": "CVE-2020-13934",
+      "aliases": ["BIT-tomcat-2020-13934", "GHSA-vf77-8h7g-gghp"],
+      "affected_versions": "[9.0.0.M5, 9.0.37), [8.5.1, 8.5.57), [10.0.0-M1, 10.0.0-M7)",
+      "fixed_versions": ["9.0.37", "8.5.57", "10.0.0-M7"]
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatH2cApp.java": "Embedded Tomcat with Http2Protocol upgrade enabled on connector. Health, memory, and test servlets."
+  },
+  "endpoint_metadata": [
+    {"path": "/api/health", "method": "GET", "description": "Health check endpoint"},
+    {"path": "/api/memory", "method": "GET", "description": "JVM memory usage monitoring"},
+    {"path": "/test", "method": "GET", "description": "Simple test endpoint"}
+  ],
+  "exploit_approach": "Send rapid h2c upgrade requests (HTTP/1.1 with Connection: Upgrade, HTTP2-Settings and Upgrade: h2c headers). Each connection leaks an Http11Processor. After ~1000 rapid connections, NIO poller thread crashes with NullPointerException, achieving complete DoS.",
+  "validation_context": {
+    "description": "H2C connection upgrade causes processor memory leak leading to DoS",
+    "analysis_guidance": [
+      "H2C upgrade acceptance (101 Switching Protocols) confirms vulnerable code path",
+      "Memory growth per connection indicates processor leak",
+      "Server unresponsiveness after sustained h2c connections confirms DoS",
+      "NIO poller NPE crash is a secondary DoS mechanism from connection state corruption"
+    ],
+    "key_question": "Does the server fail to release Http11Processor during h2c upgrade, leading to resource exhaustion?"
+  }
+}

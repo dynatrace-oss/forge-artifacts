@@ -1,0 +1,56 @@
+{
+  "blueprint_id": "002ff376-efd6-4b77-9ca7-bd3be734a982",
+  "name": "Struts 1 RequestUtils.populate() ClassLoader Manipulation",
+  "description": "Apache Struts 1.x RequestUtils.populate() does not filter the 'class' property from HTTP request parameters before passing them to BeanUtils.setProperty(). This allows remote attackers to manipulate the ClassLoader via class.classLoader.* parameters, enabling arbitrary class loading and potential RCE. This is the original vulnerability that later led to CVE-2019-10086 fix in commons-beanutils.",
+  "package_name": "org.apache.struts:struts-core",
+  "package_version": "1.3.10",
+  "cve_ids": ["CVE-2014-0114"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T18:00:00",
+  "tags": ["classloader-manipulation", "struts1", "beanutils", "property-traversal", "cwe-1321"],
+  "metadata": {
+    "ghsa_id": "GHSA-p66x-2cv9-qq3v",
+    "cwe_ids": ["CWE-1321"],
+    "vulnerability_type": "ClassLoader Manipulation via Property Traversal",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2014-0114",
+      "summary": "Apache Commons BeanUtils class property not suppressed in Struts 1 RequestUtils",
+      "details": "Apache Commons BeanUtils, as distributed in lib/commons-beanutils-1.8.0.jar in Apache Struts 1.x through 1.3.10 and in other products requiring commons-beanutils through 1.9.2, does not suppress the class property, which allows remote attackers to manipulate the ClassLoader and execute arbitrary code via the class parameter, as demonstrated by the passing of this parameter to the getClass method of the ActionForm object in Struts 1.",
+      "affected_versions": "all versions through 1.3.10",
+      "fixed_versions": "never fixed (Struts 1 EOL)"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/struts1/pull/1/commits/09f92705bda6399b3885494b6e0e835bea477ac3",
+      "fix_details": "Added CLASS_ACCESS_PATTERN regex to RequestUtils to filter out parameters matching class property patterns before passing to BeanUtils. Pattern: (.*\\\\.|^|.*|\\\\[('|\"))class(\\\\.|('|\")]|\\\\[).* with CASE_INSENSITIVE flag."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.struts.util.RequestUtils",
+        "function": "populate",
+        "role": "Iterates HTTP request parameters and passes them to BeanUtils.setProperty() without filtering class property references. Params like class.classLoader.defaultAssertionStatus are passed through verbatim."
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting Struts 1 RequestUtils ClassLoader Manipulation Demo\");\n        System.out.println(\"[VULN] Package: org.apache.struts:struts-core:1.3.10\");\n        System.out.println(\"[VULN] CVE-2014-0114: RequestUtils.populate() allows class property access\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "See container source code"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "description": "Health check"},
+    {"path": "/api/health", "method": "GET", "description": "API health"},
+    {"path": "/vulnerable/struts-populate", "method": "POST", "description": "Struts 1 RequestUtils.populate() - passes class property params without filtering"},
+    {"path": "/vulnerable/property", "method": "GET", "description": "PropertyUtils.getProperty traversal"},
+    {"path": "/vulnerable/populate", "method": "POST", "description": "BeanUtils.populate() with class property"},
+    {"path": "/vulnerable/classloader-status", "method": "GET", "description": "ClassLoader accessibility check"}
+  ]
+}

@@ -1,0 +1,4 @@
+This is a public static resource file.
+This file should be accessible via /resources/public.txt or /static/public.txt
+
+CVE-2025-41242 Demo: Path Traversal Vulnerability

@@ -1,0 +1,49 @@
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Spring Boot Maven Plugin requires src/main/resources/ to exist
+RUN mkdir -p /app/src/main/resources
+
+# Build the application
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/resteasy-header-injection.jar 2>/dev/null || stat -f%z /app/target/resteasy-header-injection.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Spring Boot repackage likely failed!" && \
+        exit 1; \
+    fi && \
+    echo "JAR verification passed - fat JAR created successfully"
+
+# Run stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app && \
+    chown -R vulnapp:vulnapp /app
+
+COPY --from=build --chown=vulnapp:vulnapp /app/target/resteasy-header-injection.jar /app/app.jar
+
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+UseG1GC"
+
+USER vulnapp
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+    CMD wget -q --spider http://localhost:8080/api/health || exit 1
+
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

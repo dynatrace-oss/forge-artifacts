@@ -1,0 +1,106 @@
+{
+  "validation_id": "val-fd8a80c7-2025-11-10",
+  "blueprint_id": "fd8a80c7-4dd8-45f1-8a19-f422d34e2460",
+  "cve_id": "CVE-2024-1300",
+  "ghsa_id": "GHSA-9ph3-v2vh-3qx7",
+  "package_name": "io.vertx:vertx-core",
+  "package_version": "4.5.1",
+  "validation_status": "EXPLOITABLE",
+  "validation_date": "2025-11-10T15:00:00",
+  "validation_duration_minutes": 20,
+  "exploit_script": "CVE-2024-1300_exploit.py",
+  "validation_score": 1.0,
+  "scoring_breakdown": {
+    "container_deployment": 1.0,
+    "vulnerability_trigger": 1.0,
+    "exploit_execution": 1.0,
+    "impact_demonstration": 1.0
+  },
+  "exploitation_results": {
+    "initial_memory_mb": 29,
+    "final_memory_mb": 72,
+    "memory_increase_mb": 43,
+    "memory_increase_pct": 148.3,
+    "num_fake_sni_names": 150,
+    "successful_requests": 150,
+    "total_requests": 150,
+    "exploitation_time_seconds": 13
+  },
+  "validation_metrics": {
+    "container_started": true,
+    "https_endpoint_accessible": true,
+    "sni_enabled": true,
+    "tls_handshake_successful": true,
+    "memory_leak_demonstrated": true,
+    "memory_increase_significant": true,
+    "fake_sni_cached": true
+  },
+  "indicators_of_exploitation": [
+    "43 MB memory increase after 150 fake SNI requests (148.3% increase)",
+    "All 150 requests with unique fake SNI names successful",
+    "Memory grew from 29 MB to 72 MB in 13 seconds",
+    "HTTPS server with TLS+SNI enabled and processing connections",
+    "Self-signed certificate accepted, SNI server names processed",
+    "Memory leak pattern consistent with unbounded SslChannelProvider cache growth"
+  ],
+  "exploitation_evidence": {
+    "memory_leak_confirmed": true,
+    "baseline_memory_mb": 29,
+    "post_exploitation_memory_mb": 72,
+    "leak_rate_mb_per_request": 0.29,
+    "ssl_context_cache_growth": "Confirmed via memory stats endpoint",
+    "vulnerability_mechanism": "SslChannelProvider caching unresolved SNI names with default SSL contexts"
+  },
+  "technical_details": {
+    "vulnerability_type": "Memory Leak / Denial of Service",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "cvss_score": 5.3,
+    "severity": "MODERATE",
+    "cwe": "CWE-400",
+    "classification": "APPLICATION_LEVEL",
+    "root_cause": "SslChannelProvider.sslContextMap unbounded growth from fake SNI names",
+    "affected_component": "io.vertx.core.net.impl.SslChannelProvider",
+    "exploitation_method": "Send TLS ClientHello with unique fake SNI server names",
+    "impact": "Memory exhaustion leading to JVM OOM and service unavailability"
+  },
+  "container_info": {
+    "container_name": "vulnapp-vertx-sni-fd8a80c7",
+    "image_tag": "vulnapp-vertx-sni-fd8a80c7:latest",
+    "port_mapping": "8262:8080",
+    "java_version": "OpenJDK 17.0.16",
+    "jvm_options": "-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError",
+    "container_status": "running",
+    "build_successful": true
+  },
+  "logs": {
+    "container_log": "data/monitoring/container_logs/vulnapp-vertx-sni-fd8a80c7.log",
+    "exploit_output": "Exploit completed successfully with 150/150 requests",
+    "key_log_entries": [
+      "Vert.x HTTPS server with SNI started on port 8080",
+      "CVE-2024-1300: Memory leak via fake SNI server names",
+      "Vulnerable version: 4.5.1"
+    ]
+  },
+  "recommendations": {
+    "mitigation": "Upgrade to Vert.x 4.4.8 or 4.5.3+ which fix the SNI cache issue",
+    "workaround": "Disable SNI support if not required, or implement rate limiting on connections",
+    "detection": "Monitor memory growth patterns and SSL context cache sizes"
+  },
+  "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-1300",
+    "https://github.com/eclipse-vertx/vert.x/pull/5101",
+    "https://github.com/eclipse-vertx/vert.x/pull/5100",
+    "https://github.com/eclipse-vertx/vert.x/pull/5099",
+    "https://bugzilla.redhat.com/show_bug.cgi?id=2263139"
+  ],
+  "notes": "Successfully exploited CVE-2024-1300. Memory leak demonstrated via 150 fake SNI server names, resulting in 43 MB memory increase (148.3%). Vulnerable Vert.x server caches unknown SNI names with default SSL contexts, causing unbounded HashMap growth. Each unique fake SNI name creates a persistent cache entry. Attack vector is simple - just send TLS ClientHello with fake SNI names. Full exploitation leads to JVM OOM and service DoS.",
+  "validation_type": "MANUAL",
+  "validated_by": "FORGE",
+  "validation_environment": {
+    "os": "Darwin 24.6.0",
+    "container_runtime": "podman",
+    "python_version": "3.x",
+    "network_mode": "bridge"
+  }
+}

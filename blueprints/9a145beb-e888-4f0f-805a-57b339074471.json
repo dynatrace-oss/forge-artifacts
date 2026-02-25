@@ -1,0 +1,87 @@
+{
+  "blueprint_id": "9a145beb-e888-4f0f-805a-57b339074471",
+  "name": "Xerces XMLSchemaValidator grammar-pool-only bypass (CVE-2020-14338)",
+  "description": "A flaw in Xerces XMLSchemaValidator.handleStartElement() allows bypassing the use-grammar-pool-only restriction. When fSchemaType is null, the method attempts schema type detection from xsi attributes and namespaces even when grammar-pool-only mode is enabled. This allows validation against schemas not in the pre-configured pool.",
+  "package_name": "xerces:xercesImpl",
+  "package_version": "2.12.0",
+  "cve_ids": ["CVE-2020-14338"],
+  "author": "FORGE",
+  "created_at": "2026-02-09T00:00:00",
+  "updated_at": "2026-02-09T00:00:00",
+  "tags": ["xerces", "xml", "schema-validation", "bypass", "cwe-20", "application-level"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "XML Schema Validation Bypass",
+      "cwe_ids": ["CWE-20"],
+      "requires_http2": false,
+      "dos_vulnerability": false
+    },
+    "osv_data": {
+      "id": "CVE-2020-14338",
+      "summary": "Xerces XMLSchemaValidator grammar-pool-only bypass",
+      "details": "A flaw was found in Wildfly's implementation of Xerces, specifically in the way the XMLSchemaValidator class in the JAXP component enforced the use-grammar-pool-only feature. When fSchemaType is null in handleStartElement(), the code attempts schema type detection from xsi attributes even when use-grammar-pool-only is true. Fix adds '&& !fUseGrammarPoolOnly' check.",
+      "aliases": ["CVE-2020-14621"],
+      "database_specific": {
+        "severity": "MEDIUM",
+        "cwe_ids": ["CWE-20"],
+        "github_commit": "https://github.com/jboss/xerces/commit/76348d1f67c20a658ff47ba009762372a7a47300"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "xerces:xercesImpl",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "0"},
+                {"fixed": "2.12.0.SP03"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.xerces.impl.xs.XMLSchemaValidator",
+        "function": "handleStartElement",
+        "description": "Missing fUseGrammarPoolOnly check when fSchemaType is null. Allows schema type detection from xsi attributes/namespaces despite grammar pool restriction.",
+        "evidence": "cvc-elt.1.a errors in pool-only mode prove handleStartElement processed schema info from xsi:schemaLocation and namespaces"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableXercesApplication.java": "See containers/vulnapp-xercesImpl-9a145beb/src/main/java/com/vuln/VulnerableXercesApplication.java"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/validate/pool-only",
+      "method": "POST",
+      "description": "XML validation with grammar-pool-only mode (vulnerable)"
+    },
+    {
+      "path": "/api/validate/normal",
+      "method": "POST",
+      "description": "XML validation without pool restriction (baseline)"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

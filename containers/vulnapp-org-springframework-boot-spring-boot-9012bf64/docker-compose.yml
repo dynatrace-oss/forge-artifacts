@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  spring-boot-app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: spring-boot-welcome-dos
+    networks:
+      - vuln-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  nginx-proxy:
+    build:
+      context: ./nginx
+      dockerfile: Containerfile
+    container_name: nginx-proxy-dos
+    ports:
+      - "8267:80"
+    depends_on:
+      - spring-boot-app
+    networks:
+      - vuln-network
+
+networks:
+  vuln-network:
+    driver: bridge

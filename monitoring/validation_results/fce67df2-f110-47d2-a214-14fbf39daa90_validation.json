@@ -1,0 +1,49 @@
+{
+  "blueprint_id": "fce67df2-f110-47d2-a214-14fbf39daa90",
+  "cve_id": "CVE-2020-27216",
+  "validation_timestamp": "2026-02-07T18:40:00",
+  "validation_result": "EXPLOITABLE",
+  "confidence_score": 0.95,
+  "exploit_script": "CVE-2020-27216_exploit.py",
+  "test_results": {
+    "total_tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "tests": [
+      {"name": "Verify vulnerable Jetty version", "result": "PASS", "details": "Jetty 9.4.32.v20200930, makeTempDirectory exists"},
+      {"name": "Verify shared /tmp used", "result": "PASS", "details": "Temp dir in /tmp with rwxr-xr-x permissions"},
+      {"name": "Vulnerable pattern demo", "result": "PASS", "details": "createTempFile->delete->mkdir confirmed, race_window_open=true"},
+      {"name": "Insecure permissions", "result": "PASS", "details": "others_can_read=true, dir_others_can_read=true, dir_others_can_execute=true"},
+      {"name": "Secure alternative comparison", "result": "PASS", "details": "Files.createTempDirectory creates rwx------ (secure_others_can_read=false)"},
+      {"name": "Race condition (100 iter)", "result": "PASS", "details": "98/100 attacker wins (98.0%)"},
+      {"name": "Race condition (500 iter)", "result": "PASS", "details": "494/500 attacker wins (98.8%)"},
+      {"name": "resolveTempDirectory to /tmp", "result": "PASS", "details": "Webapp temp dir: /tmp/jetty-0_0_0_0-8080-webapp-_app-any-*.dir"}
+    ]
+  },
+  "vulnerable_functions_coverage": {
+    "org.eclipse.jetty.webapp.WebInfConfiguration.resolveTempDirectory": {
+      "covered": true,
+      "evidence": "Tests 1,2,8: resolveTempDirectory resolves to shared /tmp directory. Webapp temp dir created at /tmp/jetty-0_0_0_0-8080-webapp-_app-any-2807609509599268164.dir with rwxr-xr-x permissions. uses_shared_tmp=true confirmed."
+    },
+    "org.eclipse.jetty.webapp.WebInfConfiguration.makeTempDirectory": {
+      "covered": true,
+      "evidence": "Tests 3,6,7: makeTempDirectory uses File.createTempFile()->delete()->mkdir() non-atomic pattern. Race window confirmed open (race_window_open=true). 494/500 attacker wins (98.8%) in race condition test. Method confirmed via reflection (makeTempDirectory_exists=true, 2 params)."
+    },
+    "org.eclipse.jetty.webapp.WebAppContext.getTempDirectory": {
+      "covered": true,
+      "evidence": "Test 1,8: WebAppContext.getTempDirectory() returns the temp directory created by WebInfConfiguration. Confirmed returning /tmp/jetty-0_0_0_0-8080-webapp-_app-any-*.dir with world-readable permissions."
+    }
+  },
+  "exploitation_evidence": {
+    "jetty_version": "9.4.32.v20200930",
+    "vuln_pattern_confirmed": true,
+    "race_window_open": true,
+    "attacker_win_rate_100": "98.0%",
+    "attacker_win_rate_500": "98.8%",
+    "insecure_permissions": "rwxr-xr-x (others can read+execute)",
+    "secure_permissions": "rwx------ (owner only)",
+    "shared_tmp_used": true,
+    "webapp_temp_dir": "/tmp/jetty-0_0_0_0-8080-webapp-_app-any-2807609509599268164.dir"
+  },
+  "notes": "CVE-2020-27216 fully exploited. All 3 xlsx functions covered: resolveTempDirectory (resolves to shared /tmp), makeTempDirectory (insecure createTempFile->delete->mkdir pattern), getTempDirectory (returns insecure temp dir). Race condition exploitable with 98.8% success rate over 500 iterations. Temp dirs created with world-readable permissions (rwxr-xr-x) vs secure Files.createTempDirectory (rwx------). Fix in 9.4.33 replaces with atomic Files.createTempDirectory()."
+}

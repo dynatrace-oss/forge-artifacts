@@ -1,0 +1,113 @@
+{
+  "blueprint_id": "8f48ea50-ca5f-49f9-bed3-47f45483e034",
+  "name": "Tomcat Embed Core HTTP/2 Header DoS (CVE-2024-24549)",
+  "description": "Denial of Service due to improper input validation vulnerability for HTTP/2 requests in Apache Tomcat. When processing an HTTP/2 request, if the request exceeded any of the configured limits for headers, the associated HTTP/2 stream was not reset until after all of the headers had been processed, allowing resource exhaustion attacks.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.80",
+  "cve_ids": [
+    "CVE-2024-24549"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "http2",
+    "dos",
+    "resource-exhaustion",
+    "cwe-20",
+    "protocol-level",
+    "header-limit-bypass"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Denial of Service via Header Limit Bypass",
+      "cwe_ids": [
+        "CWE-20"
+      ],
+      "requires_http2": true,
+      "dos_vulnerability": true,
+      "header_processing_issue": true
+    },
+    "osv_data": {
+      "id": "GHSA-7w75-32cg-r6g2",
+      "summary": "Apache Tomcat Denial of Service due to improper input validation vulnerability for HTTP/2 requests",
+      "details": "Denial of Service due to improper input validation vulnerability for HTTP/2 requests in Apache Tomcat. When processing an HTTP/2 request, if the request exceeded any of the configured limits for headers, the associated HTTP/2 stream was not reset until after all of the headers had been processed.This issue affects Apache Tomcat: from 11.0.0-M1 through 11.0.0-M16, from 10.1.0-M1 through 10.1.18, from 9.0.0-M1 through 9.0.85, from 8.5.0 through 8.5.98. Users are recommended to upgrade to version 11.0.0-M17, 10.1.19, 9.0.86 or 8.5.99 which fix the issue.",
+      "aliases": [
+        "BIT-tomcat-2024-24549",
+        "CVE-2024-24549"
+      ],
+      "database_specific": {
+        "severity": "MODERATE",
+        "cwe_ids": [
+          "CWE-20"
+        ],
+        "nvd_published_at": "2024-03-13T16:15:29Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0-M1"
+                },
+                {
+                  "fixed": "9.0.86"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-24549",
+        "https://lists.apache.org/thread/4c50rmomhbbsdgfjsgwlb51xdwfjdcvg",
+        "https://tomcat.apache.org/security-9.html"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http2-server",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.connector.Connector;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.coyote.http2.Http2Protocol;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-http2-headers-vuln-test\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create temporary directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Files.createDirectories(webappDir);\n\n        System.out.println(\"[*] Starting vulnerable Tomcat HTTP/2 server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n        System.out.println(\"[*] Tomcat version: 9.0.80 (Vulnerable to CVE-2024-24549)\");\n        System.out.println(\"[VULN] HTTP/2 header limit bypass DoS vulnerability present\");\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create HTTP/2 connector\n        Connector connector = new Connector(\"org.apache.coyote.http11.Http11NioProtocol\");\n        connector.setPort(PORT);\n        \n        // VULNERABILITY: Enable HTTP/2 support\n        // CVE-2024-24549: Stream not reset until all headers processed\n        // This allows requests exceeding header limits to consume resources\n        Http2Protocol http2Protocol = new Http2Protocol();\n        \n        // Configure header limits (vulnerability bypasses these)\n        http2Protocol.setMaxHeaderCount(100);  // Default limit\n        http2Protocol.setMaxHeaderSize(8192);   // 8KB default\n        \n        connector.addUpgradeProtocol(http2Protocol);\n        \n        tomcat.setConnector(connector);\n        tomcat.getService().addConnector(connector);\n\n        // Create context\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // Add test servlet that can receive headers\n        Wrapper testServlet = ctx.createWrapper();\n        testServlet.setName(\"test\");\n        testServlet.setServletClass(TestServlet.class.getName());\n        testServlet.setLoadOnStartup(1);\n        ctx.addChild(testServlet);\n        ctx.addServletMappingDecoded(\"/test\", \"test\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully with HTTP/2 support\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/test (accepts headers)\");\n        System.out.println(\"[VULN] Sending excessive HTTP/2 headers will bypass limits and cause DoS\");\n        System.out.println(\"[VULN] Streams not reset until all headers processed\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "TestServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\nimport java.util.Enumeration;\n\npublic class TestServlet extends HttpServlet {\n    \n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        handleRequest(req, resp);\n    }\n    \n    @Override\n    protected void doPost(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        handleRequest(req, resp);\n    }\n    \n    private void handleRequest(HttpServletRequest req, HttpServletResponse resp)\n            throws IOException {\n        \n        // Count headers - triggers vulnerability when excessive headers sent\n        int headerCount = 0;\n        long startTime = System.currentTimeMillis();\n        \n        Enumeration<String> headerNames = req.getHeaderNames();\n        while (headerNames.hasMoreElements()) {\n            String name = headerNames.nextElement();\n            String value = req.getHeader(name);\n            headerCount++;\n            \n            // Log excessive headers\n            if (headerCount > 100) {\n                System.out.println(\"[VULN] Processing header #\" + headerCount + \": \" + name);\n            }\n        }\n        \n        long processingTime = System.currentTimeMillis() - startTime;\n        \n        if (headerCount > 100) {\n            System.out.println(\"[VULN] Processed \" + headerCount + \" headers (exceeds limit)\");\n            System.out.println(\"[VULN] Processing time: \" + processingTime + \"ms\");\n            System.out.println(\"[VULN] CVE-2024-24549: Stream should have been reset before processing all headers\");\n        }\n        \n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"ok\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\",\");\n        out.println(\"  \\\"header_count\\\": \" + headerCount + \",\");\n        out.println(\"  \\\"processing_time_ms\\\": \" + processingTime + \",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-24549\\\",\");\n        out.println(\"  \\\"message\\\": \\\"Header limit bypass vulnerability - stream not reset until all headers processed\\\"\");\n        out.println(\"}\");\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core HTTP/2 Header DoS\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-24549\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-20\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/test",
+      "method": "GET",
+      "description": "Test endpoint that processes HTTP headers"
+    },
+    {
+      "path": "/test",
+      "method": "POST",
+      "description": "Test endpoint that processes HTTP headers"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

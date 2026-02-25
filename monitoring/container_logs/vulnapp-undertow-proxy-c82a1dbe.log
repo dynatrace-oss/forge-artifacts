@@ -1,0 +1,40 @@
+=== FORGE Vulnerability Research Framework ===
+CVE: CVE-2024-7885 (GHSA-9623-mqmm-5rcf)
+Package: io.undertow:undertow-core 2.3.0.Final
+Type: PROXY Protocol Race Condition
+Port: 8080
+=========================================
+
+Starting vulnerable PROXY Protocol server...
+Starting Undertow server with PROXY Protocol support...
+Vulnerable to CVE-2024-7885: PROXY Protocol Race Condition
+Version: undertow-core 2.3.0.Final
+Port: 8080
+
+Nov 08, 2025 10:58:35 AM io.undertow.Undertow start
+INFO: starting server: Undertow - 2.3.0.Final
+Nov 08, 2025 10:58:35 AM org.xnio.Xnio <clinit>
+INFO: XNIO version 3.8.8.Final
+Nov 08, 2025 10:58:35 AM org.xnio.nio.NioXnio <clinit>
+INFO: XNIO NIO Implementation Version 3.8.8.Final
+Nov 08, 2025 10:58:35 AM org.jboss.threads.Version <clinit>
+INFO: JBoss Threads version 3.5.0.Final
+Server started successfully on http://0.0.0.0:8080
+
+CVE-2024-7885 VULNERABILITY:
+  - Version 2.3.0.Final contains vulnerable ProxyProtocolReadListener
+  - Race condition in StringBuilder reuse (parseProxyProtocolV1 method)
+  - Concurrent PROXY v1 requests on same connection cause info leakage
+  - Fixed in version 2.3.17.Final
+
+EXPLOITATION REQUIREMENTS:
+  - Server must be deployed behind HAProxy/nginx with PROXY protocol
+  - Multiple concurrent requests on persistent HTTP connection
+  - PROXY protocol v1 headers with client info
+  - Race condition triggers when parseProxyProtocolV1 processes concurrent requests
+
+Endpoints (standard HTTP - PROXY headers handled at infrastructure layer):
+  GET  /              - Health check
+  GET  /api/health    - Health API
+  GET  /vulnerable    - Shows request metadata (would show PROXY data)
+  POST /echo          - Echo endpoint (demonstrates data leakage)

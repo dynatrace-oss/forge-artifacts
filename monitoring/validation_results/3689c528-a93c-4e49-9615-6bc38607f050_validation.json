@@ -1,0 +1,84 @@
+{
+  "validation_id": "val-3689c528-a93c-4e49-9615-6bc38607f050",
+  "blueprint_id": "3689c528-a93c-4e49-9615-6bc38607f050",
+  "cve_id": "CVE-2024-22262",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.5",
+  "validation_timestamp": "2025-11-08T13:45:00Z",
+  "validation_status": "EXPLOITABLE",
+  "validation_score": 1.0,
+  "scoring_breakdown": {
+    "container_build": 1.0,
+    "container_startup": 1.0,
+    "endpoint_reachability": 1.0,
+    "exploit_success": 1.0,
+    "vulnerability_indicators": 1.0
+  },
+  "exploit_results": {
+    "exploit_script": "CVE-2024-22262_exploit.py",
+    "exploit_exit_code": 0,
+    "tests_passed": 3,
+    "tests_failed": 0,
+    "exploitation_time_seconds": 2,
+    "successful_patterns": [
+      {
+        "pattern": "empty_userinfo",
+        "url": "https://@trusted.example.com",
+        "parsed_host": "trusted.example.com",
+        "validation_bypassed": true,
+        "notes": "Empty userinfo allows host validation bypass"
+      },
+      {
+        "pattern": "encoded_userinfo",
+        "url": "https://%00@trusted.example.com",
+        "parsed_host": "trusted.example.com",
+        "validation_bypassed": true
+      },
+      {
+        "pattern": "post_empty_userinfo",
+        "url": "https://@trusted.example.com/path",
+        "parsed_host": "trusted.example.com",
+        "validation_bypassed": true
+      }
+    ]
+  },
+  "vulnerability_indicators": {
+    "host_validation_bypass": true,
+    "url_parsing_inconsistency": true,
+    "open_redirect_possible": true,
+    "ssrf_possible": true,
+    "validation_passed_with_malicious_input": true
+  },
+  "container_info": {
+    "container_name": "vulnapp-spring-web-3689c528",
+    "port": 8232,
+    "build_success": true,
+    "startup_success": true,
+    "health_check_passed": true
+  },
+  "test_details": {
+    "endpoints_tested": [
+      {"path": "/", "method": "GET", "status": "SUCCESS"},
+      {"path": "/vulnerable", "method": "GET", "status": "SUCCESS"},
+      {"path": "/vulnerable", "method": "POST", "status": "SUCCESS"}
+    ],
+    "total_requests": 5,
+    "successful_requests": 5,
+    "failed_requests": 0
+  },
+  "classification": {
+    "vulnerability_type": "Open Redirect / SSRF",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "severity": "HIGH",
+    "cvss_score": 8.1,
+    "cwe_id": "CWE-601"
+  },
+  "notes": "Successfully exploited URL parsing vulnerability in UriComponentsBuilder. Empty userinfo and encoded patterns bypass host validation, allowing potential open redirect and SSRF attacks.",
+  "artifacts": {
+    "blueprint_file": "data/blueprints/3689c528-a93c-4e49-9615-6bc38607f050.json",
+    "exploit_script": "data/exploit_scripts/CVE-2024-22262_exploit.py",
+    "container_logs": "data/monitoring/container_logs/vulnapp-spring-web-3689c528.log",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2024-22262_output.log"
+  }
+}

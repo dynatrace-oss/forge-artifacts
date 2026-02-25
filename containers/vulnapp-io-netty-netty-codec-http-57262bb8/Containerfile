@@ -1,0 +1,80 @@
+# Containerfile for CVE-2024-29025 Netty HttpPostRequestDecoder OOM
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 500000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes)!" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR created successfully"
+
+# Run stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+# Install wget and curl for health checks and testing
+RUN apt-get update && apt-get install -y wget curl && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy application from build stage
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+# Set JVM options - 512MB heap to trigger OOM faster
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof"
+
+# Switch to non-root user
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE ID: CVE-2024-29025 (GHSA-5jpm-x58v-624v)"\n\
+echo "Package: io.netty:netty-codec-http 4.1.100.Final"\n\
+echo "Vulnerability: HttpPostRequestDecoder OOM"\n\
+echo "Application Type: Netty Standalone HTTP Server"\n\
+echo "HTTP Endpoints: Accessible on port 8080"\n\
+echo "WARNING: This container demonstrates vulnerabilities!"\n\
+echo "========================================="\n\
+echo\n\
+echo "🔍 Container Startup Diagnostics:"\n\
+echo "Java version:"\n\
+java -version 2>&1\n\
+echo\n\
+echo "JAR file info:"\n\
+ls -lh /app/app.jar 2>&1\n\
+echo\n\
+echo "JVM Options: $JAVA_OPTS"\n\
+echo\n\
+echo "📦 Starting Netty HTTP server on port 8080..."\n\
+echo "Endpoints:"\n\
+echo "  GET  / - Health check"\n\
+echo "  POST /upload - Vulnerable multipart upload (CVE-2024-29025)"\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD (wget -q -O /dev/null http://localhost:8080/ || \
+         curl -sf http://localhost:8080/) && echo "OK" || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

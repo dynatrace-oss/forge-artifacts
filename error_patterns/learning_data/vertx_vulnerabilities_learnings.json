@@ -1,0 +1,162 @@
+{
+  "framework": "vert.x",
+  "package": "io.vertx:vertx-core",
+  "learning_source": "Manual CVE Testing - SET 21",
+  "date_captured": "2025-11-10",
+  "total_learnings": 8,
+  "learnings": [
+    {
+      "learning_id": "vx_001",
+      "category": "code_generation",
+      "severity": "medium",
+      "title": "Remove unused SNI-related imports in Vert.x TLS applications",
+      "description": "Vert.x 4.5.x does not have io.vertx.core.net.SniOptions class. SNI is configured via HttpServerOptions.setSni(true) without needing explicit SniOptions imports. Including non-existent imports causes compilation failure.",
+      "context": {
+        "cve": "CVE-2024-1300",
+        "vulnerable_component": "io.vertx.core.net.impl.SslChannelProvider",
+        "error_pattern": "cannot find symbol: class SniOptions"
+      },
+      "solution": "Remove import io.vertx.core.net.SniOptions. Use HttpServerOptions.setSni(true) and setKeyStoreOptions() directly.",
+      "code_example": {
+        "incorrect": "import io.vertx.core.net.SniOptions;\nHttpServerOptions options = new HttpServerOptions().setSni(true);",
+        "correct": "// No SniOptions import needed\nHttpServerOptions options = new HttpServerOptions().setSni(true).setKeyStoreOptions(new JksOptions().setPath(...));"
+      },
+      "tags": ["compilation", "vertx", "tls", "sni"]
+    },
+    {
+      "learning_id": "vx_002",
+      "category": "vulnerability_classification",
+      "severity": "high",
+      "title": "Vert.x SNI memory leak is APPLICATION_LEVEL not PROTOCOL_LEVEL",
+      "description": "CVE-2024-1300 SNI memory leak occurs in application-level cache (SslChannelProvider.sslContextMap), not in TLS protocol implementation. Though SNI is a TLS extension, the vulnerability is in how Vert.x caches SSL contexts for unresolved server names, making it APPLICATION_LEVEL.",
+      "context": {
+        "cve": "CVE-2024-1300",
+        "classification": "APPLICATION_LEVEL",
+        "vulnerable_component": "SslChannelProvider server name map caching logic"
+      },
+      "rationale": "PROTOCOL_LEVEL applies to protocol parsing bugs (HTTP/2 frame handling, WebSocket upgrades). This is application logic caching SNI names incorrectly.",
+      "tags": ["classification", "memory-leak", "sni", "tls"]
+    },
+    {
+      "learning_id": "vx_003",
+      "category": "exploit_development",
+      "severity": "high",
+      "title": "SNI memory leak exploitation requires fake server names in TLS ClientHello",
+      "description": "CVE-2024-1300 exploitation requires sending TLS ClientHello messages with unique fake SNI server names. Each unresolved SNI name creates a new SslChannelProvider cache entry with default SSL context. Python's ssl.wrap_socket() with server_hostname parameter enables SNI injection.",
+      "context": {
+        "cve": "CVE-2024-1300",
+        "exploitation_method": "TLS ClientHello with fake SNI via Python ssl.wrap_socket()",
+        "memory_increase": "43 MB after 150 fake SNI names (148% increase)"
+      },
+      "technique": "Use Python ssl.create_default_context() with wrap_socket(server_hostname='fake-name.example.com') to inject arbitrary SNI names. Each unique name triggers cache growth.",
+      "tags": ["exploitation", "memory-leak", "sni", "python"]
+    },
+    {
+      "learning_id": "vx_004",
+      "category": "exploit_development",
+      "severity": "high",
+      "title": "FastThreadLocal leak exploitation requires HTTP client connections to diverse hosts",
+      "description": "CVE-2024-1023 exploitation requires triggering Vert.x HTTP client connections to multiple different hosts. Each unique host connection creates new FastThreadLocal instances in CombinerExecutor, incrementing global static index and forcing InternalThreadLocalMap array growth across ALL threads.",
+      "context": {
+        "cve": "CVE-2024-1023",
+        "exploitation_method": "HTTP client requests to 60 different hosts",
+        "memory_increase": "12 MB (100% increase)",
+        "vulnerable_component": "CombinerExecutor instance-level FastThreadLocal fields"
+      },
+      "technique": "Create endpoint accepting host parameter. Trigger HTTP client requests to diverse external hosts (google.com, github.com, etc). Each connection creates new FastThreadLocal instances.",
+      "production_impact": "128 Netty threads accumulated 8M+ entry arrays (60MB+ per thread) with 99.999% empty UNSET values",
+      "tags": ["exploitation", "memory-leak", "fastthreadlocal", "http-client"]
+    },
+    {
+      "learning_id": "vx_005",
+      "category": "validation_scoring",
+      "severity": "medium",
+      "title": "Memory leak validation requires baseline and post-exploitation measurements",
+      "description": "For memory leak vulnerabilities, validation scoring requires: 1) Baseline memory measurement, 2) Exploitation phase with specific trigger count, 3) Post-exploitation measurement, 4) Minimum threshold (5MB or 10% increase). CVE-2024-1300 and CVE-2024-1023 both achieved 100%+ increases.",
+      "context": {
+        "cve": "CVE-2024-1300, CVE-2024-1023",
+        "baseline_thresholds": {
+          "significant": "5 MB or 10% increase",
+          "partial": "2 MB or moderate increase",
+          "uncertain": "< 2 MB"
+        }
+      },
+      "validation_indicators": [
+        "Memory increase >= 5 MB (significant)",
+        "Memory increase >= 10% (significant)",
+        "Reproducible growth pattern",
+        "Linear correlation with trigger count"
+      ],
+      "tags": ["validation", "memory-leak", "scoring"]
+    },
+    {
+      "learning_id": "vx_006",
+      "category": "troubleshooting",
+      "severity": "low",
+      "title": "Vert.x requires larger request counts for visible memory leaks",
+      "description": "Vert.x memory leaks require higher request counts than other frameworks. SNI leak needed 150 requests (vs typical 100), FastThreadLocal needed 60 diverse hosts. Start with higher counts (100-200 for SNI, 50-100 for HTTP client) to ensure visible memory growth.",
+      "context": {
+        "cve": "CVE-2024-1300, CVE-2024-1023",
+        "recommended_counts": {
+          "sni_leak": "150+ fake SNI names",
+          "fastthreadlocal_leak": "60+ unique hosts"
+        }
+      },
+      "rationale": "Smaller leak per request compared to other vulnerabilities. Higher volume needed for measurable impact in 512MB heap.",
+      "tags": ["troubleshooting", "memory-leak", "request-volume"]
+    },
+    {
+      "learning_id": "vx_007",
+      "category": "best_practices",
+      "severity": "high",
+      "title": "Vert.x HTTP client memory leaks require external connectivity",
+      "description": "CVE-2024-1023 FastThreadLocal leak requires HTTP client to actually connect to external hosts. Using localhost or non-existent domains won't trigger the full connection pooling code path. Use well-known public hosts (google.com, github.com, cloudflare.com) to ensure connection attempts succeed or fail gracefully while still triggering FastThreadLocal creation.",
+      "context": {
+        "cve": "CVE-2024-1023",
+        "exploitation_requirement": "HTTP client must attempt real external connections"
+      },
+      "recommended_hosts": [
+        "google.com",
+        "cloudflare.com",
+        "github.com",
+        "stackoverflow.com",
+        "wikipedia.org"
+      ],
+      "tags": ["best-practices", "http-client", "network-connectivity"]
+    },
+    {
+      "learning_id": "vx_008",
+      "category": "best_practices",
+      "severity": "medium",
+      "title": "Vert.x TLS containers require keystore generation in build stage",
+      "description": "For Vert.x HTTPS/TLS applications, generate keystore using keytool in Containerfile build stage before Maven build. Place keystore in src/main/resources/ so it's included in fat JAR. Cannot generate keystore on host macOS without Java - must happen in Linux container build stage.",
+      "context": {
+        "cve": "CVE-2024-1300",
+        "containerfile_order": [
+          "COPY src ./src",
+          "RUN keytool -genkeypair ... -keystore /app/src/main/resources/keystore.jks",
+          "RUN mvn clean package"
+        ]
+      },
+      "solution": "Add keytool RUN step in build stage between source copy and Maven build. Keystore auto-included in fat JAR via src/main/resources/.",
+      "tags": ["best-practices", "containerfile", "tls", "keystore"]
+    }
+  ],
+  "summary": {
+    "frameworks_covered": ["vert.x"],
+    "cves_analyzed": ["CVE-2024-1300", "CVE-2024-1023"],
+    "key_insights": [
+      "Vert.x memory leaks require higher request volumes than other frameworks",
+      "SNI-related imports don't exist in Vert.x 4.5.x - use HttpServerOptions.setSni(true) directly",
+      "FastThreadLocal leaks require actual external HTTP connections, not localhost",
+      "Both Vert.x memory leaks achieved 100%+ memory increase and full exploitation",
+      "Keystore generation must happen in Containerfile build stage for TLS applications"
+    ],
+    "success_rate": "100% (2/2 CVEs successfully exploited)",
+    "average_memory_increase": "124%",
+    "exploitation_techniques": [
+      "TLS ClientHello with fake SNI server names",
+      "HTTP client connections to diverse external hosts"
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "validation_id": "35e757a5-08f4-4152-a8a1-3695e745c3e9",
+  "blueprint_id": "956d6301-6f9d-4e49-ab70-60bc54512211",
+  "cve_id": "CVE-2024-1635",
+  "ghsa_id": "GHSA-w6qf-42m7-vh68",
+  "container_name": "vulnapp-remoting-956d6301",
+  "container_port": 8243,
+  "exploit_script": "CVE-2024-1635_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.80,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "high_leak_attempt_count",
+    "protocol_upgrade_supported",
+    "connection_close_during_upgrade",
+    "null_pointer_exceptions_in_logs",
+    "ut005090_errors"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "Exploitation confirmed: True\nIndicators found: high_leak_attempt_count\nTotal leak attempts: 80\n[+] CVE-2024-1635 EXPLOITATION SUCCESSFUL!\n[+] Vulnerability confirmed: Remoting protocol connection leak",
+  "container_logs_snippet": "[VULN] Remoting protocol upgrade detected - potential leak point\nERROR: UT005090: Unexpected failure\njava.lang.NullPointerException\n\tat io.undertow.server.protocol.http.HttpReadListener.exchangeComplete(HttpReadListener.java:399)",
+  "test_duration_seconds": 48.5,
+  "timestamp": "2025-11-08T17:40:00",
+  "validation_method": "manual_remoting_exploitation",
+  "notes": "Successfully exploited CVE-2024-1635 via remoting protocol endpoint. Server supports HTTP upgrade (101 Switching Protocols) to jboss-remoting. Triggered 80 connection leak attempts by closing connections mid-upgrade. Observed NullPointerException errors (UT005090) in container logs indicating WriteTimeoutStreamSinkConduit failure during exchange completion. This confirms the leak mechanism described in the vulnerability.",
+  "vulnerability_details": {
+    "classification": "PROTOCOL_LEVEL",
+    "vulnerability_type": "Connection Leak / Resource Exhaustion",
+    "cwe_ids": ["CWE-400"],
+    "cvss_score": 8.7,
+    "severity": "HIGH",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "requires_remoting": true,
+    "requires_protocol_server": true
+  },
+  "test_metadata": {
+    "undertow_version": "2.2.30.Final",
+    "framework": "Undertow Remoting Server",
+    "java_version": "11",
+    "http_port": 8243,
+    "total_requests": 160,
+    "leak_attempts": 80,
+    "server_still_responding": true,
+    "errors_in_logs": true,
+    "error_type": "NullPointerException in HttpReadListener.exchangeComplete",
+    "exploitation_technique": "repeated_connection_close_during_upgrade"
+  }
+}

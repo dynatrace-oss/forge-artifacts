@@ -1,0 +1,111 @@
+{
+  "validation_id": "val-7a6dc11f-2025-11-07",
+  "blueprint_id": "7a6dc11f-12d6-4c03-b252-c6a00a6b53bc",
+  "cve_id": "CVE-2025-41234",
+  "ghsa_id": "GHSA-6r3c-xf4w-jxjm",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.10",
+  "validation_timestamp": "2025-11-07T22:05:08Z",
+  "validation_result": "EXPLOITABLE",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "scoring_breakdown": {
+    "exit_code_score": 0.40,
+    "exit_code": 0,
+    "exit_code_weight": 0.40,
+    "indicators_found_score": 0.30,
+    "indicators_found": [
+      "8 out of 10 payload tests vulnerable",
+      "20 total exploitation indicators detected",
+      "12 critical indicators found",
+      "CRLF injection successful",
+      "Special characters not sanitized (quotes, semicolons, slashes)",
+      "Non-standard charset (ISO-8859-1) reflected in headers",
+      "Unsanitized filenames reflected in Content-Disposition",
+      "Path traversal characters accepted",
+      "Double extension trick accepted",
+      "Header continuation/folding successful"
+    ],
+    "indicators_weight": 0.30,
+    "container_responsive_score": 0.30,
+    "container_responsive": true,
+    "container_responsive_weight": 0.30,
+    "notes": "Full exploitation successful with 8/10 vulnerable tests and 20 indicators"
+  },
+  "test_details": {
+    "container_name": "vulnapp-spring-web-7a6dc11f",
+    "container_id": "8e23d2049c15",
+    "port": 8226,
+    "exploit_script": "CVE-2025-41234_exploit.py",
+    "exploit_output_summary": "Full RFD vulnerability confirmed. 8 out of 10 test payloads successfully exploited the vulnerability. Spring Web 6.1.10 fails to properly sanitize user-supplied filenames in Content-Disposition headers when using non-ASCII charsets. Critical findings: CRLF injection, special character injection (quotes, semicolons), charset manipulation (ISO-8859-1), path traversal, and header continuation all successful.",
+    "health_check_passed": true,
+    "endpoints_tested": [
+      "/",
+      "/api/health",
+      "/vulnerable (GET)",
+      "/vulnerable (POST)",
+      "/safe-download"
+    ],
+    "vulnerable_tests": 8,
+    "total_tests": 10,
+    "critical_indicators": 12,
+    "total_indicators": 20
+  },
+  "vulnerability_classification": "APPLICATION_LEVEL",
+  "exploitation_requirements": {
+    "requires_http_client": true,
+    "requires_specialized_tools": false,
+    "tools_needed": [
+      "Standard HTTP client (curl, python urllib)",
+      "Ability to craft URLs with query parameters"
+    ],
+    "attack_complexity": "HIGH",
+    "setup_complexity": "LOW",
+    "requires_user_interaction": true
+  },
+  "exploitation_indicators": [
+    "CRLF injection successful - newlines processed in Content-Disposition header",
+    "Special character injection: double quotes, semicolons, slashes not sanitized",
+    "Non-ASCII charset (ISO-8859-1) successfully reflected in response headers",
+    "Path traversal characters (../) accepted in filename parameter",
+    "Double extensions (.txt.bat) accepted without validation",
+    "UTF-7 encoded payloads accepted",
+    "Quote breaking successful in Content-Disposition header",
+    "Header continuation/folding characters processed",
+    "User-supplied filenames reflected unsanitized in 8/10 tests",
+    "All vulnerable requests returned 200 OK status"
+  ],
+  "exploitation_details": {
+    "attack_vector": "Content-Disposition header manipulation via filename parameter",
+    "charset_manipulation": "ISO-8859-1, UTF-7, Windows-1252 tested - ISO-8859-1 confirmed vulnerable",
+    "payload_types": [
+      "CRLF injection (newlines)",
+      "Semicolon delimiter injection",
+      "Null byte injection",
+      "Path traversal",
+      "Double extension",
+      "UTF-7 encoding",
+      "Quote breaking",
+      "Header continuation",
+      "Unicode RLO"
+    ],
+    "successful_payloads": [
+      "test.txt\\r\\nContent-Type: text/html",
+      "test.bat\\\"; attrib +s +h",
+      "test\\x00null.bat (ISO-8859-1)",
+      "../../evil.bat",
+      "document.txt.bat",
+      "+ADw-script+AD4-alert(1) (UTF-7)",
+      "file\\\".bat\\\" \\\"",
+      "test.txt\\r\\n Content-Type: application/octet-stream"
+    ],
+    "impact": "Reflected File Download vulnerability allows attackers to craft malicious responses that trick browsers into executing attacker-controlled files. Combined with charset manipulation, this can bypass browser protections and lead to code execution.",
+    "cvss_score": 6.5,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:H/I:L/A:N"
+  },
+  "notes": "CVE-2025-41234 is an APPLICATION_LEVEL vulnerability successfully exploited. The vulnerable Spring Web 6.1.10 server fails to properly sanitize filenames in Content-Disposition headers when non-ASCII charsets are specified. This enables Reflected File Download (RFD) attacks where malicious content can be injected into download responses. Full exploitation confirmed with 8/10 payload tests successful, demonstrating CRLF injection, special character injection, charset manipulation, and header continuation vulnerabilities.",
+  "recommendations": "Upgrade to Spring Web 6.1.21 or later. Implement strict filename sanitization before using in Content-Disposition headers. Validate and whitelist charset parameters. Apply Content Security Policy headers. Use proper encoding functions for HTTP headers.",
+  "container_logs_path": "data/monitoring/container_logs/vulnapp-spring-web-7a6dc11f.log",
+  "exploit_script_path": "data/exploit_scripts/CVE-2025-41234_exploit.py",
+  "exploit_output_path": "data/monitoring/exploit_reports/CVE-2025-41234_output.log"
+}

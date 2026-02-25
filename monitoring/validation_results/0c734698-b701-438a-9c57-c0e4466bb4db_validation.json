@@ -1,0 +1,55 @@
+{
+  "blueprint_id": "0c734698-b701-438a-9c57-c0e4466bb4db",
+  "cve_id": "CVE-2024-34750",
+  "validation_timestamp": "2025-11-08T19:20:00Z",
+  "validation_result": "SETUP_COMPLETED",
+  "validation_score": 0.50,
+  "container_name": "vulnapp-tomcat-http2-dos",
+  "container_port": 8245,
+  "exploit_script": "CVE-2024-34750_exploit.py",
+  "exploit_exit_code": 1,
+  "vulnerability_metrics": {
+    "container_build_success": true,
+    "container_startup_success": true,
+    "health_endpoint_accessible": true,
+    "vulnerable_endpoint_accessible": true,
+    "exploit_execution_attempted": true,
+    "exploitation_successful": false,
+    "http2_configured": true,
+    "http2_upgrade_detected": true
+  },
+  "exploitation_indicators": {
+    "dos_detected": false,
+    "service_unavailable_after_exploit": false,
+    "timeout_detected": false,
+    "excessive_headers_sent": true,
+    "headers_test_counts": [50, 100, 200],
+    "http1_requests_sent": 3,
+    "http1_limitation": "HTTP/2 DoS vulnerability requires HTTP/2 protocol client"
+  },
+  "technical_notes": {
+    "issue": "HTTP/2 protocol-level DoS vulnerability requires HTTP/2 client",
+    "limitation": "Standard Python urllib uses HTTP/1.1",
+    "http2_configuration": "Server configured with h2c upgrade protocol",
+    "health_check_status": "Service running and responding correctly",
+    "header_processing": "Small header counts (50) processed successfully, larger counts (100+) rejected with HTTP 400",
+    "next_steps": "Requires hyper/httpx library with HTTP/2 support for proper exploitation"
+  },
+  "validation_breakdown": {
+    "infrastructure_setup": 1.0,
+    "container_deployment": 1.0,
+    "service_accessibility": 1.0,
+    "http2_configuration": 0.8,
+    "exploit_feasibility": 0.3,
+    "exploitation_success": 0.0,
+    "vulnerability_confirmation": 0.4
+  },
+  "score_calculation": "Average of validation components: (1.0 + 1.0 + 1.0 + 0.8 + 0.3 + 0.0 + 0.4) / 7 = 0.50",
+  "conclusion": "Container setup and service deployment successful. HTTP/2 upgrade protocol configured correctly. Vulnerability requires HTTP/2 client library for proper DoS exploitation. Standard HTTP/1.1 requests cannot trigger the stream miscounting bug. Setup validated but exploitation not demonstrated due to protocol limitations.",
+  "recommendations": [
+    "Use hyper or httpx library with HTTP/2 support for proper exploitation",
+    "Implement h2 protocol client to send HTTP/2 requests with excessive headers",
+    "Test with dedicated HTTP/2 testing tools like h2load or nghttp",
+    "Verify HTTP/2 stream handling and timeout behavior with proper tooling"
+  ]
+}

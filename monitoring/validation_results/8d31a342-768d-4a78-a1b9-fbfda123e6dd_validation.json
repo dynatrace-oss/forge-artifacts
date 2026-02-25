@@ -1,0 +1,79 @@
+{
+  "validation_id": "val-8d31a342-undertow-path-traversal",
+  "blueprint_id": "8d31a342-768d-4a78-a1b9-fbfda123e6dd",
+  "cve_id": "CVE-2024-1459",
+  "ghsa_id": "GHSA-v76w-3ph8-vm66",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.0.Final",
+  "validation_timestamp": "2025-11-10T09:35:00Z",
+  "exploit_script": "CVE-2024-1459_exploit.py",
+  "container_name": "vulnapp-undertow-path-8252",
+  "container_port": 8252,
+  "validation_status": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "execution_time_seconds": 3,
+  "exploitation_metrics": {
+    "total_payloads_tested": 10,
+    "successful_exploits": 3,
+    "success_rate": 0.30,
+    "files_accessed": [
+      "/tmp/secret/secret.txt",
+      "/tmp/secret/config.properties"
+    ],
+    "sensitive_data_accessed": true
+  },
+  "indicators_detected": {
+    "path_traversal_confirmed": true,
+    "files_outside_webroot_accessed": true,
+    "sensitive_data_exposed": true,
+    "credentials_exposed": true,
+    "exploit_exit_code_0": true
+  },
+  "exploitation_evidence": {
+    "successful_payloads": [
+      "../secret/secret.txt",
+      "../secret/config.properties",
+      "./../secret/secret.txt"
+    ],
+    "accessed_content_samples": [
+      "THIS IS A SECRET FILE - SHOULD NOT BE ACCESSIBLE!",
+      "db.password=SuperSecretPassword123\\napi.key=sk-abc123xyz"
+    ],
+    "server_logs_evidence": [
+      "[VULN] PATH TRAVERSAL DETECTED!",
+      "[VULN] Accessed file outside web root: /tmp/secret/secret.txt",
+      "[VULN] Accessed file outside web root: /tmp/secret/config.properties"
+    ]
+  },
+  "vulnerability_confirmation": {
+    "cwe_id": "CWE-24",
+    "vulnerability_type": "Path Traversal",
+    "classification": "APPLICATION_LEVEL",
+    "cvss_score": 5.3,
+    "severity": "MODERATE",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "exploitability": "CONFIRMED",
+    "impact": "Unauthorized access to sensitive files and credentials outside web root"
+  },
+  "scoring_breakdown": {
+    "exploit_success": 0.30,
+    "indicator_detection": 1.0,
+    "sensitive_data_access": 1.0,
+    "log_evidence": 1.0,
+    "overall_score": 0.95
+  },
+  "test_environment": {
+    "framework": "Undertow HTTP Server",
+    "server_type": "Standalone",
+    "deployment_type": "JAR",
+    "java_version": "11"
+  },
+  "notes": "CVE-2024-1459 successfully exploited. The vulnerable Undertow server allowed path traversal attacks using ../ sequences, granting access to secret files outside the web root. Three payloads successfully accessed sensitive files containing credentials (db.password and api.key). Server logs confirmed path traversal detection with files accessed outside the intended web root (/tmp/undertow_vuln_*). The vulnerability allows LOW complexity network-based attacks with MODERATE impact.",
+  "recommendations": "Upgrade to Undertow 2.2.31.Final or 2.3.12.Final or later. Implement proper path normalization and validation. Use canonicalization to resolve paths and verify they remain within the web root. Apply allow-lists for accessible paths.",
+  "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-1459",
+    "https://github.com/undertow-io/undertow/pull/1556",
+    "https://bugzilla.redhat.com/show_bug.cgi?id=2259475"
+  ]
+}

@@ -1,0 +1,41 @@
+# Stage 1: Build
+FROM maven:3.8-openjdk-8 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mkdir -p src/main/resources && mvn package -DskipTests -q
+# Verify fat JAR
+RUN jarfile=$(ls target/*.jar | head -1) && \
+    size=$(stat -c%s "$jarfile" 2>/dev/null || stat -f%z "$jarfile") && \
+    echo "JAR size: $size bytes" && \
+    test "$size" -gt 1000000 || (echo "ERROR: JAR too small" && exit 1)
+
+# Stage 2: Runtime
+FROM eclipse-temurin:8-jre
+WORKDIR /app
+
+# Generate keystores with wrong CN certificates
+RUN mkdir -p /app/certs && \
+    # Cert 1: CN=wrong-hostname.example.com (wrong for localhost)
+    keytool -genkeypair -alias wrong-cn -keyalg RSA -keysize 2048 -validity 365 \
+        -dname "CN=wrong-hostname.example.com, O=Test, L=City, ST=State, C=US" \
+        -keystore /app/certs/wrong-cn.jks -storepass changeit -keypass changeit && \
+    keytool -exportcert -alias wrong-cn -keystore /app/certs/wrong-cn.jks \
+        -storepass changeit -file /app/certs/wrong-cn.cer && \
+    keytool -importcert -alias wrong-cn -keystore /app/certs/trust-wrong.jks \
+        -storepass changeit -file /app/certs/wrong-cn.cer -noprompt && \
+    # Cert 2: CN=attacker-controlled.evil.com (attacker's cert)
+    keytool -genkeypair -alias attacker-cn -keyalg RSA -keysize 2048 -validity 365 \
+        -dname "CN=attacker-controlled.evil.com, O=Evil Corp, L=City, ST=State, C=US" \
+        -keystore /app/certs/attacker-cn.jks -storepass changeit -keypass changeit && \
+    keytool -exportcert -alias attacker-cn -keystore /app/certs/attacker-cn.jks \
+        -storepass changeit -file /app/certs/attacker-cn.cer && \
+    keytool -importcert -alias attacker-cn -keystore /app/certs/trust-attacker.jks \
+        -storepass changeit -file /app/certs/attacker-cn.cer -noprompt
+
+COPY --from=build /app/target/*.jar /app/application.jar
+EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:8080/api/health || exit 1
+CMD ["java", "-jar", "/app/application.jar"]

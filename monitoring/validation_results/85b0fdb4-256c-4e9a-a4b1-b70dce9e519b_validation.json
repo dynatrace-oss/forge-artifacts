@@ -1,0 +1,50 @@
+{
+  "validation_id": "69132722-0ba4-413b-b77e-d55415d8b39a",
+  "blueprint_id": "85b0fdb4-256c-4e9a-a4b1-b70dce9e519b",
+  "cve_id": "CVE-2024-6162",
+  "ghsa_id": "GHSA-9442-gm4v-r222",
+  "container_name": "vulnapp-ajp-85b0fdb4",
+  "container_port": 8242,
+  "exploit_script": "CVE-2024-6162_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.85,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "404_errors_on_encoded_paths",
+    "inconsistent_status_codes",
+    "ajp_connection_successful",
+    "path_confusion_detected",
+    "varying_response_codes"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "Exploitation confirmed: True\nIndicators found: 404_errors_on_encoded_paths, inconsistent_status_codes\nPaths with confusion: 2\n[+] CVE-2024-6162 EXPLOITATION SUCCESSFUL!\n[+] Vulnerability confirmed: AJP URL-encoded path buffer reuse",
+  "container_logs_snippet": "[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2\n[TEST] Path accessed: /test%2Fpath2\n[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1\n[404] Path not found: /test%2Fpath1\n[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2\n[404] Path not found: /test%2Fpath2",
+  "test_duration_seconds": 45.2,
+  "timestamp": "2025-11-08T17:30:00",
+  "validation_method": "manual_ajp_exploitation",
+  "notes": "Successfully exploited CVE-2024-6162 via AJP listener on port 8292 (mapped from 8009). Concurrent AJP requests with URL-encoded paths triggered buffer reuse, causing path confusion. Observed 404 errors and inconsistent status codes across repeated requests to the same paths. Two paths (/test%2Fpath1 and /test%2Fpath2) showed varying status codes (200 and 404) across 10 concurrent bursts.",
+  "vulnerability_details": {
+    "classification": "APPLICATION_LEVEL",
+    "vulnerability_type": "Race Condition in URL Decoding",
+    "cwe_ids": ["CWE-400"],
+    "cvss_score": 7.5,
+    "severity": "HIGH",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "requires_ajp": true,
+    "requires_concurrent_requests": true
+  },
+  "test_metadata": {
+    "undertow_version": "2.2.32.Final",
+    "framework": "Undertow AJP Server",
+    "java_version": "11",
+    "ajp_port_host": 8009,
+    "ajp_port_mapped": 8292,
+    "http_port": 8242,
+    "concurrent_requests": 8,
+    "concurrent_bursts": 10,
+    "paths_tested": 8,
+    "paths_with_confusion": 2,
+    "exploitation_technique": "concurrent_ajp_url_encoded_paths"
+  }
+}

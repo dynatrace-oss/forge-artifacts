@@ -1,0 +1,42 @@
+{
+  "blueprint_id": "41df5d3a-9fae-412a-85d1-5378f4746098",
+  "cve_id": "CVE-2018-1304",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "date_validated": "2026-02-09",
+  "test_summary": {
+    "total_tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "vulnerability_tests_passed": 2,
+    "vulnerability_tests_total": 2,
+    "control_tests_passed": 2,
+    "control_tests_total": 2
+  },
+  "test_results": [
+    {"test": "health_check", "passed": true, "details": "Server running, Tomcat 9.0.4 confirmed"},
+    {"test": "context_root_no_auth", "passed": true, "details": "GET / without auth returned 200 with anonymous user. Security constraint with empty URL pattern '' was completely ignored by findSecurityConstraints()."},
+    {"test": "context_root_with_auth", "passed": true, "details": "GET / with valid auth returned 200. Notably, user shown as 'anonymous' because constraint wasn't matched so auth was never checked."},
+    {"test": "admin_no_auth_control", "passed": true, "details": "GET /admin/secret without auth returned 401. Proves /admin/* pattern works - security framework is active."},
+    {"test": "admin_with_auth", "passed": true, "details": "GET /admin/secret with valid auth returned 200, user='admin', authenticated=true."},
+    {"test": "info_endpoint", "passed": true, "details": "Security constraint configuration confirmed."},
+    {"test": "context_root_wrong_auth", "passed": true, "details": "GET / with wrong credentials returned 200, user='anonymous'. Constraint not even checked - credentials completely ignored."},
+    {"test": "admin_wrong_auth_control", "passed": true, "details": "GET /admin/secret with wrong credentials returned 401. Control test confirms authentication works for /admin/*."}
+  ],
+  "vulnerability_evidence": {
+    "constraint_bypass": "Security constraint with URL pattern '' (empty string) completely ignored for context root '/'",
+    "exact_match_failure": "findSecurityConstraints() exact match check 'uri.equals(patterns[k])' fails: '/' != ''",
+    "differential_behavior": "Context root (pattern '') unprotected while /admin/* correctly protected - proves issue is specific to empty pattern",
+    "no_auth_check": "Even with credentials provided, user shows as 'anonymous' on context root - authentication pipeline never invoked for this path",
+    "wrong_credentials_accepted": "Wrong credentials (hacker:wrongpass) return 200 on context root - constraint completely ignored"
+  },
+  "vulnerable_functions_coverage": {
+    "RealmBase.findSecurityConstraints": {
+      "covered": true,
+      "evidence": "8/8 tests passed. Context root bypass confirmed (200 without auth). /admin/* constraint works (401 without auth). The exact match phase in findSecurityConstraints skips empty pattern because '/'.equals('') is false. Fix adds: patterns[k].length() == 0 && uri.equals('/') to match empty pattern against root URI."
+    }
+  },
+  "exploit_script": "CVE-2018-1304_exploit.py",
+  "container_name": "vulnapp-cve-2018-1304",
+  "port": 8306
+}

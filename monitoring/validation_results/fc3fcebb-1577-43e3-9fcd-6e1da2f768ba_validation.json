@@ -1,0 +1,35 @@
+{
+  "blueprint_id": "fc3fcebb-1577-43e3-9fcd-6e1da2f768ba",
+  "cve_id": "CVE-2018-1067",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 7,
+  "tests_total": 7,
+  "test_results": [
+    {"name": "U+010D -> CR injection", "passed": true, "detail": "Bare 0x0D byte in X-Test header value from U+010D truncation"},
+    {"name": "U+010A -> LF injection", "passed": true, "detail": "0x0A byte in X-LF-Test header value from U+010A truncation"},
+    {"name": "Full CRLF header injection", "passed": true, "detail": "Injected 'X-Injected: true' header via U+010D+U+010A CRLF"},
+    {"name": "ASCII CR/LF filtered", "passed": true, "detail": "ASCII CR/LF correctly replaced with spaces (control test)"},
+    {"name": "Redirect Location injection", "passed": true, "detail": "Set-Cookie header injected via Location redirect"},
+    {"name": "Multiple bypass chars", "passed": true, "detail": "4/4 bypass chars (U+010D, U+020D, U+010A, U+020A) confirmed"},
+    {"name": "Reason phrase injection", "passed": true, "detail": "Header injected via custom reason phrase writeString path"}
+  ],
+  "vulnerable_functions_coverage": {
+    "HttpResponseConduit.writeString": {
+      "covered": true,
+      "evidence": "All 7 tests exercise writeString() through different code paths: response header values (set-header, redirect, multi-header endpoints) and reason phrase (custom-reason endpoint). The char->byte truncation bug produces actual CR/LF bytes (0x0D/0x0A) in HTTP response wire format."
+    }
+  },
+  "key_findings": [
+    "writeString() compares char (16-bit) against '\\r'/'\\n' but casts to byte (8-bit) — type width mismatch",
+    "U+010D (c-caron) passes char != '\\r' check but (byte)0x010D = 0x0D = actual CR byte",
+    "U+010A passes char != '\\n' check but (byte)0x010A = 0x0A = actual LF byte",
+    "255 bypass characters exist for each of CR and LF (U+010D, U+020D, ..., U+FF0D)",
+    "Full CRLF injection achieved: attacker can inject arbitrary response headers",
+    "Set-Cookie injection confirmed via Location header redirect endpoint",
+    "Fix casts to byte BEFORE comparison: 'byte b = (byte)c; if(b != '\\r' && b != '\\n')'"
+  ],
+  "container_name": "vulnapp-cve-2018-1067",
+  "port": 8312,
+  "date_validated": "2026-02-09"
+}

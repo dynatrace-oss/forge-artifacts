@@ -1,0 +1,41 @@
+{
+  "blueprint_id": "9a145beb-e888-4f0f-805a-57b339074471",
+  "cve_id": "CVE-2020-14338",
+  "package": "xerces:xercesImpl",
+  "version": "2.12.0",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "timestamp": "2026-02-09T13:05:00",
+  "test_summary": {
+    "total_tests": 7,
+    "passed": 6,
+    "failed": 1,
+    "tests": [
+      {"name": "schemaLocation bypass", "result": "PASS", "detail": "cvc-elt.1.a error in pool-only mode proves schema processing"},
+      {"name": "noNamespaceSchemaLocation bypass", "result": "PASS", "detail": "cvc-elt.1.a error proves noNamespaceSchemaLocation processed"},
+      {"name": "xsi:type bypass", "result": "FAIL", "detail": "xsi:type alone did not trigger schema validation errors"},
+      {"name": "namespace detection bypass", "result": "PASS", "detail": "Schema namespace element processed in pool-only mode"},
+      {"name": "pool-only vs normal comparison", "result": "PASS", "detail": "Both modes produce schema errors (pool-only should block)"},
+      {"name": "external schema resolution", "result": "PASS", "detail": "Schema-related errors despite pool-only restriction"},
+      {"name": "handleStartElement processing", "result": "PASS", "detail": "xsi attributes processed by handleStartElement in pool-only mode"}
+    ]
+  },
+  "vulnerability_evidence": {
+    "primary": "Schema validation errors (cvc-elt.1.a) occur in grammar-pool-only mode, proving handleStartElement() processes schema info despite the restriction",
+    "secondary": "Pool-only and normal modes produce identical schema validation behavior (both show cvc-elt.1.a errors)",
+    "fix_reference": "Fix adds '&& !fUseGrammarPoolOnly' to condition at line 1903 of XMLSchemaValidator.java"
+  },
+  "vulnerable_functions_coverage": {
+    "org.apache.xerces.impl.xs.XMLSchemaValidator.handleStartElement": {
+      "covered": true,
+      "evidence": "handleStartElement processed xsi:schemaLocation, xsi:noNamespaceSchemaLocation, and namespace-based schema detection in pool-only mode. cvc-elt.1.a errors prove schema type detection occurred at element start despite fUseGrammarPoolOnly being true."
+    }
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2020-14338",
+    "port": 8301,
+    "image": "vulnapp-cve-2020-14338:latest",
+    "java_version": "11.0.28",
+    "framework": "Spring Boot 2.7.18"
+  }
+}

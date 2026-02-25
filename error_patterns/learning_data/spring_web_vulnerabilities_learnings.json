@@ -1,0 +1,293 @@
+{
+  "metadata": {
+    "framework": "Spring Web",
+    "package": "org.springframework:spring-web",
+    "total_learnings": 10,
+    "last_updated": "2025-11-07T23:35:00Z",
+    "coverage": [
+      "CVE-2025-41234 (Reflected File Download)",
+      "CVE-2024-38809 (DoS via ETag Parsing)"
+    ]
+  },
+  "learnings": [
+    {
+      "learning_id": "sw_001",
+      "category": "vulnerability_classification",
+      "title": "RFD vulnerabilities are APPLICATION_LEVEL",
+      "description": "Reflected File Download (RFD) vulnerabilities in Spring Web are APPLICATION_LEVEL because they can be demonstrated through HTTP endpoints that accept user input and return file downloads. The vulnerability exists in how Spring processes Content-Disposition headers with user-controlled filenames.",
+      "context": {
+        "cve": "CVE-2025-41234",
+        "ghsa": "GHSA-6r3c-xf4w-jxjm",
+        "package_version": "6.1.10"
+      },
+      "rationale": "RFD requires user interaction (file download) and manifests through application endpoints (/vulnerable), not protocol-level handlers.",
+      "confidence": "high",
+      "applicable_versions": "6.1.0-6.1.20, 6.2.0-6.2.7, 6.0.5-6.0.23"
+    },
+    {
+      "learning_id": "sw_002",
+      "category": "code_generation",
+      "title": "Spring Boot 3.2.5 required for Spring Web 6.1.x",
+      "description": "When testing Spring Web 6.1.x vulnerabilities, must use Spring Boot 3.2.5 or later parent POM. Spring Boot 3.1.x uses Spring Framework 6.0.x which is incompatible with spring-web 6.1.x, causing NoClassDefFoundError.",
+      "context": {
+        "spring_boot_version": "3.2.5",
+        "spring_framework_version": "6.1.6",
+        "spring_web_version": "6.1.10",
+        "java_version": "17"
+      },
+      "implementation_pattern": {
+        "parent_pom": "spring-boot-starter-parent:3.2.5",
+        "explicit_dependency": "spring-web:6.1.10 with exclusion from starter-web",
+        "note": "Must exclude spring-web from starter-web and add vulnerable version explicitly"
+      },
+      "confidence": "high",
+      "applicable_versions": "spring-web 6.1.x with Spring Boot 3.2+"
+    },
+    {
+      "learning_id": "sw_003",
+      "category": "exploit_development",
+      "title": "RFD exploitation requires multiple payload types",
+      "description": "Effective RFD exploitation requires testing multiple attack vectors: CRLF injection, special character injection (quotes, semicolons), charset manipulation (ISO-8859-1, UTF-7), path traversal, double extensions, and header continuation. A comprehensive exploit should test at least 8-10 different payload patterns.",
+      "context": {
+        "cve": "CVE-2025-41234",
+        "successful_payload_types": [
+          "CRLF injection (\\r\\n)",
+          "Semicolon delimiter injection",
+          "ISO-8859-1 charset manipulation",
+          "Path traversal (../../)",
+          "Double extension (.txt.bat)",
+          "UTF-7 encoding",
+          "Quote breaking",
+          "Header continuation"
+        ]
+      },
+      "exploitation_pattern": {
+        "method": "GET request with query parameters",
+        "parameters": [
+          "filename",
+          "charset",
+          "content"
+        ],
+        "success_indicators": [
+          "Unsanitized filename reflected in Content-Disposition",
+          "Special characters not encoded",
+          "Non-standard charset accepted",
+          "200 OK status with vulnerable headers"
+        ]
+      },
+      "confidence": "high",
+      "validation_score_impact": "8/10 vulnerable tests = 0.95 score"
+    },
+    {
+      "learning_id": "sw_004",
+      "category": "validation_scoring",
+      "title": "RFD validation requires multiple indicators",
+      "description": "For RFD vulnerabilities, require at least 2 indicators per test to confirm vulnerability. Strong indicators include: unsanitized filename reflection, special characters in headers, non-standard charset reflection, successful CRLF injection. Exit code 0 + 20 total indicators + container responsive = 0.95 score.",
+      "context": {
+        "cve": "CVE-2025-41234",
+        "scoring_breakdown": {
+          "exit_code_0": 0.4,
+          "indicators_found_20": 0.3,
+          "container_responsive": 0.3,
+          "total": 0.95
+        }
+      },
+      "scoring_rules": {
+        "per_test_threshold": "2+ indicators = vulnerable",
+        "overall_threshold": "3+ vulnerable tests = exploitable",
+        "critical_indicators": [
+          "CRLF injection",
+          "Unsanitized filename",
+          "Special character injection",
+          "Charset manipulation"
+        ]
+      },
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_005",
+      "category": "code_generation",
+      "title": "ContentDisposition.filename() accepts charset parameter",
+      "description": "Spring Framework's ContentDisposition builder has a filename(String, Charset) method that accepts both filename and charset parameters. This is the vulnerable pattern - when charset is user-controlled and filename contains special characters, Spring doesn't properly sanitize before building the header.",
+      "context": {
+        "vulnerable_code_pattern": "ContentDisposition.attachment().filename(userFilename, userCharset).build()",
+        "spring_web_version": "6.1.10",
+        "api_class": "org.springframework.http.ContentDisposition"
+      },
+      "vulnerable_implementation": "ContentDisposition contentDisposition = ContentDisposition.attachment().filename(filename, Charset.forName(charset)).build();",
+      "safe_implementation": "ContentDisposition contentDisposition = ContentDisposition.attachment().filename(sanitizedFilename).build(); // Use default UTF-8, sanitize filename",
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_006",
+      "category": "best_practices",
+      "title": "Spring Web RFD endpoint pattern",
+      "description": "For RFD vulnerabilities in Spring Web, implement a @GetMapping endpoint that returns ResponseEntity<Resource> with user-controlled filename and charset parameters. Use ByteArrayResource for content and HttpHeaders for Content-Disposition. This pattern allows complete demonstration of header injection vulnerabilities.",
+      "endpoint_pattern": {
+        "mapping": "@GetMapping(\"/vulnerable\")",
+        "parameters": [
+          "@RequestParam String filename",
+          "@RequestParam String charset",
+          "@RequestParam String content"
+        ],
+        "return_type": "ResponseEntity<Resource>",
+        "key_classes": [
+          "ByteArrayResource",
+          "ContentDisposition",
+          "HttpHeaders",
+          "ResponseEntity"
+        ]
+      },
+      "implementation_notes": [
+        "Accept filename, charset, and content as request parameters",
+        "Build ContentDisposition with user-supplied filename and charset",
+        "Return 200 OK with file download headers",
+        "Avoid sanitization to demonstrate vulnerability",
+        "Include POST endpoint variant for JSON payloads"
+      ],
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_007",
+      "category": "vulnerability_classification",
+      "title": "DoS via ETag parsing is APPLICATION_LEVEL",
+      "description": "DoS vulnerabilities via ETag parsing in Spring Web conditional headers are APPLICATION_LEVEL because they can be demonstrated through HTTP endpoints that process If-Match and If-None-Match headers. The vulnerability exists in how Spring parses ETag values without size limits.",
+      "context": {
+        "cve": "CVE-2024-38809",
+        "ghsa": "GHSA-2rmj-mq67-h97g",
+        "package_version": "6.1.10"
+      },
+      "rationale": "ETag DoS is triggered via application endpoints that process conditional headers, not through protocol-level mechanisms.",
+      "confidence": "high",
+      "applicable_versions": "6.1.0-6.1.11, 6.0.0-6.0.22, 5.3.0-5.3.37"
+    },
+    {
+      "learning_id": "sw_008",
+      "category": "exploit_development",
+      "title": "ETag DoS requires progressive payload sizing",
+      "description": "Effective ETag DoS exploitation requires testing with progressively larger payload sizes (1KB, 5KB, 10KB, 50KB, 100KB, 200KB) to identify the threshold where resource exhaustion or rejection occurs. Container limits (like Tomcat's max header size) may provide partial protection, but the underlying vulnerability still exists.",
+      "context": {
+        "cve": "CVE-2024-38809",
+        "test_sizes": [
+          "1KB",
+          "5KB",
+          "10KB",
+          "50KB",
+          "100KB",
+          "200KB"
+        ],
+        "rejection_threshold": "10KB (Tomcat default header limit ~8KB)"
+      },
+      "exploitation_pattern": {
+        "method": "GET request with If-None-Match or If-Match header",
+        "header_format": "If-None-Match: \"EEEE...EEEE\" (large string)",
+        "success_indicators": [
+          "Response time increases with payload size",
+          "Server processes large ETags successfully",
+          "Header size limit rejection (DoS condition)",
+          "CPU-intensive processing observed"
+        ]
+      },
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_009",
+      "category": "validation_scoring",
+      "title": "Partial validation for DoS with container limits",
+      "description": "When testing DoS vulnerabilities, if full exploitation is blocked by container limits (e.g., Tomcat header size limit), the result should be PARTIALLY_VALIDATABLE (score 0.70). The vulnerability mechanism is confirmed even if full resource exhaustion isn't achieved. Exit code 1 + mechanism confirmed + container responsive = 0.70 score.",
+      "context": {
+        "cve": "CVE-2024-38809",
+        "scoring_breakdown": {
+          "exit_code_1": 0.0,
+          "mechanism_confirmed": 0.3,
+          "container_responsive": 0.3,
+          "partial_indicators": 0.1,
+          "total": 0.7
+        }
+      },
+      "scoring_rules": {
+        "full_exploitation": "Resource exhaustion demonstrated = EXPLOITABLE (0.95)",
+        "partial_validation": "Mechanism confirmed but blocked by limits = PARTIALLY_VALIDATABLE (0.70)",
+        "key_indicators": [
+          "Small payloads processed successfully",
+          "Large payloads rejected with specific error",
+          "Tomcat/container limits triggered",
+          "Vulnerability behavior confirmed in logs"
+        ]
+      },
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_010",
+      "category": "code_generation",
+      "title": "ETag DoS endpoint requires @RequestHeader processing",
+      "description": "To demonstrate ETag DoS vulnerability in Spring Web, create endpoints that use @RequestHeader to capture If-Match and If-None-Match headers. Spring automatically processes these conditional headers, making the vulnerability demonstrable without explicit ETag parsing code. The vulnerability is in Spring's internal header processing.",
+      "context": {
+        "vulnerable_pattern": "@RequestHeader(value = \"If-None-Match\", required = false) String ifNoneMatch",
+        "spring_web_version": "6.1.10",
+        "affected_headers": [
+          "If-Match",
+          "If-None-Match"
+        ]
+      },
+      "vulnerable_implementation": "Spring processes conditional headers automatically during request handling, without size validation",
+      "endpoint_pattern": {
+        "mapping": "@GetMapping(\"/vulnerable\")",
+        "parameters": [
+          "@RequestHeader(\"If-None-Match\") String ifNoneMatch",
+          "@RequestHeader(\"If-Match\") String ifMatch"
+        ],
+        "return_type": "ResponseEntity<Map<String, Object>>",
+        "key_classes": [
+          "WebRequest",
+          "HttpHeaders"
+        ]
+      },
+      "implementation_notes": [
+        "Accept If-Match and If-None-Match as request headers",
+        "Spring processes these headers internally before controller method",
+        "Vulnerability exists in Spring's header parsing, not application code",
+        "Include vulnerability analysis in response for testing",
+        "Test with both GET and POST endpoints"
+      ],
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_011",
+      "category": "exploit_development",
+      "title": "Spring SpEL DoS (CVE-2023-20861) - Repeat Operator Exploitation",
+      "description": "CVE-2023-20861 SpEL DoS is exploited via the repeat operator (*) which creates massive strings that exhaust JVM heap memory. Expressions like 'A' * 500000000 trigger OutOfMemoryError. This is NOT a regex vulnerability.",
+      "problem": "Initial exploitation attempt used regex catastrophic backtracking patterns which failed because Java's regex engine is optimized. The actual vulnerability is the unbounded repeat operator.",
+      "solution": "For SpEL DoS exploitation: (1) Use repeat operator: 'string' * large_number, (2) Test with progressively larger values (10M, 100M, 500M, 1B), (3) Monitor for HTTP 500 errors, (4) Check container logs for OutOfMemoryError: Java heap space, (5) Trigger size typically 500M+ characters",
+      "code_example": "# CORRECT exploitation via repeat operator:\n'A' * 500000000  # 500 million chars - triggers OOM\n'A' * 1000000000  # 1 billion chars - triggers OOM\n\n# INCORRECT (doesn't work in Java):\n'test'.matches('^(a+)+$')  # ReDoS - Java regex optimized\n'aaa...'.matches('(a+)+')",
+      "severity": "high",
+      "applicable_versions": [
+        "Spring Framework 6.0.0-6.0.6",
+        "5.3.0-5.3.25"
+      ],
+      "related_cves": [
+        "CVE-2023-20861"
+      ],
+      "tags": [
+        "spring",
+        "spel",
+        "dos",
+        "expression-language",
+        "regex",
+        "java-optimization"
+      ],
+      "notes": "Successfully exploited after researching actual CVE details. TWO OutOfMemoryError exceptions confirmed. Key lesson: ALWAYS research CVE documentation before attempting exploitation - don't make assumptions about attack vectors.",
+      "validation_indicators": [
+        "HTTP 500 Internal Server Error responses",
+        "OutOfMemoryError: Java heap space in container logs",
+        "Servlet.service() threw exception [Handler dispatch failed]",
+        "Expressions >500M chars cause OOM",
+        "Expressions <100M chars succeed normally"
+      ]
+    }
+  ],
+  "last_updated": "2025-11-08T17:03:19Z",
+  "cves_analyzed": [
+    "CVE-2023-20861"
+  ]
+}

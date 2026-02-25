@@ -1,0 +1,46 @@
+{
+  "validation_id": "547d081e-db6e-4c5e-a636-92c7cc6fb02f",
+  "cve_id": "CVE-2019-14893",
+  "ghsa_id": "GHSA-qmqc-x3r4-6v39",
+  "package": "com.fasterxml.jackson.core:jackson-databind",
+  "version": "2.9.9.3",
+  "validation_timestamp": "2026-02-05T10:15:00Z",
+  "validation_result": "EXPLOITABLE",
+  "confidence_score": 0.95,
+  "exploit_evidence": {
+    "enableDefaultTyping_active": true,
+    "polymorphic_deserialization": true,
+    "jndi_gadget_instantiated": true,
+    "jndi_gadget2_instantiated": true,
+    "gadget_classes_on_classpath": [
+      "org.apache.commons.configuration.JNDIConfiguration",
+      "org.apache.commons.configuration2.JNDIConfiguration"
+    ]
+  },
+  "tests_passed": 3,
+  "tests_total": 5,
+  "exploit_output": {
+    "test1_config_check": "PASS - enableDefaultTyping() enabled",
+    "test2_polymorphic": "FAIL - HTTP 500 (benign test failure)",
+    "test3_jndi_gadget1": "PASS - JNDIConfiguration instantiated",
+    "test4_jndi_gadget2": "PASS - JNDIConfiguration2 instantiated",
+    "test5_ldap_vector": "INFO - LDAP vector available"
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2019-14893",
+    "port": 8276,
+    "image": "vulnapp-cve-2019-14893:latest",
+    "framework": "spring-boot-2.1.15.RELEASE"
+  },
+  "vulnerability_analysis": {
+    "root_cause": "ObjectMapper.enableDefaultTyping() allows arbitrary type instantiation during JSON deserialization",
+    "attack_vector": "Attacker sends crafted JSON with type information specifying JNDIConfiguration gadget class",
+    "impact": "Remote Code Execution via JNDI injection to attacker-controlled server",
+    "prerequisites": [
+      "enableDefaultTyping() or @JsonTypeInfo(Id.CLASS) enabled",
+      "Gadget class (JNDIConfiguration) on classpath",
+      "Application accepts arbitrary JSON input"
+    ]
+  },
+  "notes": "Successfully exploited. Both commons-configuration and commons-configuration2 JNDIConfiguration gadgets were instantiated during deserialization. In real attack, JNDI lookup would connect to attacker server for RCE."
+}

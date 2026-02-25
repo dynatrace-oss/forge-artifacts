@@ -1,0 +1,74 @@
+{
+  "blueprint_id": "fd8a80c7-4dd8-45f1-8a19-f422d34e2460",
+  "name": "Vert.x SNI Memory Leak (CVE-2024-1300)",
+  "description": "Memory leak vulnerability in Eclipse Vert.x TCP servers configured with TLS and SNI support. When processing unknown SNI server names, the SSL context is erroneously cached in the server name map with default certificates, causing unbounded map growth and memory exhaustion. Attackers can send TLS client hello messages with fake server names to trigger JVM out-of-memory errors.",
+  "package_name": "io.vertx:vertx-core",
+  "package_version": "4.5.1",
+  "cve_ids": ["CVE-2024-1300", "GHSA-9ph3-v2vh-3qx7"],
+  "author": "FORGE",
+  "created_at": "2025-11-10T15:00:00",
+  "updated_at": "2025-11-10T15:00:00",
+  "tags": ["memory-leak", "dos", "tls", "sni", "vertx"],
+  "metadata": {
+    "osv_data": {
+      "id": "GHSA-9ph3-v2vh-3qx7",
+      "aliases": ["CVE-2024-1300"],
+      "summary": "Eclipse Vert.x vulnerable to a memory leak in TCP servers",
+      "details": "A vulnerability in the Eclipse Vert.x toolkit causes a memory leak in TCP servers configured with TLS and SNI support. When processing an unknown SNI server name assigned the default certificate instead of a mapped certificate, the SSL context is erroneously cached in the server name map, leading to memory exhaustion. This flaw allows attackers to send TLS client hello messages with fake server names, triggering a JVM out-of-memory error.",
+      "affected_versions": ["4.3.4 to 4.4.7", "4.5.0 to 4.5.2"],
+      "fixed_versions": ["4.4.8", "4.5.3"],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-1300",
+        "https://github.com/eclipse-vertx/vert.x/pull/5101",
+        "https://github.com/eclipse-vertx/vert.x/pull/5100",
+        "https://github.com/eclipse-vertx/vert.x/pull/5099"
+      ],
+      "database_specific": {
+        "github_reviewed": true,
+        "severity": "MODERATE",
+        "cwe_ids": ["CWE-400"]
+      }
+    },
+    "vulnerability_type": "Memory Leak / Denial of Service",
+    "cwe": "CWE-400",
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "vertx",
+      "requires_http_server": true,
+      "requires_tls": true,
+      "requires_sni": true
+    },
+    "exploitation_technique": "Send TLS ClientHello messages with arbitrary/fake SNI server names to trigger unbounded map growth in SslChannelProvider",
+    "vulnerable_component": "SslChannelProvider server name cache",
+    "root_cause": "Unresolved SNI server names cached with default SSL contexts causing unbounded map growth"
+  },
+  "code_snippets": {
+    "VulnerableVertxApp.java": "package com.vuln;\n\nimport io.vertx.core.AbstractVerticle;\nimport io.vertx.core.Vertx;\nimport io.vertx.core.http.HttpServer;\nimport io.vertx.core.http.HttpServerOptions;\nimport io.vertx.core.net.JksOptions;\nimport io.vertx.core.net.SniOptions;\n\npublic class VulnerableVertxApp extends AbstractVerticle {\n\n    public static void main(String[] args) {\n        Vertx vertx = Vertx.vertx();\n        vertx.deployVerticle(new VulnerableVertxApp());\n    }\n\n    @Override\n    public void start() {\n        // Configure TLS with SNI support - VULNERABLE configuration\n        HttpServerOptions options = new HttpServerOptions()\n            .setSsl(true)\n            .setUseAlpn(true)\n            .setSni(true)  // SNI enabled - triggers vulnerability\n            .setKeyStoreOptions(\n                new JksOptions()\n                    .setPath(\"/app/keystore.jks\")\n                    .setPassword(\"changeit\")\n            );\n\n        HttpServer server = vertx.createHttpServer(options);\n\n        server.requestHandler(req -> {\n            String path = req.path();\n            \n            if (\"/\".equals(path) || \"/health\".equals(path)) {\n                req.response()\n                    .putHeader(\"content-type\", \"text/plain\")\n                    .end(\"Vert.x TLS+SNI Server Running (CVE-2024-1300)\");\n            } else if (\"/vulnerable\".equals(path)) {\n                // Endpoint that demonstrates server is handling TLS+SNI\n                String sniServerName = req.connection().indicatedServerName();\n                req.response()\n                    .putHeader(\"content-type\", \"application/json\")\n                    .end(String.format(\n                        \"{\\\"status\\\":\\\"ok\\\",\\\"sni_name\\\":\\\"%s\\\",\\\"message\\\":\\\"Server processing SNI requests\\\"}\",\n                        sniServerName != null ? sniServerName : \"none\"\n                    ));\n            } else {\n                req.response().setStatusCode(404).end(\"Not Found\");\n            }\n        });\n\n        server.listen(8080, result -> {\n            if (result.succeeded()) {\n                System.out.println(\"Vert.x HTTPS server with SNI started on port 8080\");\n                System.out.println(\"CVE-2024-1300: Memory leak via fake SNI server names\");\n            } else {\n                System.err.println(\"Failed to start server: \" + result.cause());\n            }\n        });\n    }\n}",
+    "HealthVerticle.java": "package com.vuln;\n\nimport io.vertx.core.AbstractVerticle;\nimport io.vertx.core.json.JsonObject;\n\npublic class HealthVerticle extends AbstractVerticle {\n\n    @Override\n    public void start() {\n        vertx.createHttpServer().requestHandler(req -> {\n            JsonObject health = new JsonObject()\n                .put(\"status\", \"UP\")\n                .put(\"version\", \"4.5.1\")\n                .put(\"cve\", \"CVE-2024-1300\")\n                .put(\"vulnerability\", \"SNI Memory Leak\");\n            \n            req.response()\n                .putHeader(\"content-type\", \"application/json\")\n                .end(health.encode());\n        }).listen(8081);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "expected_response": "200 OK"
+    },
+    {
+      "path": "/health",
+      "method": "GET",
+      "description": "Health status endpoint",
+      "expected_response": "200 OK"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Endpoint showing SNI server name processing",
+      "expected_response": "200 OK with JSON containing SNI info"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

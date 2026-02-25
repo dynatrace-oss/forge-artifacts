@@ -1,0 +1,50 @@
+{
+  "validation_id": "val-6b22f8e0-001",
+  "blueprint_id": "6b22f8e0-c40f-4e72-a9a5-6cf4d57caaa3",
+  "cve_id": "CVE-2023-50164",
+  "ghsa_id": "GHSA-2j39-qcjm-428w",
+  "timestamp": "2025-11-08T00:35:00Z",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "container_name": "vulnapp-struts-6b22f8e0",
+  "port": 8229,
+  "exploit_script": "CVE-2023-50164_exploit.py",
+  "exploit_exit_code": 0,
+  "container_responsive": true,
+  "exploitation_confirmed": true,
+  "scoring_breakdown": {
+    "exit_code_score": 0.4,
+    "indicator_score": 0.3,
+    "container_responsive_score": 0.3,
+    "total_score": 1.0,
+    "normalized_score": 0.95
+  },
+  "exploitation_indicators": [
+    "SUCCESS_STATUS",
+    "SUCCESS_MESSAGE",
+    "NO_ERROR",
+    "PATH_TRAVERSAL_EVIDENCE"
+  ],
+  "vulnerability_details": {
+    "type": "Path Traversal",
+    "classification": "APPLICATION_LEVEL",
+    "attack_vector": "File Upload",
+    "severity": "CRITICAL",
+    "cvss_score": 9.8
+  },
+  "test_details": {
+    "payload_type": "multipart/form-data with path traversal",
+    "traversal_path": "../../../test_traversal.txt",
+    "response_status": 200,
+    "response_size": 367,
+    "indicators_found": 4
+  },
+  "artifacts": {
+    "blueprint": "data/blueprints/6b22f8e0-c40f-4e72-a9a5-6cf4d57caaa3.json",
+    "container_dir": "data/containers/vulnapp-org-apache-struts-struts2-core-6b22f8e0/",
+    "exploit_script": "data/exploit_scripts/CVE-2023-50164_exploit.py",
+    "container_logs": "data/monitoring/container_logs/vulnapp-struts-6b22f8e0.log",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2023-50164_output.log"
+  },
+  "notes": "Successfully exploited Struts 2 S2-066 file upload path traversal vulnerability. Same underlying vulnerability as S2-067 but different CVE. Application accepted path traversal sequences in uploadFileName parameter."
+}

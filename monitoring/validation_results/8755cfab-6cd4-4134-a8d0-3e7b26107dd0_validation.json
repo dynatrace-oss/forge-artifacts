@@ -1,0 +1,41 @@
+{
+  "validation_id": "a8b1bd26-5405-4a39-af55-ab2c7a1ba7df",
+  "blueprint_id": "8755cfab-6cd4-4134-a8d0-3e7b26107dd0",
+  "cve_id": "CVE-2023-1973",
+  "ghsa_id": "GHSA-97cq-f4jm-mv8h",
+  "container_name": "vulnapp-undertow-formauth-8755cfab",
+  "container_port": 8230,
+  "exploit_script": "CVE-2023-1973_exploit.py",
+  "exploitation_confirmed": false,
+  "validation_score": 0.6,
+  "validation_result": "PARTIALLY_VALIDATABLE",
+  "exploitation_indicators": [
+    "FormAuthenticationMechanism endpoint accessible",
+    "Vulnerable version confirmed (2.3.0.Final)",
+    "Broken pipe on large payload (possible protection)"
+  ],
+  "exploit_exit_code": 1,
+  "exploit_output_snippet": "Server rejected large payload with Broken pipe error. May have size limits.",
+  "container_logs_snippet": "Server started successfully. FormAuthenticationMechanism configured.",
+  "test_duration_seconds": 95,
+  "timestamp": "2025-11-08T11:45:10.542586",
+  "validation_method": "automated",
+  "notes": "APPLICATION_LEVEL DoS vulnerability. Vulnerable configuration confirmed but payload rejected. Version 2.3.0.Final is vulnerable per OSV. May require specific payload crafting or version has protections.",
+  "vulnerability_details": {
+    "type": "DoS",
+    "classification": "APPLICATION_LEVEL",
+    "cwe": [
+      "CWE-20",
+      "CWE-400"
+    ],
+    "cvss_score": 7.5,
+    "severity": "HIGH",
+    "mechanism": "FormAuthenticationMechanism memory exhaustion"
+  },
+  "test_metadata": {
+    "java_version": "11",
+    "undertow_version": "2.3.0.Final",
+    "memory_limit": "512m",
+    "exploitation_strategy": "Multiple large form POST requests to /j_security_check"
+  }
+}

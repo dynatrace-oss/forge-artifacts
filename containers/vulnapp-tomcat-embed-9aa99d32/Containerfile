@@ -1,0 +1,28 @@
+# CVE-2020-13934: Tomcat H2C Direct Connection Processor Leak (DoS)
+# Tomcat 9.0.36 - AbstractProtocol$ConnectionHandler.process() doesn't release
+# Http11Processor after h2c upgrade, causing memory leak
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+
+COPY src ./src
+RUN mkdir -p /app/src/main/resources && \
+    mvn clean package -DskipTests && \
+    JAR_SIZE=$(stat -c%s /app/target/tomcat-h2c-dos-app.jar 2>/dev/null || stat -f%z /app/target/tomcat-h2c-dos-app.jar) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then echo "ERROR: JAR too small"; exit 1; fi
+
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+COPY --from=build /app/target/tomcat-h2c-dos-app.jar /app/app.jar
+
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Xmx256m -XX:+UseG1GC"
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=3s \
+  CMD wget -qO- http://localhost:8080/api/health || exit 1
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

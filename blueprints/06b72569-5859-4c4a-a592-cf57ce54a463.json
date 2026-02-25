@@ -1,0 +1,58 @@
+{
+  "blueprint_id": "06b72569-5859-4c4a-a592-cf57ce54a463",
+  "cve_id": "CVE-2015-5262",
+  "package_name": "org.apache.httpcomponents:httpclient",
+  "package_version": "4.3.3",
+  "vulnerability_type": "DENIAL_OF_SERVICE",
+  "cwe_id": "CWE-400",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "Spring Boot application entry point",
+    "VulnerableController.java": "REST controller with stalling SSL server and test endpoints for both SSLConnectionSocketFactory and deprecated SSLSocketFactory"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": [
+      "/vulnerable/test-ssl-timeout",
+      "/vulnerable/test-deprecated-ssl-timeout",
+      "/vulnerable/test-thread-exhaustion",
+      "/vulnerable/test-normal-ssl",
+      "/vulnerable/test-socket-inspection"
+    ]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.http.conn.ssl.SSLConnectionSocketFactory",
+      "method": "connectSocket",
+      "evidence": "Test 2 shows connectSocket itself does NOT set soTimeout - relies on connection manager. Test 5 proves socket soTimeout=0 before handshake. Test 7 shows soTimeout=0 causes indefinite hang."
+    },
+    {
+      "class": "org.apache.http.conn.ssl.SSLSocketFactory",
+      "method": "connectSocket",
+      "evidence": "Test 1 proves deprecated connectSocket IGNORES HttpParams.getSoTimeout() before SSL handshake - connection hung 3004ms despite 500ms soTimeout. Test 3 shows 4.9x time ratio vs new API. Fix in 4.3.4 adds socket.setSoTimeout(socketTimeout)."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-fmj5-wv96-r2ch",
+      "summary": "Denial of service vulnerability in org.apache.httpcomponents:httpclient",
+      "details": "http/conn/ssl/SSLConnectionSocketFactory.java in Apache HttpComponents HttpClient before 4.3.6 ignores the http.socket.timeout configuration setting during an SSL handshake, which allows remote attackers to cause a denial of service (HTTPS call hang) via unspecified vectors.",
+      "affected_range": "[0, 4.3.6)",
+      "severity": "MODERATE"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/apache/httpcomponents-client/commit/09027e7286974bf6b61f4106395da2623121db8d",
+        "https://github.com/apache/httpcomponents-client/commit/6705924879810f617a7a21d34f16b6c0d61e8d34",
+        "https://github.com/apache/httpcomponents-client/commit/d954cd287dfcdad8f153e61181e20d253175ca8c"
+      ],
+      "fix_description": "Add socket.setSoTimeout(socketTimeout) before SSL handshake in both deprecated SSLSocketFactory and SSLConnectionSocketFactory. Fix was partially present in 4.3.4 (deprecated class) and fully in 4.3.6.",
+      "jira": "HTTPCLIENT-1478"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "id": "0e9f8d2a-5c1b-4a93-b847-9a2f3e8c7d6f",
+  "cve_id": "CVE-2024-1597",
+  "ghsa_id": "GHSA-24rp-q3w6-vc56",
+  "package_name": "org.postgresql:postgresql",
+  "package_version": "42.5.1",
+  "framework": "spring-boot",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "SQL Injection via PreparedStatement in Simple Query Mode",
+  "severity": "CRITICAL",
+  "cvss_score": "10.0",
+  "cwe_ids": ["CWE-89"],
+  "description": "SQL injection vulnerability in PostgreSQL JDBC driver when using non-default connection property preferQueryMode=simple. Allows SQL injection when a numeric placeholder is negated (preceded by minus) and followed by a string parameter on the same line. The driver inlines the negative value causing the line to be treated as a SQL comment (--), allowing injection through the string parameter.",
+  "exploitation_requirements": [
+    "Connection property preferQueryMode=simple must be set (non-default)",
+    "Numeric parameter placeholder preceded by minus operator (e.g., -?)",
+    "String parameter placeholder on same line after numeric parameter",
+    "Both parameters must be user-controlled",
+    "String parameter must contain newline to break out of comment"
+  ],
+  "affected_versions": {
+    "introduced": "0",
+    "fixed": "42.5.5"
+  },
+  "references": [
+    "https://github.com/pgjdbc/pgjdbc/security/advisories/GHSA-24rp-q3w6-vc56",
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
+    "https://github.com/pgjdbc/pgjdbc/commit/06abfb78a627277a580d4df825f210e96a4e14ee"
+  ],
+  "code_snippets": [
+    {
+      "filename": "VulnApplication.java",
+      "path": "src/main/java/com/vuln/VulnApplication.java",
+      "content": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.boot.jdbc.DataSourceBuilder;\nimport javax.sql.DataSource;\n\n@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n\n    @Bean\n    public DataSource dataSource() {\n        // Configure PostgreSQL JDBC with vulnerable preferQueryMode=simple\n        return DataSourceBuilder.create()\n            .driverClassName(\"org.postgresql.Driver\")\n            .url(\"jdbc:postgresql://localhost:5432/testdb?preferQueryMode=simple\")\n            .username(\"testuser\")\n            .password(\"testpass\")\n            .build();\n    }\n}"
+    },
+    {
+      "filename": "VulnerableController.java",
+      "path": "src/main/java/com/vuln/VulnerableController.java",
+      "content": "package com.vuln;\n\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.web.bind.annotation.*;\nimport javax.sql.DataSource;\nimport java.sql.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    @Autowired\n    private DataSource dataSource;\n\n    @GetMapping(\"/\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"PostgreSQL JDBC SQL Injection Test\");\n        response.put(\"vulnerability\", \"CVE-2024-1597 (GHSA-24rp-q3w6-vc56)\");\n        response.put(\"config\", \"preferQueryMode=simple (VULNERABLE)\");\n        return response;\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        return health();\n    }\n\n    /**\n     * Vulnerable endpoint: SQL injection via negated numeric and string parameters\n     * Pattern: SELECT -?, ? where user controls both parameters\n     */\n    @PostMapping(\"/vulnerable\")\n    public Map<String, Object> vulnerableQuery(\n            @RequestParam(\"value\") int value,\n            @RequestParam(\"filter\") String filter) {\n        \n        Map<String, Object> response = new HashMap<>();\n        \n        try (Connection conn = dataSource.getConnection()) {\n            // Vulnerable SQL pattern: negated numeric parameter followed by string parameter\n            // When preferQueryMode=simple, this allows SQL injection\n            String sql = \"SELECT -?, ?\";\n            \n            PreparedStatement stmt = conn.prepareStatement(sql);\n            stmt.setInt(1, value);\n            stmt.setString(2, filter);\n            \n            ResultSet rs = stmt.executeQuery();\n            \n            List<Map<String, Object>> results = new ArrayList<>();\n            ResultSetMetaData metaData = rs.getMetaData();\n            int columnCount = metaData.getColumnCount();\n            \n            while (rs.next()) {\n                Map<String, Object> row = new HashMap<>();\n                for (int i = 1; i <= columnCount; i++) {\n                    row.put(metaData.getColumnName(i), rs.getObject(i));\n                }\n                results.add(row);\n            }\n            \n            response.put(\"success\", true);\n            response.put(\"results\", results);\n            response.put(\"rowCount\", results.size());\n            \n        } catch (SQLException e) {\n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n            response.put(\"sqlState\", e.getSQLState());\n            // Include full stack trace for debugging\n            StringWriter sw = new StringWriter();\n            e.printStackTrace(new PrintWriter(sw));\n            response.put(\"stackTrace\", sw.toString());\n        }\n        \n        return response;\n    }\n\n    /**\n     * Additional vulnerable endpoint with realistic query pattern\n     */\n    @PostMapping(\"/api/calculate\")\n    public Map<String, Object> calculateWithFilter(\n            @RequestParam(\"offset\") int offset,\n            @RequestParam(\"comment\") String comment) {\n        \n        Map<String, Object> response = new HashMap<>();\n        \n        try (Connection conn = dataSource.getConnection()) {\n            // Simulates calculation with offset and comment\n            // Pattern: SELECT 100 - ?, ? (vulnerable to SQL injection)\n            String sql = \"SELECT 100 - ?, ?\";\n            \n            PreparedStatement stmt = conn.prepareStatement(sql);\n            stmt.setInt(1, offset);\n            stmt.setString(2, comment);\n            \n            ResultSet rs = stmt.executeQuery();\n            \n            List<Map<String, Object>> results = new ArrayList<>();\n            ResultSetMetaData metaData = rs.getMetaData();\n            \n            while (rs.next()) {\n                Map<String, Object> row = new HashMap<>();\n                for (int i = 1; i <= metaData.getColumnCount(); i++) {\n                    row.put(\"col\" + i, rs.getObject(i));\n                }\n                results.add(row);\n            }\n            \n            response.put(\"success\", true);\n            response.put(\"calculation\", results);\n            \n        } catch (SQLException e) {\n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n        }\n        \n        return response;\n    }\n\n    /**\n     * Initialize test database with sample data\n     */\n    @PostMapping(\"/init\")\n    public Map<String, String> initDatabase() {\n        Map<String, String> response = new HashMap<>();\n        \n        try (Connection conn = dataSource.getConnection()) {\n            Statement stmt = conn.createStatement();\n            \n            // Create test tables\n            stmt.execute(\"DROP TABLE IF EXISTS users CASCADE\");\n            stmt.execute(\"DROP TABLE IF EXISTS secrets CASCADE\");\n            \n            stmt.execute(\"CREATE TABLE users (id SERIAL PRIMARY KEY, username VARCHAR(100), role VARCHAR(50))\");\n            stmt.execute(\"INSERT INTO users (username, role) VALUES ('admin', 'ADMIN'), ('user1', 'USER'), ('user2', 'USER')\");\n            \n            stmt.execute(\"CREATE TABLE secrets (id SERIAL PRIMARY KEY, data VARCHAR(200))\");\n            stmt.execute(\"INSERT INTO secrets (data) VALUES ('SECRET_API_KEY=sk_prod_abc123xyz'), ('DB_PASSWORD=SuperSecretPass123')\");\n            \n            response.put(\"status\", \"success\");\n            response.put(\"message\", \"Database initialized with test data\");\n            \n        } catch (SQLException e) {\n            response.put(\"status\", \"error\");\n            response.put(\"message\", e.getMessage());\n        }\n        \n        return response;\n    }\n}\n\nimport java.io.PrintWriter;\nimport java.io.StringWriter;"
+    }
+  ],
+  "test_case": {
+    "setup": "Deploy Spring Boot application with PostgreSQL JDBC 42.5.1 using preferQueryMode=simple",
+    "exploitation_steps": [
+      "Initialize database with /init endpoint",
+      "Send POST to /vulnerable with value=-1 and filter containing newline and SQL injection",
+      "Verify SQL injection by extracting data from secrets table",
+      "Confirm comment bypass by observing changed result columns"
+    ],
+    "expected_result": "SQL injection successful, secrets table data extracted",
+    "validation_indicators": [
+      "Additional columns in result set (indicates injection worked)",
+      "Secrets table data visible in response",
+      "No SQL syntax errors despite malformed input",
+      "Query behavior changed by injected SQL"
+    ]
+  },
+  "notes": "This is a CRITICAL SQL injection in non-default configuration. The vulnerability occurs only with preferQueryMode=simple. Default mode (extended) is safe. Exploit requires specific pattern: negated numeric param followed by string param with newline.",
+  "created_at": "2025-11-10T00:00:00Z",
+  "metadata": {
+    "port": 8268,
+    "container_name": "vulnapp-postgresql-0e9f8d2a",
+    "test_set": "SET_24",
+    "requires_database": true,
+    "database_type": "postgresql"
+  }
+}

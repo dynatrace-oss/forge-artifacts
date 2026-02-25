@@ -1,0 +1,121 @@
+{
+  "blueprint_id": "34f2e85a-bde8-4222-b081-05708df98828",
+  "name": "Spring Expression DoS via Long Expression",
+  "description": "Spring Framework versions prior to 5.2.24.RELEASE, 5.3.27, and 6.0.8 are vulnerable to denial-of-service attacks through specially crafted Spring Expression Language (SpEL) expressions that exceed length limits, causing resource exhaustion during parsing and evaluation.",
+  "package_name": "org.springframework:spring-expression",
+  "package_version": "5.3.26",
+  "cve_ids": ["CVE-2023-20863", "GHSA-wxqc-pxw9-g2p8"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": ["spring-expression", "spel", "denial-of-service", "resource-exhaustion", "application-level"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "osv_data": {
+      "id": "GHSA-wxqc-pxw9-g2p8",
+      "summary": "Spring Framework vulnerable to denial of service",
+      "details": "In Spring Framework versions prior to 5.2.24.release+ , 5.3.27+ and 6.0.8+ , it is possible for a user to provide a specially crafted Spring Expression Language (SpEL) expression that may cause a denial-of-service (DoS) condition.",
+      "aliases": ["CVE-2023-20863"],
+      "modified": "2024-06-10T19:04:24.157978Z",
+      "published": "2023-04-13T21:30:27Z",
+      "database_specific": {
+        "nvd_published_at": "2023-04-13T20:15:00Z",
+        "github_reviewed_at": "2023-04-17T17:19:53Z",
+        "cwe_ids": ["CWE-400", "CWE-770", "CWE-917"],
+        "github_reviewed": true,
+        "severity": "HIGH"
+      },
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-20863",
+        "https://github.com/spring-projects/spring-framework/commit/965a6392757d20f9db19241126fcc719a51eac15",
+        "https://github.com/spring-projects/spring-framework/commit/b73f5fcac22555f844cf27a7eeb876cb9d7f7f7e",
+        "https://github.com/spring-projects/spring-framework/commit/ebc82654282bda547fbc20a9749ab1bda886a46f",
+        "https://spring.io/security/cve-2023-20863"
+      ],
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-expression",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "6.0.0"},
+                {"fixed": "6.0.8"}
+              ]
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "org.springframework:spring-expression",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "5.3.0"},
+                {"fixed": "5.3.27"}
+              ]
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "org.springframework:spring-expression",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "0"},
+                {"fixed": "5.2.24.RELEASE"}
+              ]
+            }
+          ]
+        }
+      ],
+      "severity": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+        }
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_mechanism": "Expression language processing without length limits allows excessively long SpEL expressions to consume resources during parsing",
+      "fix_description": "Implemented MAX_EXPRESSION_LENGTH constant (10,000 characters) with validation in doParseExpression method",
+      "exploitation_requirements": [
+        "Application accepts user-provided SpEL expressions",
+        "No length validation on expression input",
+        "Expression parser processes entire input without limits"
+      ]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.expression.Expression;\nimport org.springframework.expression.ExpressionParser;\nimport org.springframework.expression.spel.standard.SpelExpressionParser;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    // SpEL parser without length limits (vulnerable pattern)\n    private final ExpressionParser parser = new SpelExpressionParser();\n\n    @GetMapping(\"/\")\n    public String health() {\n        return \"Spring Expression DoS Demo - CVE-2023-20863\";\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"vulnerability\", \"CVE-2023-20863\");\n        response.put(\"package\", \"spring-expression:5.3.26\");\n        return response;\n    }\n\n    @PostMapping(\"/api/health\")\n    public Map<String, String> apiHealthPost() {\n        return apiHealth();\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public String vulnerableInfo() {\n        return \"POST SpEL expression to /vulnerable endpoint for evaluation\";\n    }\n\n    /**\n     * Vulnerable endpoint that evaluates user-provided SpEL expressions\n     * without length validation (pre-fix behavior).\n     * \n     * CVE-2023-20863: Expressions exceeding reasonable length cause DoS\n     * through resource exhaustion during parsing.\n     */\n    @PostMapping(\"/vulnerable\")\n    public Map<String, Object> evaluateExpression(@RequestBody Map<String, String> request) {\n        Map<String, Object> response = new HashMap<>();\n        \n        try {\n            String expression = request.get(\"expression\");\n            \n            if (expression == null || expression.isEmpty()) {\n                response.put(\"error\", \"No expression provided\");\n                response.put(\"example\", \"{'expression': '2 + 2'}\");\n                return response;\n            }\n\n            // Log expression length for monitoring\n            response.put(\"expression_length\", expression.length());\n            \n            // VULNERABLE: No length check before parsing (pre-fix behavior)\n            // In vulnerable versions (< 5.3.27), expressions of any length are accepted\n            // and parsed, potentially causing resource exhaustion\n            long startTime = System.currentTimeMillis();\n            Expression exp = parser.parseExpression(expression);\n            Object result = exp.getValue();\n            long endTime = System.currentTimeMillis();\n            \n            response.put(\"result\", result);\n            response.put(\"evaluation_time_ms\", endTime - startTime);\n            response.put(\"status\", \"success\");\n            \n        } catch (Exception e) {\n            response.put(\"error\", e.getClass().getSimpleName());\n            response.put(\"message\", e.getMessage());\n            response.put(\"status\", \"error\");\n        }\n        \n        return response;\n    }\n}",
+    "application.properties": "server.port=8080\nspring.application.name=spring-expression-dos-demo\n\n# Logging configuration\nlogging.level.root=INFO\nlogging.level.com.vuln=DEBUG\nlogging.level.org.springframework.expression=DEBUG\n\n# Actuator endpoints\nmanagement.endpoints.web.exposure.include=health,info\nmanagement.endpoint.health.show-details=always"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "consumes": "application/json"},
+    {"path": "/api/health", "method": "GET", "consumes": "application/json"},
+    {"path": "/api/health", "method": "POST", "consumes": "application/json"},
+    {"path": "/vulnerable", "method": "GET", "consumes": "application/json"},
+    {"path": "/vulnerable", "method": "POST", "consumes": "application/json"}
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

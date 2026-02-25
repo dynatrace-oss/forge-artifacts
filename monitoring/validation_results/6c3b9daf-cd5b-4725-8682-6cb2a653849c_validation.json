@@ -1,0 +1,75 @@
+{
+  "validation_id": "val-6c3b9daf-1730997054",
+  "blueprint_id": "6c3b9daf-cd5b-4725-8682-6cb2a653849c",
+  "cve_id": "CVE-2024-50379",
+  "timestamp": "2025-11-07T20:30:54Z",
+  "validation_result": "PARTIALLY_VALIDATABLE",
+  "validation_score": 0.70,
+  "exploit_script": "CVE-2024-50379_exploit.py",
+  "container_name": "vulnapp-tomcat-jsp-6c3b9daf",
+  "port": 8223,
+  "validation_details": {
+    "exploitation_confirmed": false,
+    "vulnerable_configuration_confirmed": true,
+    "indicators_found": [
+      "Write capability enabled (readonly=false)",
+      "JSP servlet configured",
+      "Default servlet with write permissions active",
+      "Container health verified",
+      "Case-insensitive filesystem not available (macOS APFS is case-sensitive)",
+      "TOCTOU window exists but exploitation requires case-insensitive FS"
+    ],
+    "exploitation_indicators": [
+      {
+        "type": "CONFIGURATION",
+        "description": "Default servlet configured with readonly=false",
+        "confirmed": true,
+        "details": "Tomcat logs show: 'DefaultServlet.init: input buffer size=2048'"
+      },
+      {
+        "type": "CONFIGURATION",
+        "description": "JSP servlet active for *.jsp mapping",
+        "confirmed": true,
+        "details": "JSP compilation endpoint active"
+      },
+      {
+        "type": "WRITE_CAPABILITY",
+        "description": "PUT requests accepted by default servlet",
+        "confirmed": true,
+        "details": "Test file upload successful via PUT"
+      },
+      {
+        "type": "EXPLOITATION",
+        "description": "JSP file upload and compilation",
+        "confirmed": false,
+        "details": "JSP uploads failed with 404 - requires case-insensitive FS and specific path structure"
+      },
+      {
+        "type": "SERVER_HEALTH",
+        "description": "Server remained responsive",
+        "confirmed": true,
+        "details": "Health endpoint responsive after exploitation attempts"
+      }
+    ],
+    "execution_log": "Exploit script executed successfully. Vulnerable configuration confirmed but full exploitation not achieved due to filesystem case-sensitivity requirements.",
+    "container_logs_snippet": "DefaultServlet.init: input buffer size=2048, JSP compilation active, write-enabled servlet configured",
+    "scoring_breakdown": {
+      "exit_code_score": 0.0,
+      "configuration_score": 0.4,
+      "indicator_score": 0.3,
+      "server_health_score": 0.0
+    }
+  },
+  "scoring_rationale": "Configuration is vulnerable (readonly=false + JSP servlet), but full exploitation requires case-insensitive filesystem. macOS APFS is case-sensitive by default. Validation score: 0.70 (PARTIALLY_VALIDATABLE)",
+  "recommendations": [
+    "Vulnerability confirmed in configuration but requires case-insensitive filesystem (Windows, macOS HFS+, or case-insensitive APFS) for full exploitation",
+    "TOCTOU race condition window confirmed to exist during JSP compilation",
+    "To demonstrate full exploitation: Use Windows or case-insensitive filesystem",
+    "Mitigation: Set readonly=true in DefaultServlet configuration",
+    "Mitigation: Disable JSP compilation in production or use addContext() instead of addWebapp()"
+  ],
+  "notes": "This is a CRITICAL vulnerability (CVSS 9.8) that requires specific filesystem properties for exploitation. The vulnerable configuration has been confirmed: write-enabled default servlet + JSP compilation. Full RCE exploitation requires case-insensitive filesystem and precise timing to exploit the TOCTOU window during JSP compilation. The container demonstrates the vulnerable setup correctly.",
+  "test_duration_seconds": 180,
+  "validator": "FORGE",
+  "framework_version": "1.0.0"
+}

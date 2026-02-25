@@ -1,0 +1,66 @@
+{
+  "learnings": [
+    {
+      "learning_id": "httpclient-ssl-dn-spoofing-20260209",
+      "category": "exploit_technique",
+      "title": "AbstractVerifier StringTokenizer DN Spoofing Exploit",
+      "description": "CVE-2014-3577: HttpClient 4.3.4 AbstractVerifier.verify() uses StringTokenizer(',+') to parse X500Principal.toString() output. StringTokenizer ignores RFC 1779 quoting, splitting on ALL commas including those inside quoted field values.",
+      "problem": "Initial attempts to spoof CN by embedding 'CN=target' in the O field failed because: (1) keytool escapes = signs in DN values, (2) Java X500Principal.toString() uses RFC 1779 quoting (O=\"value\"), and (3) verify() only uses cns[0] not all extracted CNs.",
+      "solution": "Three key insights: (1) Use openssl (not keytool) for precise DN control - openssl -subj uses / as separator so commas stay in field values. (2) Place target CN BETWEEN two commas in the O field: O='X, CN=target, Y' - after StringTokenizer splits, the middle token 'CN=target' is clean (no trailing quote). (3) Create cert WITHOUT a CN field so the spoofed CN becomes cns[0] (verify() only checks first CN).",
+      "code_example": "openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj \"/C=US/ST=CA/L=City/O=Fake Corp, CN=localhost, Inc\" (no /CN= field!)",
+      "severity": "high",
+      "applicable_versions": ["httpclient < 4.3.5"],
+      "related_cves": ["CVE-2014-3577"],
+      "tags": ["ssl", "hostname-verification", "dn-parsing", "stringtokenizer", "certificate-spoofing"]
+    },
+    {
+      "learning_id": "httpclient-cert-generation-openssl-20260209",
+      "category": "build_technique",
+      "title": "Use openssl not keytool for crafted certificate DNs",
+      "description": "keytool's -dname format interprets commas as RDN separators and escapes special characters in values. openssl's -subj format uses / as separator, allowing commas and other special chars to appear naturally in field values.",
+      "problem": "keytool -dname 'O=Fake Corp CN=localhost' produced O=Fake Corp CN\\=localhost (escaped =). StringTokenizer finds 'O=Fake Corp CN\\=localhost' as single token, not 'CN=localhost'.",
+      "solution": "Use openssl: openssl req -x509 -subj '/O=Fake Corp, CN=localhost, Inc' → O value contains literal comma and CN=. Convert to PKCS12: openssl pkcs12 -export. Java loads PKCS12 directly with KeyStore.getInstance('PKCS12').",
+      "severity": "medium",
+      "applicable_versions": ["all"],
+      "related_cves": ["CVE-2014-3577", "CVE-2014-3596"],
+      "tags": ["openssl", "keytool", "certificate", "pkcs12", "dn-format"]
+    },
+    {
+      "learning_id": "httpclient-verify-cns0-only-20260209",
+      "category": "exploit_technique",
+      "title": "AbstractVerifier.verify() only checks cns[0]",
+      "description": "The verify(host, cns, subjectAlts, strict) method only adds cns[0] to the names list for matching. Even if getCNs() returns multiple CNs, only the first is verified against the hostname.",
+      "problem": "Cert with CN=evil.com and spoofed CN=localhost in O field: getCNs() returns ['evil.com', 'localhost']. But verify() only checks evil.com (index 0), so localhost never matches.",
+      "solution": "Remove the real CN field entirely. With only the spoofed CN extracted from the O field, it becomes cns[0] and is the one checked by verify().",
+      "severity": "high",
+      "applicable_versions": ["httpclient < 4.3.5"],
+      "related_cves": ["CVE-2014-3577"],
+      "tags": ["hostname-verification", "cn-extraction", "exploit-design"]
+    },
+    {
+      "learning_id": "httpclient-ssl-handshake-timeout-20260209",
+      "category": "exploit_technique",
+      "title": "SSL Handshake Timeout Bypass via Stalling TLS Server",
+      "description": "CVE-2015-5262: Deprecated SSLSocketFactory.connectSocket() in HttpClient < 4.3.4 ignores HttpParams.getSoTimeout() during SSL handshake. A TCP server that accepts connections but never sends TLS ServerHello causes the client to block indefinitely in SSLSocket.startHandshake().",
+      "problem": "Initial testing with httpclient 4.3.5 showed soTimeout being respected. Source analysis revealed 4.3.4+ already has socket.setSoTimeout(socketTimeout) fix. GHSA range [4.3-alpha1,4.3.6) is too wide for the deprecated class fix.",
+      "solution": "Use version 4.3.3 (confirmed vulnerable via source jar analysis). Create a stalling TCP server that accepts connections but never responds. Call deprecated SSLSocketFactory.connectSocket(socket, remoteAddr, localAddr, params) with raw Socket. The soTimeout from HttpParams is extracted but never applied. Connection hangs 3000ms+ despite 500ms soTimeout.",
+      "code_example": "ServerSocket stallingServer = new ServerSocket(0); // Accept TCP but never do TLS",
+      "severity": "high",
+      "applicable_versions": ["httpclient < 4.3.4"],
+      "related_cves": ["CVE-2015-5262"],
+      "tags": ["ssl", "timeout", "dos", "handshake", "client-side"]
+    },
+    {
+      "learning_id": "httpclient-version-boundary-analysis-20260209",
+      "category": "troubleshooting",
+      "title": "GHSA version boundaries may be conservative - always verify source",
+      "description": "GHSA-fmj5-wv96-r2ch says CVE-2015-5262 fixed in 4.3.6, but source analysis shows: 4.3.0-4.3.3 have NO setSoTimeout in deprecated SSLSocketFactory, while 4.3.4-4.3.5 ALREADY have the fix. The GHSA boundary may cover the SSLConnectionSocketFactory fix (third commit) which landed in 4.3.6.",
+      "problem": "Testing with 4.3.5 showed soTimeout working, contradicting the GHSA. Source jar inspection of 4.3.0-4.3.5 revealed the fix timeline.",
+      "solution": "Always download and inspect source JARs from Maven Central to verify vulnerability presence: urllib.request.urlretrieve(url, 'sources.jar') → zipfile → check specific methods.",
+      "severity": "high",
+      "applicable_versions": ["all"],
+      "related_cves": ["CVE-2015-5262"],
+      "tags": ["version-analysis", "source-verification", "ghsa-accuracy"]
+    }
+  ]
+}

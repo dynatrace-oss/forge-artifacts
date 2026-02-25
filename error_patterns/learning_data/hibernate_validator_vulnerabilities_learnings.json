@@ -1,0 +1,42 @@
+{
+  "learnings": [
+    {
+      "learning_id": "hv-el-injection-pattern-20260207",
+      "category": "exploit_success",
+      "title": "CVE-2020-10693: buildConstraintViolationWithTemplate() is the Required Attack Pattern",
+      "description": "The EL injection bypass ($\\A{expr}) only works when user input is concatenated into the message template via buildConstraintViolationWithTemplate(). Standard annotation-based messages (e.g., @Size(message=\"...\")) use ${validatedValue} which is the bean value, not directly controllable. The exploit requires a custom ConstraintValidator that does: context.buildConstraintViolationWithTemplate(\"Value '\" + escape(userInput) + \"' is invalid\").addConstraintViolation(). The initial attempt failed (SETUP_COMPLETED 0.75) because it used @AssertTrue with ${validatedValue} which doesn't inject EL.",
+      "problem": "Initial exploit used @AssertTrue annotation with ${validatedValue} which interpolates the boolean result of isValid(), not user input. This doesn't trigger EL injection.",
+      "solution": "Created custom ConstraintValidator with buildConstraintViolationWithTemplate() that concatenates user input after developer's ${} escape. The $\\A{} pattern bypasses the escape and is evaluated by the EL engine.",
+      "code_example": "// VULNERABLE PATTERN:\nclass MyValidator implements ConstraintValidator<MyCheck, MyBean> {\n    public boolean isValid(MyBean value, ConstraintValidatorContext ctx) {\n        ctx.disableDefaultConstraintViolation();\n        String escaped = value.input.replaceAll(\"\\\\$+\\\\{\", \"{\");\n        ctx.buildConstraintViolationWithTemplate(\n            \"Value '\" + escaped + \"' is invalid\"\n        ).addConstraintViolation();\n        return false;\n    }\n}\n// Input: $\\A{1+1} -> Escaped: $\\A{1+1} (not caught) -> Message: Value 'A2' is invalid",
+      "severity": "critical",
+      "applicable_versions": ["hibernate-validator < 6.0.19.Final", "hibernate-validator 6.1.0-6.1.2.Final"],
+      "related_cves": ["CVE-2020-10693"],
+      "tags": ["el-injection", "hibernate-validator", "parser-bypass", "message-interpolation"]
+    },
+    {
+      "learning_id": "hv-el-requires-jakarta-el-20260207",
+      "category": "build_error",
+      "title": "Hibernate Validator EL Injection Requires Jakarta EL on Classpath",
+      "description": "For the EL injection to actually evaluate expressions, the Jakarta Expression Language implementation must be on the classpath. Spring Boot includes it via spring-boot-starter-validation, but if building standalone, you need org.glassfish:jakarta.el explicitly. Without it, Hibernate Validator falls back to ParameterMessageInterpolator which only handles simple ${} parameters, not full EL expressions.",
+      "problem": "EL expressions not evaluated despite correct bypass pattern",
+      "solution": "Add org.glassfish:jakarta.el:3.0.3 dependency (or let Spring Boot manage it)",
+      "code_example": "<dependency>\n    <groupId>org.glassfish</groupId>\n    <artifactId>jakarta.el</artifactId>\n    <version>3.0.3</version>\n</dependency>",
+      "severity": "medium",
+      "applicable_versions": ["hibernate-validator 6.x"],
+      "related_cves": ["CVE-2020-10693"],
+      "tags": ["jakarta-el", "dependency", "hibernate-validator"]
+    },
+    {
+      "learning_id": "hv-parser-state-machine-20260207",
+      "category": "exploit_success",
+      "title": "TokenCollector State Machine Bug - Any Escape Character Works",
+      "description": "The parser bug is in ELState.handleEscapeCharacter() which creates EscapedState(previousState=ELState). After consuming the escaped character, it returns to ELState instead of MessageState. This means $\\A{}, $\\B{}, $\\X{}, $\\1{} - ANY character after the backslash triggers the bypass. The escape character is retained in the output as a prefix (e.g., $\\A{1+1} -> A2, $\\B{1+1} -> B2).",
+      "problem": "Understanding the full scope of the parser bypass",
+      "solution": "The fix changes ELState.handleEscapeCharacter() to transition to new MessageState() instead of returning to ELState. This ensures $ followed by \\ is treated as literal text.",
+      "severity": "high",
+      "applicable_versions": ["hibernate-validator < 6.0.19.Final", "hibernate-validator 6.1.0-6.1.2.Final"],
+      "related_cves": ["CVE-2020-10693"],
+      "tags": ["parser-bypass", "state-machine", "tokencollector", "el-injection"]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "framework": "Spring Security",
+  "package": "org.springframework.security:spring-security-web",
+  "learning_version": "1.0.0",
+  "last_updated": "2026-02-07T14:10:00Z",
+  "cves_analyzed": [
+    "CVE-2016-9879",
+    "CVE-2020-5408"
+  ],
+  "learnings": [
+    {
+      "learning_id": "ss_001",
+      "category": "build_error",
+      "title": "Spring Security 4.1.x Requires Spring Boot 1.4.x and Java 8",
+      "description": "Spring Security 4.1.3 is compatible with Spring Boot 1.4.7.RELEASE which uses Spring Framework 4.3.x and Java 8. Cannot use Spring Boot 2.x+ (requires Spring Security 5.x+).",
+      "problem": "Selecting the correct Spring Boot version for older Spring Security versions.",
+      "solution": "Use Spring Boot 1.4.7.RELEASE with spring-security.version=4.1.3.RELEASE property override. Build with maven:3.8-openjdk-8, runtime eclipse-temurin:8-jre. Also uses javax.servlet (not jakarta.servlet) and WebSecurityConfigurerAdapter (deprecated in newer versions).",
+      "code_example": "<parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>1.4.7.RELEASE</version></parent>\n<properties><spring-security.version>4.1.3.RELEASE</spring-security.version></properties>",
+      "severity": "critical",
+      "applicable_versions": ["4.1.x"],
+      "related_cves": ["CVE-2016-9879"],
+      "tags": ["spring-security", "spring-boot", "version-compatibility", "java-8"]
+    },
+    {
+      "learning_id": "ss_002",
+      "category": "exploit_development",
+      "title": "URL Encoded Slash Bypass Depends on Servlet Container",
+      "description": "CVE-2016-9879 exploits the missing encoded slash check in DefaultHttpFirewall.getFirewalledRequest(). However, the actual bypass impact depends on the servlet container: Tomcat strips path parameters before Spring Security, while WebSphere preserves them.",
+      "problem": "On Tomcat, %2f in path parameters is decoded/stripped before reaching Spring Security's firewall, preventing direct path-based security bypass. The vulnerability is still present (firewall doesn't reject %2f) but the exploitation path differs.",
+      "solution": "Test the CORE vulnerability (firewall accepts %2f) rather than the exploitation consequence. Send requests with %2f to public endpoints and verify they are NOT rejected with RequestRejectedException. On fixed versions (4.1.4+), these requests would be rejected. For full bypass demo, would need WebSphere container.",
+      "severity": "high",
+      "applicable_versions": ["<3.2.10", "4.0.x-4.1.3", "4.2.0"],
+      "related_cves": ["CVE-2016-9879"],
+      "tags": ["spring-security", "url-encoding", "servlet-container", "tomcat-vs-websphere"]
+    },
+    {
+      "learning_id": "ss_003",
+      "category": "best_practices",
+      "title": "DefaultHttpFirewall vs StrictHttpFirewall",
+      "description": "Spring Security's DefaultHttpFirewall only strips path parameters and checks normalization. StrictHttpFirewall (default since 4.2.4) additionally blocks encoded slashes, semicolons in URL, and other suspicious characters.",
+      "problem": "Understanding which firewall implementation is used by default in each version.",
+      "solution": "For CVE-2016-9879 testing, explicitly configure DefaultHttpFirewall bean since some Spring Boot auto-configurations may use StrictHttpFirewall. The fix added containsInvalidUrlEncodedSlash() to DefaultHttpFirewall, but StrictHttpFirewall provides even stricter checks.",
+      "severity": "medium",
+      "applicable_versions": ["<4.2.4"],
+      "related_cves": ["CVE-2016-9879"],
+      "tags": ["spring-security", "firewall", "configuration", "testing-methodology"]
+    },
+    {
+      "learning_id": "ss_004",
+      "category": "exploit_development",
+      "title": "Encryptors.queryableText() Null IV Enables Dictionary Attack",
+      "description": "CVE-2020-5408: Encryptors.queryableText(password, salt) creates AesBytesEncryptor with a fixed null initialization vector for AES-CBC mode. This makes encryption deterministic - same plaintext always yields same ciphertext. Compare with Encryptors.text() which uses random IV.",
+      "problem": "The xlsx maps this CVE to BCryptPasswordEncoder.encode/matches but the actual vulnerability is in Encryptors.queryableText(). The fix commit in xlsx (d1909ec9) is about null checking in BCryptPasswordEncoder, unrelated to the null IV issue.",
+      "solution": "Test the actual vulnerable function Encryptors.queryableText() for deterministic encryption. Build dictionary of plaintext->ciphertext mappings. Demonstrate that attacker with ciphertext access can reverse lookup plaintext values. Also exercise BCryptPasswordEncoder functions for xlsx coverage.",
+      "code_example": "TextEncryptor enc = Encryptors.queryableText(\"password\", \"deadbeef\");\nString c1 = enc.encrypt(\"secret\"); // always same result\nString c2 = enc.encrypt(\"secret\"); // c1.equals(c2) == true",
+      "severity": "high",
+      "applicable_versions": ["<5.3.2.RELEASE", "<5.2.4.RELEASE", "<5.1.10.RELEASE", "<5.0.16.RELEASE", "<4.2.16.RELEASE"],
+      "related_cves": ["CVE-2020-5408"],
+      "tags": ["spring-security", "cryptography", "null-iv", "aes-cbc", "dictionary-attack", "xlsx-misattribution"]
+    },
+    {
+      "learning_id": "ss_005",
+      "category": "build_error",
+      "title": "Spring Boot 2.3.0 for Spring Security 5.3.1 (CVE-2020-5408)",
+      "description": "Spring Boot 2.3.0.RELEASE includes Spring Security 5.3.1.RELEASE which is vulnerable to CVE-2020-5408. Uses WebSecurityConfigurerAdapter (deprecated in 5.7+, removed in 6.0+). Java 11 compatible.",
+      "problem": "Selecting correct Spring Boot version to get vulnerable Spring Security 5.3.1.",
+      "solution": "Use Spring Boot 2.3.0.RELEASE with spring-boot-starter-security. No explicit spring-security-crypto dependency needed - it's transitive via spring-boot-starter-security.",
+      "severity": "medium",
+      "applicable_versions": ["5.3.0-5.3.1"],
+      "related_cves": ["CVE-2020-5408"],
+      "tags": ["spring-security", "spring-boot", "version-compatibility"]
+    }
+  ]
+}

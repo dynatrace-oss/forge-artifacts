@@ -1,0 +1,64 @@
+{
+  "blueprint_id": "34946694-e74c-49ec-9791-1fd364070273",
+  "name": "RESTEasy MediaTypeHeaderDelegate Header Injection",
+  "description": "HTTP header injection via MediaTypeHeaderDelegate.isValid() not rejecting newline characters in media type strings. Allows CRLF injection when user-controlled media types are used in HTTP response headers.",
+  "package_name": "org.jboss.resteasy:resteasy-jaxrs",
+  "package_version": "3.9.0.Final",
+  "cve_ids": ["CVE-2020-1695"],
+  "metadata": {
+    "ghsa_id": "GHSA-63cq-ppq8-cw6g",
+    "cwe_ids": ["CWE-20"],
+    "vulnerability_type": "HTTP Header Injection / Response Splitting",
+    "classification": "APPLICATION_LEVEL",
+    "cvss_score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "osv_data": {
+      "id": "GHSA-63cq-ppq8-cw6g",
+      "summary": "Improper Input Validation in RESTEasy",
+      "details": "A flaw was found in all resteasy 3.x.x versions prior to 3.12.0.Final and all resteasy 4.x.x versions prior to 4.6.0.Final, where an improper input validation results in returning an illegal header that integrates into the server's response. This flaw may result in an injection, which leads to unexpected behavior when the HTTP response is constructed.",
+      "affected_versions": "[,3.11.0.Final)",
+      "fix_commit": "https://github.com/resteasy/Resteasy/commit/acf15f2a8067f7e4cf5838342cecfa0b78a174fb"
+    }
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/vulnerable/parse",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Parse user-provided media type via MediaTypeHeaderDelegate.fromString() - demonstrates isValid() accepts newlines"
+    },
+    {
+      "path": "/vulnerable/header-injection",
+      "method": "GET",
+      "produces": ["text/plain"],
+      "description": "Sets Content-Type from user input - demonstrates HTTP header injection via CRLF"
+    },
+    {
+      "path": "/vulnerable/response-split",
+      "method": "GET",
+      "produces": ["text/plain"],
+      "description": "Full response splitting demonstration with injected headers"
+    }
+  ],
+  "vulnerable_functions": [
+    {
+      "class": "org.jboss.resteasy.plugins.delegates.MediaTypeHeaderDelegate",
+      "function": "isValid",
+      "description": "Validation method that checks media type strings for invalid characters. Missing case '\\n' check allows newline characters to pass validation, enabling HTTP header injection.",
+      "fix": "Added case '\\n': return false; to the switch statement in isValid()"
+    }
+  ],
+  "code_snippets": {
+    "VulnApplication.java": "Spring Boot main class",
+    "VulnerableController.java": "Controller exercising MediaTypeHeaderDelegate with user input"
+  }
+}

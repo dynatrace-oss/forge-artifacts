@@ -1,0 +1,147 @@
+{
+  "blueprint_id": "7a6dc11f-12d6-4c03-b252-c6a00a6b53bc",
+  "name": "Spring Web Reflected File Download (CVE-2025-41234)",
+  "description": "Reflected File Download (RFD) vulnerability in Spring Framework when 'Content-Disposition' headers use non-ASCII charsets with user-supplied filenames. Allows attackers to craft malicious responses that trick browsers into executing attacker-controlled files. The vulnerability exists in how Spring processes Content-Disposition headers with charset encoding, potentially leading to header injection.",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.10",
+  "cve_ids": [
+    "CVE-2025-41234"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T00:00:00",
+  "updated_at": "2025-11-07T00:00:00",
+  "tags": [
+    "spring",
+    "spring-web",
+    "reflected-file-download",
+    "rfd",
+    "header-injection",
+    "content-disposition",
+    "cwe-113",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Reflected File Download (RFD)",
+      "cwe_ids": [
+        "CWE-113"
+      ],
+      "attack_complexity": "HIGH",
+      "requires_user_interaction": true,
+      "charset_injection": true
+    },
+    "osv_data": {
+      "id": "GHSA-6r3c-xf4w-jxjm",
+      "summary": "Spring Framework contains a reflected file download (RFD) vulnerability affecting versions 6.0.5+, 6.1.x, and 6.2.x when 'Content-Disposition' headers use non-ASCII charsets with user-supplied filenames.",
+      "details": "Spring Framework Reflected File Download vulnerability when Content-Disposition headers are set with non-ASCII charset encoding and user-supplied filenames. Attackers can inject malicious content into the filename parameter, which when combined with charset encoding issues, can lead to browsers executing attacker-controlled files.",
+      "aliases": [
+        "CVE-2025-41234"
+      ],
+      "database_specific": {
+        "severity": "MEDIUM",
+        "cvss_score": 6.5,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:H/I:L/A:N",
+        "cwe_ids": [
+          "CWE-113"
+        ],
+        "nvd_published_at": "2025-06-12T22:15:21Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-web",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "6.1.0"
+                },
+                {
+                  "fixed": "6.1.21"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-41234",
+        "https://spring.io/security/cve-2025-41234",
+        "https://github.com/spring-projects/spring-framework/issues/35034"
+      ]
+    },
+    "port": 8226,
+    "container_naming": "vulnapp-org-springframework-spring-web-7a6dc11f"
+  },
+  "cvss_score": 6.5,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.core.io.ByteArrayResource;\nimport org.springframework.core.io.Resource;\nimport org.springframework.http.ContentDisposition;\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.MediaType;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.nio.charset.Charset;\nimport java.nio.charset.StandardCharsets;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    /**\n     * Health check endpoint\n     */\n    @GetMapping(\"/\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"Spring Web RFD Vulnerability Demo\");\n        response.put(\"version\", \"6.1.10\");\n        response.put(\"cve\", \"CVE-2025-41234\");\n        return response;\n    }\n\n    /**\n     * API health check\n     */\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        return health();\n    }\n\n    /**\n     * VULNERABLE ENDPOINT: Reflected File Download via Content-Disposition\n     * \n     * This endpoint demonstrates CVE-2025-41234 - RFD vulnerability when using\n     * Content-Disposition headers with non-ASCII charsets and user-supplied filenames.\n     * \n     * The vulnerability allows attackers to inject malicious content through the filename\n     * parameter when charset encoding is applied, potentially causing browsers to execute\n     * attacker-controlled files.\n     * \n     * Attack Pattern:\n     * 1. Attacker crafts filename with charset-encoded malicious payload\n     * 2. Spring processes Content-Disposition with specified charset\n     * 3. Browser receives response with manipulated Content-Disposition header\n     * 4. Browser may execute content based on injected filename/type\n     */\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Resource> downloadFile(\n            @RequestParam(defaultValue=\"document.txt\") String filename,\n            @RequestParam(defaultValue=\"UTF-8\") String charset,\n            @RequestParam(defaultValue=\"Hello from vulnerable Spring Web application!\") String content) {\n        \n        try {\n            // Create response content\n            byte[] fileContent = content.getBytes(StandardCharsets.UTF_8);\n            ByteArrayResource resource = new ByteArrayResource(fileContent);\n            \n            // VULNERABLE: Using user-supplied filename and charset in Content-Disposition\n            // The vulnerability exists when Content-Disposition is built with non-ASCII\n            // charset and unsanitized user input in the filename parameter\n            \n            Charset charsetObj;\n            try {\n                charsetObj = Charset.forName(charset);\n            } catch (Exception e) {\n                // Fallback to UTF-8 if invalid charset\n                charsetObj = StandardCharsets.UTF_8;\n            }\n            \n            // Build Content-Disposition with user-controlled filename and charset\n            // This is where the vulnerability manifests - Spring Framework 6.1.10\n            // doesn't properly sanitize the filename when using non-ASCII charsets\n            ContentDisposition contentDisposition = ContentDisposition\n                    .attachment()\n                    .filename(filename, charsetObj)\n                    .build();\n            \n            HttpHeaders headers = new HttpHeaders();\n            headers.setContentDisposition(contentDisposition);\n            headers.setContentType(MediaType.TEXT_PLAIN);\n            headers.setContentLength(fileContent.length);\n            \n            return new ResponseEntity<>(resource, headers, HttpStatus.OK);\n            \n        } catch (Exception e) {\n            Map<String, String> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"File download failed\");\n            errorResponse.put(\"message\", e.getMessage());\n            \n            ByteArrayResource errorResource = new ByteArrayResource(\n                errorResponse.toString().getBytes(StandardCharsets.UTF_8)\n            );\n            \n            return new ResponseEntity<>(errorResource, HttpStatus.INTERNAL_SERVER_ERROR);\n        }\n    }\n\n    /**\n     * POST endpoint for file download with request body\n     */\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Resource> downloadFilePost(@RequestBody Map<String, String> request) {\n        String filename = request.getOrDefault(\"filename\", \"document.txt\");\n        String charset = request.getOrDefault(\"charset\", \"UTF-8\");\n        String content = request.getOrDefault(\"content\", \"Hello from vulnerable Spring Web application!\");\n        \n        return downloadFile(filename, charset, content);\n    }\n\n    /**\n     * Test endpoint to demonstrate normal file download\n     */\n    @GetMapping(\"/safe-download\")\n    public ResponseEntity<Resource> safeDownload() {\n        byte[] content = \"This is a safe file download.\".getBytes(StandardCharsets.UTF_8);\n        ByteArrayResource resource = new ByteArrayResource(content);\n        \n        // Safe implementation with hardcoded filename\n        ContentDisposition contentDisposition = ContentDisposition\n                .attachment()\n                .filename(\"safe-file.txt\")\n                .build();\n        \n        HttpHeaders headers = new HttpHeaders();\n        headers.setContentDisposition(contentDisposition);\n        headers.setContentType(MediaType.TEXT_PLAIN);\n        \n        return new ResponseEntity<>(resource, headers, HttpStatus.OK);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "produces": "application/json"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check endpoint",
+      "produces": "application/json"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable endpoint demonstrating RFD via Content-Disposition charset injection",
+      "produces": "application/octet-stream",
+      "parameters": [
+        {
+          "name": "filename",
+          "type": "String",
+          "required": false,
+          "default": "document.txt"
+        },
+        {
+          "name": "charset",
+          "type": "String",
+          "required": false,
+          "default": "UTF-8"
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "required": false,
+          "default": "Hello from vulnerable Spring Web application!"
+        }
+      ]
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Vulnerable endpoint (POST) for RFD demonstration",
+      "consumes": "application/json",
+      "produces": "application/octet-stream"
+    },
+    {
+      "path": "/safe-download",
+      "method": "GET",
+      "description": "Safe file download endpoint for comparison",
+      "produces": "application/octet-stream"
+    }
+  ],
+  "version": 1
+}

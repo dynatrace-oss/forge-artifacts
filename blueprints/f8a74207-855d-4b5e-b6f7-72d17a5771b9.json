@@ -1,0 +1,96 @@
+{
+  "blueprint_id": "f8a74207-855d-4b5e-b6f7-72d17a5771b9",
+  "name": "Netty HTTP/2 MadeYouReset DDoS (CVE-2025-55163)",
+  "description": "Critical HTTP/2 protocol-level DDoS vulnerability in Netty's HTTP/2 implementation. The MadeYouReset attack exploits a design flaw where malformed control frames cause server-initiated stream resets (RST_STREAM), bypassing max concurrent streams limit. Attackers send WINDOW_UPDATE frames with invalid increments or frames on half-closed streams to trigger unbounded stream processing, leading to resource exhaustion and denial of service.",
+  "package_name": "io.netty:netty-codec-http2",
+  "package_version": "4.1.116.Final",
+  "cve_ids": [
+    "CVE-2025-55163"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "netty",
+    "netty-codec-http2",
+    "http2",
+    "dos",
+    "ddos",
+    "madeyoureset",
+    "protocol-level",
+    "resource-exhaustion",
+    "cwe-770",
+    "2025",
+    "high"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Netty HTTP/2",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Protocol Design Flaw - Server-Initiated Stream Reset DoS",
+      "cwe_ids": [
+        "CWE-770"
+      ],
+      "related_cves": [
+        "CVE-2023-44487",
+        "CVE-2025-8671"
+      ],
+      "requires_http2": true,
+      "exploitation_complexity": "LOW",
+      "attack_primitives": [
+        "WINDOW_UPDATE with increment 0",
+        "WINDOW_UPDATE exceeding 2^31-1",
+        "HEADERS/DATA on half-closed stream",
+        "PRIORITY frame with invalid length"
+      ]
+    },
+    "osv_data": {
+      "id": "GHSA-prj3-ccx8-p6x4",
+      "summary": "Netty affected by MadeYouReset HTTP/2 DDoS vulnerability",
+      "details": "The MadeYouReset DDoS vulnerability is a logical vulnerability in the HTTP/2 protocol, that uses malformed HTTP/2 control frames in order to break the max concurrent streams limit - which results in resource exhaustion and distributed denial of service. The vulnerability uses malformed HTTP/2 control frames to make the server reset streams created by the client using RST_STREAM frame. While HTTP/2 has a limit on concurrent streams (SETTINGS_MAX_CONCURRENT_STREAMS), when a stream is reset it is immediately considered not active, thus unaccounted for in the active streams counter. However, the server's backend logic still processes canceled requests, allowing unbounded concurrent stream processing.",
+      "aliases": [
+        "CVE-2025-55163",
+        "CVE-2025-8671"
+      ],
+      "severity": "HIGH",
+      "cvss_v3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "cvss_v4": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+      "cvss_score": 7.5,
+      "affected_versions": "< 4.1.124.Final",
+      "fixed_versions": "4.1.124.Final, 4.2.4.Final"
+    },
+    "enhanced_metadata": {
+      "framework_type": "http2-server",
+      "requires_dependencies": [
+        "io.netty:netty-codec-http2",
+        "io.netty:netty-handler"
+      ],
+      "server_configuration": {
+        "http2_enabled": true,
+        "max_concurrent_streams": 100,
+        "protocol": "HTTP/2"
+      }
+    }
+  },
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW",
+  "code_snippets": {
+    "Http2Server.java": "package com.vuln;\n\nimport io.netty.bootstrap.ServerBootstrap;\nimport io.netty.channel.*;\nimport io.netty.channel.nio.NioEventLoopGroup;\nimport io.netty.channel.socket.SocketChannel;\nimport io.netty.channel.socket.nio.NioServerSocketChannel;\nimport io.netty.handler.codec.http2.*;\nimport io.netty.handler.ssl.ApplicationProtocolConfig;\nimport io.netty.handler.ssl.ApplicationProtocolNames;\nimport io.netty.handler.ssl.SslContext;\nimport io.netty.handler.ssl.SslContextBuilder;\nimport io.netty.handler.ssl.util.SelfSignedCertificate;\n\nimport javax.net.ssl.SSLException;\nimport java.security.cert.CertificateException;\n\npublic class Http2Server {\n    private static final int PORT = 8080;\n\n    public static void main(String[] args) throws Exception {\n        System.out.println(\"[*] Starting vulnerable Netty HTTP/2 server on port \" + PORT);\n        System.out.println(\"[VULN] Server vulnerable to CVE-2025-55163 (MadeYouReset)\");\n        System.out.println(\"[VULN] Netty version: 4.1.116.Final (vulnerable)\");\n        System.out.println(\"[VULN] Max concurrent streams: 100 (can be bypassed)\");\n        \n        // Create self-signed certificate for HTTP/2 (requires TLS)\n        SelfSignedCertificate ssc = new SelfSignedCertificate();\n        SslContext sslContext = configureTLS(ssc);\n\n        EventLoopGroup bossGroup = new NioEventLoopGroup(1);\n        EventLoopGroup workerGroup = new NioEventLoopGroup();\n\n        try {\n            ServerBootstrap bootstrap = new ServerBootstrap();\n            bootstrap.group(bossGroup, workerGroup)\n                    .channel(NioServerSocketChannel.class)\n                    .childHandler(new ChannelInitializer<SocketChannel>() {\n                        @Override\n                        protected void initChannel(SocketChannel ch) throws Exception {\n                            ch.pipeline().addLast(sslContext.newHandler(ch.alloc()));\n                            ch.pipeline().addLast(new Http2ServerInitializer());\n                        }\n                    });\n\n            Channel channel = bootstrap.bind(PORT).sync().channel();\n            System.out.println(\"[*] HTTP/2 server started successfully\");\n            System.out.println(\"[VULN] Server will reset streams on malformed control frames\");\n            System.out.println(\"[VULN] WINDOW_UPDATE with increment 0 triggers RST_STREAM\");\n            System.out.println(\"[VULN] Frames on half-closed streams trigger RST_STREAM\");\n            System.out.println(\"[VULN] Backend continues processing reset streams (resource exhaustion)\");\n            \n            channel.closeFuture().sync();\n        } finally {\n            bossGroup.shutdownGracefully();\n            workerGroup.shutdownGracefully();\n        }\n    }\n\n    private static SslContext configureTLS(SelfSignedCertificate ssc) throws SSLException {\n        ApplicationProtocolConfig apn = new ApplicationProtocolConfig(\n                ApplicationProtocolConfig.Protocol.ALPN,\n                ApplicationProtocolConfig.SelectorFailureBehavior.NO_ADVERTISE,\n                ApplicationProtocolConfig.SelectedListenerFailureBehavior.ACCEPT,\n                ApplicationProtocolNames.HTTP_2);\n\n        return SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey())\n                .applicationProtocolConfig(apn)\n                .build();\n    }\n\n    private static class Http2ServerInitializer extends ChannelInitializer<SocketChannel> {\n        @Override\n        protected void initChannel(SocketChannel ch) throws Exception {\n            ChannelPipeline pipeline = ch.pipeline();\n            \n            // HTTP/2 connection handler with vulnerable settings\n            Http2FrameCodecBuilder frameCodecBuilder = Http2FrameCodecBuilder.forServer();\n            \n            // Vulnerable configuration - standard max concurrent streams\n            Http2Settings settings = new Http2Settings();\n            settings.maxConcurrentStreams(100L); // Standard limit that can be bypassed\n            frameCodecBuilder.initialSettings(settings);\n            \n            pipeline.addLast(frameCodecBuilder.build());\n            pipeline.addLast(new VulnerableHttp2Handler());\n        }\n    }\n\n    private static class VulnerableHttp2Handler extends ChannelInboundHandlerAdapter {\n        private int streamCount = 0;\n        private int resetCount = 0;\n\n        @Override\n        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {\n            if (msg instanceof Http2HeadersFrame) {\n                Http2HeadersFrame headersFrame = (Http2HeadersFrame) msg;\n                streamCount++;\n                \n                System.out.println(\"[VULN] Received HEADERS on stream \" + headersFrame.stream().id());\n                System.out.println(\"[VULN] Active stream count: \" + streamCount + \" (resets: \" + resetCount + \")\");\n                \n                // Simulate backend processing that continues even after reset\n                simulateBackendProcessing(headersFrame.stream().id());\n                \n                // Send response if stream is still open\n                if (!headersFrame.isEndStream()) {\n                    Http2Headers headers = new DefaultHttp2Headers();\n                    headers.status(\"200\");\n                    headers.set(\"content-type\", \"text/plain\");\n                    \n                    ctx.write(new DefaultHttp2HeadersFrame(headers, true)\n                            .stream(headersFrame.stream()));\n                    ctx.flush();\n                }\n            } else if (msg instanceof Http2DataFrame) {\n                Http2DataFrame dataFrame = (Http2DataFrame) msg;\n                System.out.println(\"[VULN] Received DATA on stream \" + dataFrame.stream().id());\n            } else if (msg instanceof Http2ResetFrame) {\n                Http2ResetFrame resetFrame = (Http2ResetFrame) msg;\n                resetCount++;\n                streamCount--;\n                System.out.println(\"[VULN] Stream \" + resetFrame.stream().id() + \" reset (error: \" + resetFrame.errorCode() + \")\");\n                System.out.println(\"[VULN] Active stream count decreased to: \" + streamCount);\n                System.out.println(\"[VULN] Backend may still be processing this stream (resource leak)\");\n            }\n            \n            super.channelRead(ctx, msg);\n        }\n\n        private void simulateBackendProcessing(int streamId) {\n            // Simulate backend processing that takes time\n            // In real vulnerability, this continues even after RST_STREAM\n            new Thread(() -> {\n                try {\n                    Thread.sleep(100); // Simulate processing delay\n                    System.out.println(\"[VULN] Backend processing completed for stream \" + streamId);\n                } catch (InterruptedException e) {\n                    Thread.currentThread().interrupt();\n                }\n            }).start();\n        }\n\n        @Override\n        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {\n            System.err.println(\"[ERROR] Exception in HTTP/2 handler: \" + cause.getMessage());\n            cause.printStackTrace();\n            ctx.close();\n        }\n    }\n}\n",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp) \n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n        \n        PrintWriter out = resp.getWriter();\n        out.println(\"{\\\"status\\\":\\\"UP\\\",\\\"service\\\":\\\"netty-http2-server\\\",\\\"vulnerability\\\":\\\"CVE-2025-55163\\\"}\");\n        out.flush();\n    }\n}\n"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "HTTP/2 endpoint - vulnerable to MadeYouReset attack via malformed control frames",
+      "vulnerability": "Accepts WINDOW_UPDATE, HEADERS, DATA frames; triggers RST_STREAM on protocol violations"
+    }
+  ],
+  "version": 1
+}

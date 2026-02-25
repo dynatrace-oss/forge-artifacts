@@ -1,0 +1,177 @@
+{
+  "learning_source": "manual_testing",
+  "framework": "spring-web",
+  "package": "org.springframework:spring-web",
+  "vulnerability_class": "URL_PARSING",
+  "cves_analyzed": ["CVE-2024-22262", "CVE-2024-22259", "CVE-2024-22243"],
+  "date_captured": "2025-11-08",
+  "learnings": [
+    {
+      "learning_id": "sw_url_001",
+      "category": "vulnerability_classification",
+      "title": "URL Parsing Vulnerabilities are APPLICATION_LEVEL",
+      "description": "Spring Web URL parsing vulnerabilities involving UriComponentsBuilder should be classified as APPLICATION_LEVEL, not PROTOCOL_LEVEL or FRAMEWORK_INTERNAL",
+      "rationale": "While the vulnerability exists in framework code, it manifests through application logic (URL parsing and validation in application endpoints)",
+      "affected_versions": ["6.1.0-6.1.5"],
+      "confidence": "high",
+      "examples": [
+        "CVE-2024-22262: Empty userinfo bypass",
+        "CVE-2024-22259: Encoded userinfo patterns",
+        "CVE-2024-22243: Similar parsing issues"
+      ]
+    },
+    {
+      "learning_id": "sw_url_002",
+      "category": "exploit_development",
+      "title": "Empty and Encoded Userinfo Patterns Bypass Host Validation",
+      "description": "UriComponentsBuilder incorrectly parses URLs with empty or specially encoded userinfo components (the part before @ in a URL), allowing host validation bypass",
+      "exploitation_patterns": [
+        {
+          "pattern": "empty_userinfo",
+          "example": "https://@trusted.example.com",
+          "success_rate": "100%",
+          "notes": "Parser extracts 'trusted.example.com' as host while keeping @ in URL structure"
+        },
+        {
+          "pattern": "null_byte_encoded",
+          "example": "https://%00@trusted.example.com",
+          "success_rate": "100%",
+          "notes": "Null byte in userinfo bypasses validation"
+        },
+        {
+          "pattern": "whitespace_encoded",
+          "examples": [
+            "https://%09@trusted.example.com (tab)",
+            "https://%20@trusted.example.com (space)",
+            "https://%0A@trusted.example.com (newline)"
+          ],
+          "success_rate": "100%",
+          "notes": "Whitespace characters in userinfo position bypass validation"
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_url_003",
+      "category": "code_generation",
+      "title": "URL Parsing Vulnerability Code Pattern",
+      "description": "Vulnerable code uses UriComponentsBuilder.fromUriString() followed by host validation without considering userinfo component manipulation",
+      "code_pattern": {
+        "vulnerable_pattern": "URI parsedUri = UriComponentsBuilder.fromUriString(externalUrl).build().toUri();\nString host = parsedUri.getHost();\nif (host.equals(allowedHost)) { /* proceed */ }",
+        "vulnerability_reason": "Parser allows userinfo manipulation that bypasses host validation",
+        "exploit_trigger": "Providing URLs with empty or encoded userinfo (e.g., https://@trusted.host)"
+      },
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_url_004",
+      "category": "validation_scoring",
+      "title": "URL Parsing Exploit Success Indicators",
+      "description": "Key indicators for successful URL parsing exploit validation",
+      "indicators": [
+        {
+          "indicator": "host_validation_bypass",
+          "detection": "Application returns validation_passed=true with manipulated URL"
+        },
+        {
+          "indicator": "parsed_host_matches_expected",
+          "detection": "Parsed host equals expected trusted host despite malicious @ symbol"
+        },
+        {
+          "indicator": "multiple_pattern_success",
+          "detection": "Multiple encoding patterns (empty, null, tab, space, newline) all succeed"
+        },
+        {
+          "indicator": "get_and_post_success",
+          "detection": "Both GET query parameter and POST JSON body methods vulnerable"
+        }
+      ],
+      "validation_score_calculation": {
+        "perfect_score_criteria": [
+          "Container builds successfully",
+          "Application starts and responds to health checks",
+          "At least one URL pattern bypasses validation",
+          "Response indicates validation passed with malicious input"
+        ],
+        "score_threshold": 1.0
+      },
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_url_005",
+      "category": "best_practices",
+      "title": "Version-Specific URL Parsing Vulnerabilities",
+      "description": "Different Spring Web versions have slightly different URL parsing behaviors",
+      "version_differences": {
+        "6.1.5": {
+          "cve": "CVE-2024-22262",
+          "patterns": ["empty_userinfo", "null_byte", "basic_encoding"],
+          "notes": "Fixed in 6.1.6"
+        },
+        "6.1.4": {
+          "cve": "CVE-2024-22259",
+          "patterns": ["empty_userinfo", "null_byte", "whitespace_encoding"],
+          "notes": "Fixed in 6.1.5"
+        },
+        "6.1.3": {
+          "cve": "CVE-2024-22243",
+          "patterns": ["various_parsing_issues"],
+          "notes": "Fixed in 6.1.4"
+        }
+      },
+      "recommendation": "Test multiple encoding patterns across versions as parsing behavior varies",
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_url_006",
+      "category": "troubleshooting",
+      "title": "Failed Exploits Don't Mean Vulnerability Absent",
+      "description": "Initial exploit attempts may fail if using wrong URL patterns for specific version",
+      "troubleshooting_steps": [
+        "Test basic @ symbol pattern first (e.g., trusted@evil.com) - often fails in vulnerable versions",
+        "Try empty userinfo pattern (e.g., @trusted.com) - most reliable",
+        "Test encoded patterns (null byte, whitespace) - version-dependent",
+        "Check application code for userInfo extraction - may reveal additional attack surface",
+        "Verify Spring Web version matches CVE-affected range exactly"
+      ],
+      "common_mistake": "Testing only trusted@evil.com pattern which correctly fails in vulnerable versions",
+      "correct_approach": "Start with empty userinfo (@trusted.com) which bypasses validation",
+      "confidence": "high"
+    },
+    {
+      "learning_id": "sw_url_007",
+      "category": "code_generation",
+      "title": "Container Configuration for URL Parsing Tests",
+      "description": "Spring Boot 3.2.5 with Java 17 provides stable environment for testing Spring Web 6.1.x vulnerabilities",
+      "configuration": {
+        "spring_boot_version": "3.2.5",
+        "java_version": "17",
+        "dependency_pinning": [
+          "Explicitly set spring-web version to vulnerable version",
+          "Also pin spring-webmvc to matching version to avoid conflicts"
+        ],
+        "endpoints_required": [
+          "GET / - health check",
+          "GET /api/health - API health",
+          "GET /vulnerable?url=... - vulnerable endpoint with query param",
+          "POST /vulnerable - vulnerable endpoint with JSON body"
+        ]
+      },
+      "confidence": "high"
+    }
+  ],
+  "summary": {
+    "total_learnings": 7,
+    "categories_covered": [
+      "vulnerability_classification",
+      "exploit_development",
+      "code_generation",
+      "validation_scoring",
+      "best_practices",
+      "troubleshooting"
+    ],
+    "key_takeaway": "Spring Web URL parsing vulnerabilities require testing empty and encoded userinfo patterns, not just basic @ symbol patterns. Classification is APPLICATION_LEVEL despite being framework code.",
+    "exploitation_success_rate": "100% when using correct patterns",
+    "recommended_patterns": ["empty_userinfo", "null_byte", "whitespace_encoded"]
+  }
+}

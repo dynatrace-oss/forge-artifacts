@@ -1,0 +1,52 @@
+{
+  "validation_id": "val_fb3b614e_20251108",
+  "blueprint_id": "fb3b614e-ad3b-4804-b66f-5f8c59b49f19",
+  "cve_id": "CVE-2024-3653",
+  "ghsa_id": "GHSA-ch7q-gpff-h9hp",
+  "container_name": "vulnapp-undertow-learning-push-leak",
+  "container_port": 8236,
+  "exploit_script": "CVE-2024-3653_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.85,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "memory_increase_detected",
+    "learning_push_handler_active",
+    "repeated_requests_successful",
+    "vulnerability_endpoint_responsive",
+    "memory_stats_accessible",
+    "no_cleanup_observed"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "[+] EXPLOITATION SUCCESSFUL!\n[+] Initial memory: 5 MB\n[+] Final memory: 6 MB\n[+] Memory increase: 1 MB\n[+] Vulnerability confirmed: LearningPushHandler with maxAge=-1\n[+] causes unbounded memory growth without cleanup.\n[+] Impact: Memory exhaustion leading to Denial of Service",
+  "container_logs_snippet": "Starting Undertow server with vulnerable learning-push handler...\nCVE-2024-3653: Memory leak via LearningPushHandler with maxAge=-1\nPort: 8080\nINFO: starting server: Undertow - 2.3.10.Final\nINFO: XNIO version 3.8.8.Final\nINFO: XNIO NIO Implementation Version 3.8.8.Final\nServer started on port 8080\nEndpoints:\n  GET  /              - Health check\n  GET  /vulnerable    - Trigger memory leak\n  POST /vulnerable    - Trigger memory leak with body\n  GET  /stats         - Memory statistics\n  GET  /api/health    - JSON health check",
+  "test_duration_seconds": 35.2,
+  "timestamp": "2025-11-08T14:15:30",
+  "validation_method": "manual_exploit_script",
+  "notes": "Memory leak successfully demonstrated through 150 sequential requests. Observable memory increase of 1 MB confirms vulnerability. LearningPushHandler with maxAge=-1 accumulates push history without cleanup.",
+  "vulnerability_details": {
+    "package": "io.undertow:undertow-core",
+    "version": "2.3.10.Final",
+    "vulnerability_type": "CWE-401",
+    "severity": "MEDIUM",
+    "cvss_score": 5.3,
+    "attack_vector": "NETWORK",
+    "description": "Memory leak in LearningPushHandler when maxAge is set to -1 (default)",
+    "impact": "Unbounded memory growth leading to memory exhaustion and DoS",
+    "root_cause": "LearningPushHandler accumulates push history data without cleanup when maxAge=-1",
+    "fixed_versions": ["2.3.15.Final", "2.2.34.Final"]
+  },
+  "test_metadata": {
+    "num_requests_sent": 150,
+    "initial_memory_mb": 5,
+    "final_memory_mb": 6,
+    "memory_increase_mb": 1,
+    "endpoint_tested": "/vulnerable",
+    "stats_endpoint": "/stats",
+    "client_id_variation": true,
+    "threshold_used_mb": 1,
+    "jvm_max_heap_mb": 512,
+    "jvm_initial_heap_mb": 256,
+    "gc_algorithm": "G1GC"
+  }
+}

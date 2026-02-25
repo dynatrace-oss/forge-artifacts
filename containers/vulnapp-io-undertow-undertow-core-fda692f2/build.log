@@ -1,0 +1,232 @@
+[1/2] STEP 1/7: FROM maven:3.9-eclipse-temurin-17 AS build
+[1/2] STEP 2/7: WORKDIR /app
+--> Using cache 328b1008458a05bb046fbedcacb3ef9fa041edebdb8586c64ea08eb0f67def15
+--> 328b1008458a
+[1/2] STEP 3/7: COPY pom.xml .
+--> Using cache 7899bfc79a4c97c269c0bcaf2822e265f76f1643af7d8fc5a24d1815eff3b783
+--> 7899bfc79a4c
+[1/2] STEP 4/7: RUN mvn dependency:go-offline -B || true
+--> Using cache e1b320aa0c788283ff2fe588b0df95b14d60663505f469821b7824f64b0b41ff
+--> e1b320aa0c78
+[1/2] STEP 5/7: COPY src ./src
+--> f48f9141bb18
+[1/2] STEP 6/7: RUN keytool -genkeypair -alias undertow -keyalg RSA -keysize 2048 -storetype JKS     -keystore /app/keystore.jks -validity 3650 -storepass changeit -keypass changeit     -dname "CN=localhost, OU=FORGE, O=VulnResearch, L=Test, ST=Test, C=US"
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 3,650 days
+	for: CN=localhost, OU=FORGE, O=VulnResearch, L=Test, ST=Test, C=US
+
+Warning:
+The JKS keystore uses a proprietary format. It is recommended to migrate to PKCS12 which is an industry standard format using "keytool -importkeystore -srckeystore /app/keystore.jks -destkeystore /app/keystore.jks -deststoretype pkcs12".
+--> cfeea071313a
+[1/2] STEP 7/7: RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 100000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes)" &&         exit 1;     fi &&     echo "✅ JAR verification passed"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ---------------< org.cve-emulator:undertow-chunked-dos >----------------
+[INFO] Building CVE-2024-5971 - Undertow Chunked Response DoS 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.3.1.Final/jboss-logging-3.3.1.Final.pom
+Progress (1): 1.3 kBProgress (1): 3.6 kBProgress (1): 5.9 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.3.1.Final/jboss-logging-3.3.1.Final.pom (5.9 kB at 41 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/15/jboss-parent-15.pom
+Progress (1): 998 BProgress (1): 3.3 kBProgress (1): 5.2 kBProgress (1): 7.0 kBProgress (1): 12 kB Progress (1): 18 kBProgress (1): 25 kBProgress (1): 27 kBProgress (1): 29 kBProgress (1): 32 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/15/jboss-parent-15.pom (32 kB at 1.0 MB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.4.1.Final/jboss-logging-3.4.1.Final.pom
+Progress (1): 1.3 kBProgress (1): 3.4 kBProgress (1): 5.0 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.4.1.Final/jboss-logging-3.4.1.Final.pom (5.0 kB at 161 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/wildfly/common/wildfly-common/1.3.0.Final/wildfly-common-1.3.0.Final.pom
+Progress (1): 757 BProgress (1): 2.1 kBProgress (1): 5.1 kBProgress (1): 7.4 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/wildfly/common/wildfly-common/1.3.0.Final/wildfly-common-1.3.0.Final.pom (7.4 kB at 275 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/24/jboss-parent-24.pom
+Progress (1): 990 BProgress (1): 3.3 kBProgress (1): 5.0 kBProgress (1): 7.2 kBProgress (1): 9.5 kBProgress (1): 13 kB Progress (1): 23 kBProgress (1): 29 kBProgress (1): 31 kBProgress (1): 34 kBProgress (1): 36 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/24/jboss-parent-24.pom (36 kB at 1.2 MB/s)
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ undertow-chunked-dos ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ undertow-chunked-dos ---
+[INFO] skip non existing resourceDirectory /app/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ undertow-chunked-dos ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 1 source file with javac [debug target 17] to target/classes
+[INFO] -------------------------------------------------------------
+[ERROR] COMPILATION ERROR : 
+[INFO] -------------------------------------------------------------
+[ERROR] /app/src/main/java/com/vuln/VulnerableChunkedServer.java:[41,17] method setSocketOption in class io.undertow.Undertow.Builder cannot be applied to given types;
+  required: org.xnio.Option<T>,T
+  found:    org.xnio.Option<org.xnio.Sequence<java.lang.String>>,java.lang.String
+  reason: inference variable T has incompatible bounds
+    equality constraints: org.xnio.Sequence<java.lang.String>
+    lower bounds: java.lang.String
+[INFO] 1 error
+[INFO] -------------------------------------------------------------
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.783 s
+[INFO] Finished at: 2025-11-08T14:30:23Z
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile (default-compile) on project undertow-chunked-dos: Compilation failure
+[ERROR] /app/src/main/java/com/vuln/VulnerableChunkedServer.java:[41,17] method setSocketOption in class io.undertow.Undertow.Builder cannot be applied to given types;
+[ERROR]   required: org.xnio.Option<T>,T
+[ERROR]   found:    org.xnio.Option<org.xnio.Sequence<java.lang.String>>,java.lang.String
+[ERROR]   reason: inference variable T has incompatible bounds
+[ERROR]     equality constraints: org.xnio.Sequence<java.lang.String>
+[ERROR]     lower bounds: java.lang.String
+[ERROR] 
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+Error: building at STEP "RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 100000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes)" &&         exit 1;     fi &&     echo "✅ JAR verification passed"": while running runtime: exit status 1
+
+[1/2] STEP 1/7: FROM maven:3.9-eclipse-temurin-17 AS build
+[1/2] STEP 2/7: WORKDIR /app
+--> Using cache 328b1008458a05bb046fbedcacb3ef9fa041edebdb8586c64ea08eb0f67def15
+--> 328b1008458a
+[1/2] STEP 3/7: COPY pom.xml .
+--> Using cache 7899bfc79a4c97c269c0bcaf2822e265f76f1643af7d8fc5a24d1815eff3b783
+--> 7899bfc79a4c
+[1/2] STEP 4/7: RUN mvn dependency:go-offline -B || true
+--> Using cache e1b320aa0c788283ff2fe588b0df95b14d60663505f469821b7824f64b0b41ff
+--> e1b320aa0c78
+[1/2] STEP 5/7: COPY src ./src
+--> 495056fa983b
+[1/2] STEP 6/7: RUN keytool -genkeypair -alias undertow -keyalg RSA -keysize 2048 -storetype JKS     -keystore /app/keystore.jks -validity 3650 -storepass changeit -keypass changeit     -dname "CN=localhost, OU=FORGE, O=VulnResearch, L=Test, ST=Test, C=US"
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 3,650 days
+	for: CN=localhost, OU=FORGE, O=VulnResearch, L=Test, ST=Test, C=US
+
+Warning:
+The JKS keystore uses a proprietary format. It is recommended to migrate to PKCS12 which is an industry standard format using "keytool -importkeystore -srckeystore /app/keystore.jks -destkeystore /app/keystore.jks -deststoretype pkcs12".
+--> 07f3334b4700
+[1/2] STEP 7/7: RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 100000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes)" &&         exit 1;     fi &&     echo "✅ JAR verification passed"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ---------------< org.cve-emulator:undertow-chunked-dos >----------------
+[INFO] Building CVE-2024-5971 - Undertow Chunked Response DoS 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.3.1.Final/jboss-logging-3.3.1.Final.pom
+Progress (1): 1.3 kBProgress (1): 3.7 kBProgress (1): 5.9 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.3.1.Final/jboss-logging-3.3.1.Final.pom (5.9 kB at 39 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/15/jboss-parent-15.pom
+Progress (1): 998 BProgress (1): 3.3 kBProgress (1): 5.2 kBProgress (1): 7.0 kBProgress (1): 12 kB Progress (1): 18 kBProgress (1): 25 kBProgress (1): 27 kBProgress (1): 29 kBProgress (1): 32 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/15/jboss-parent-15.pom (32 kB at 733 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.4.1.Final/jboss-logging-3.4.1.Final.pom
+Progress (1): 1.3 kBProgress (1): 3.5 kBProgress (1): 5.0 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.4.1.Final/jboss-logging-3.4.1.Final.pom (5.0 kB at 128 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/wildfly/common/wildfly-common/1.3.0.Final/wildfly-common-1.3.0.Final.pom
+Progress (1): 757 BProgress (1): 2.1 kBProgress (1): 5.1 kBProgress (1): 7.4 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/org/wildfly/common/wildfly-common/1.3.0.Final/wildfly-common-1.3.0.Final.pom (7.4 kB at 158 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/24/jboss-parent-24.pom
+Progress (1): 990 BProgress (1): 3.3 kBProgress (1): 5.0 kBProgress (1): 7.2 kBProgress (1): 9.5 kBProgress (1): 13 kB Progress (1): 23 kBProgress (1): 29 kBProgress (1): 31 kBProgress (1): 34 kBProgress (1): 36 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/org/jboss/jboss-parent/24/jboss-parent-24.pom (36 kB at 877 kB/s)
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ undertow-chunked-dos ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ undertow-chunked-dos ---
+[INFO] skip non existing resourceDirectory /app/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ undertow-chunked-dos ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 1 source file with javac [debug target 17] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ undertow-chunked-dos ---
+[INFO] skip non existing resourceDirectory /app/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ undertow-chunked-dos ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ undertow-chunked-dos ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ undertow-chunked-dos ---
+[INFO] Building jar: /app/target/undertow-chunked-dos.jar
+[INFO] 
+[INFO] --- shade:3.5.0:shade (default) @ undertow-chunked-dos ---
+[INFO] Including io.undertow:undertow-core:jar:2.3.10.Final in the shaded jar.
+[INFO] Including org.jboss.logging:jboss-logging:jar:3.4.3.Final in the shaded jar.
+[INFO] Including org.jboss.threads:jboss-threads:jar:3.5.0.Final in the shaded jar.
+[INFO] Including org.jboss.xnio:xnio-api:jar:3.8.8.Final in the shaded jar.
+[INFO] Including org.wildfly.common:wildfly-common:jar:1.5.4.Final in the shaded jar.
+[INFO] Including org.wildfly.client:wildfly-client-config:jar:1.0.1.Final in the shaded jar.
+[INFO] Including org.jboss.xnio:xnio-nio:jar:3.8.8.Final in the shaded jar.
+[INFO] Including org.slf4j:slf4j-api:jar:1.7.36 in the shaded jar.
+[INFO] Including org.slf4j:slf4j-simple:jar:1.7.36 in the shaded jar.
+[WARNING] jboss-logging-3.4.3.Final.jar, jboss-threads-3.5.0.Final.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/LICENSE.txt
+[WARNING] jboss-logging-3.4.3.Final.jar, jboss-threads-3.5.0.Final.jar, slf4j-api-1.7.36.jar, slf4j-simple-1.7.36.jar, undertow-chunked-dos.jar, undertow-core-2.3.10.Final.jar, wildfly-client-config-1.0.1.Final.jar, wildfly-common-1.5.4.Final.jar, xnio-api-3.8.8.Final.jar, xnio-nio-3.8.8.Final.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/MANIFEST.MF
+[WARNING] maven-shade-plugin has detected that some files are
+[WARNING] present in two or more JARs. When this happens, only one
+[WARNING] single version of the file is copied to the uber jar.
+[WARNING] Usually this is not harmful and you can skip these warnings,
+[WARNING] otherwise try to manually exclude artifacts based on
+[WARNING] mvn dependency:tree -Ddetail=true and the above output.
+[WARNING] See https://maven.apache.org/plugins/maven-shade-plugin/
+[INFO] Replacing original artifact with shaded artifact.
+[INFO] Replacing /app/target/undertow-chunked-dos.jar with /app/target/undertow-chunked-dos-1.0-SNAPSHOT-shaded.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.376 s
+[INFO] Finished at: 2025-11-08T14:30:38Z
+[INFO] ------------------------------------------------------------------------
+=== Build Verification ===
+JAR files created:
+-rw-r--r-- 1 root root 6.7K Nov  8 14:30 /app/target/original-undertow-chunked-dos.jar
+-rw-r--r-- 1 root root 3.5M Nov  8 14:30 /app/target/undertow-chunked-dos.jar
+/bin/sh: 1: [: Illegal number: 6814
+3586762
+JAR size: 6814
+3586762 bytes
+✅ JAR verification passed
+--> b3fab9f4b3fe
+[2/2] STEP 1/13: FROM eclipse-temurin:17-jre
+[2/2] STEP 2/13: WORKDIR /app
+--> 1a511c54c349
+[2/2] STEP 3/13: RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+Get:1 http://ports.ubuntu.com/ubuntu-ports noble InRelease [256 kB]
+Get:2 http://ports.ubuntu.com/ubuntu-ports noble-updates InRelease [126 kB]
+Get:3 http://ports.ubuntu.com/ubuntu-ports noble-backports InRelease [126 kB]
+Get:4 http://ports.ubuntu.com/ubuntu-ports noble-security InRelease [126 kB]
+Get:5 http://ports.ubuntu.com/ubuntu-ports noble/restricted arm64 Packages [113 kB]
+Get:6 http://ports.ubuntu.com/ubuntu-ports noble/multiverse arm64 Packages [274 kB]
+Get:7 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 Packages [1,776 kB]
+Get:8 http://ports.ubuntu.com/ubuntu-ports noble/universe arm64 Packages [19.0 MB]
+Get:9 http://ports.ubuntu.com/ubuntu-ports noble-updates/restricted arm64 Packages [3,867 kB]
+Get:10 http://ports.ubuntu.com/ubuntu-ports noble-updates/multiverse arm64 Packages [34.0 kB]
+Get:11 http://ports.ubuntu.com/ubuntu-ports noble-updates/universe arm64 Packages [1,864 kB]
+Get:12 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 Packages [2,091 kB]
+Get:13 http://ports.ubuntu.com/ubuntu-ports noble-backports/main arm64 Packages [49.4 kB]
+Get:14 http://ports.ubuntu.com/ubuntu-ports noble-backports/universe arm64 Packages [33.9 kB]
+Get:15 http://ports.ubuntu.com/ubuntu-ports noble-security/main arm64 Packages [1,739 kB]
+Get:16 http://ports.ubuntu.com/ubuntu-ports noble-security/multiverse arm64 Packages [34.3 kB]
+Get:17 http://ports.ubuntu.com/ubuntu-ports noble-security/universe arm64 Packages [1,155 kB]
+Get:18 http://ports.ubuntu.com/ubuntu-ports noble-security/restricted arm64 Packages [3,714 kB]
+Fetched 36.4 MB in 3s (13.8 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+wget is already the newest version (1.21.4-1ubuntu4.1).
+0 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.
+--> c1e88ab05aa5
+[2/2] STEP 4/13: RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp &&     mkdir -p /app/resources &&     chown -R vulnapp:vulnapp /app
+--> 135ce6033474
+[2/2] STEP 5/13: COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+--> d8dbd230bedd
+[2/2] STEP 6/13: COPY --from=build --chown=vulnapp:vulnapp /app/keystore.jks /app/keystore.jks
+--> cf9447d378c8
+[2/2] STEP 7/13: ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+--> da53d6e2f8b1
+[2/2] STEP 8/13: ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+--> eea3165798a5
+[2/2] STEP 9/13: USER vulnapp
+--> feba288b571b
+[2/2] STEP 10/13: RUN echo '#!/bin/sh\necho "=== FORGE Vulnerability Research Framework ==="\necho "CVE ID: CVE-2024-5971 (GHSA-xpp6-8r3j-ww43)"\necho "Package: io.undertow:undertow-core 2.3.10.Final"\necho "Vulnerability: Chunked response termination bug (Java 17 + TLSv1.3)"\necho "Port: 8080"\necho "WARNING: This container demonstrates vulnerabilities!"\necho "========================================="\necho\necho "🔍 Container Startup Diagnostics:"\necho "Java version:"\njava -version 2>&1\necho\necho "JAR file info:"\nls -lh /app/app.jar 2>&1\necho\necho "JVM Options: $JAVA_OPTS"\necho\necho "📦 Starting Undertow server on port 8080..."\necho\nexec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh &&     chmod +x /app/entrypoint.sh
+--> 40810ddbc636
+[2/2] STEP 11/13: HEALTHCHECK --interval=30s --timeout=3s --start-period=30s     CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+time="2025-11-08T15:30:47+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> cff90595da7c
+[2/2] STEP 12/13: EXPOSE 8080
+time="2025-11-08T15:30:47+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 8513dd52e25e
+[2/2] STEP 13/13: ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]
+[2/2] COMMIT vulnapp-undertow-chunked-dos:latest
+time="2025-11-08T15:30:47+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> c809ee54cbd6
+Successfully tagged localhost/vulnapp-undertow-chunked-dos:latest
+c809ee54cbd68fb628efa9a90e3d0d38c81e132e8bce737732d65b01c68376e0

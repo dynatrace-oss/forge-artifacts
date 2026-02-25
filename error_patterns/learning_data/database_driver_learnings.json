@@ -1,0 +1,246 @@
+{
+  "learning_source": "manual_testing",
+  "framework": "database_drivers",
+  "packages": [
+    "org.postgresql:postgresql",
+    "mysql:mysql-connector-java"
+  ],
+  "vulnerability_class": "JDBC_DRIVERS",
+  "date_captured": "2025-11-10",
+  "set_number": 24,
+  "cves_analyzed": [
+    "CVE-2024-1597"
+  ],
+  "learnings": [
+    {
+      "learning_id": "db_001",
+      "category": "vulnerability_classification",
+      "title": "JDBC Driver Vulnerabilities are APPLICATION_LEVEL",
+      "description": "SQL injection and other JDBC driver vulnerabilities should be classified as APPLICATION_LEVEL because they are exploited through application database interactions, not through protocol-level operations. Even when the vulnerability is in the driver itself, exploitation requires application-level configuration and API usage.",
+      "rationale": "The vulnerability manifests through application code calling JDBC APIs (PreparedStatement, Connection, etc.) and requires specific application-level configuration (e.g., preferQueryMode=simple for CVE-2024-1597)",
+      "affected_packages": [
+        "org.postgresql:postgresql",
+        "mysql:mysql-connector-java"
+      ],
+      "confidence": "high",
+      "examples": [
+        "CVE-2024-1597: PostgreSQL JDBC SQL injection via preferQueryMode=simple"
+      ]
+    },
+    {
+      "learning_id": "db_002",
+      "category": "code_generation",
+      "title": "JDBC Driver Testing Requires External Database Container",
+      "description": "Testing JDBC driver vulnerabilities requires running an external database container alongside the application. The application container must be configured to connect to the database container using environment variables for database host IP.",
+      "problem": "Initial attempts used localhost, which doesn't work in container environments where each container has its own network namespace",
+      "solution": "Start database container first, get its IP address with 'podman inspect', pass IP to application container via DB_HOST environment variable",
+      "code_example": "podman run -d --name postgres-db -e POSTGRES_USER=testuser -e POSTGRES_PASSWORD=testpass -e POSTGRES_DB=testdb postgres:15-alpine\nDB_IP=$(podman inspect postgres-db --format='{{.NetworkSettings.IPAddress}}')\npodman run -d -e DB_HOST=$DB_IP --name app myapp:latest",
+      "severity": "high",
+      "applicable_to": [
+        "PostgreSQL JDBC",
+        "MySQL Connector",
+        "Oracle JDBC",
+        "Any JDBC driver testing"
+      ],
+      "tags": [
+        "jdbc",
+        "database",
+        "container",
+        "networking"
+      ]
+    },
+    {
+      "learning_id": "db_003",
+      "category": "exploit_development",
+      "title": "PostgreSQL JDBC SQL Injection via Comment Injection",
+      "description": "CVE-2024-1597 exploits PostgreSQL JDBC's simple query mode where parameter values are inlined into SQL strings. When a numeric parameter is negated (e.g., -1), it becomes --1, which starts a SQL comment. A following string parameter can inject SQL by including a newline to break out of the comment.",
+      "exploitation_pattern": {
+        "vulnerable_code": "PreparedStatement stmt = conn.prepareStatement('SELECT -?, ?'); stmt.setInt(1, value); stmt.setString(2, filter);",
+        "attack": "value=-1, filter='\\nUNION SELECT * FROM secrets --'",
+        "result": "SQL becomes: SELECT --1,'\\nUNION SELECT * FROM secrets --' (injection after newline)"
+      },
+      "requirements": [
+        "preferQueryMode=simple must be set (non-default)",
+        "Numeric parameter preceded by minus operator",
+        "String parameter on same line after numeric parameter",
+        "Both parameters user-controlled",
+        "String parameter contains newline"
+      ],
+      "indicators": [
+        "Query behavior changes (different column count)",
+        "SQL syntax errors reveal injection point",
+        "Additional data extracted via UNION",
+        "Server-side errors indicate SQL execution"
+      ],
+      "severity": "critical",
+      "cvss_score": 10.0,
+      "affected_versions": "42.0.0 - 42.5.4, 42.6.0, 42.7.0-42.7.1",
+      "fixed_in": "42.5.5, 42.6.1, 42.7.2",
+      "tags": [
+        "sql_injection",
+        "postgresql",
+        "jdbc",
+        "comment_injection",
+        "parameter_inlining"
+      ]
+    },
+    {
+      "learning_id": "db_004",
+      "category": "validation_scoring",
+      "title": "JDBC SQL Injection Scoring Pattern",
+      "description": "For JDBC SQL injection vulnerabilities, high validation scores (0.9-0.95) are appropriate when query behavior changes are demonstrated, even if full data extraction (UNION SELECT) fails due to SQL syntax constraints. The key indicator is that user input affects SQL execution.",
+      "scoring_criteria": {
+        "0.95": "Query behavior successfully altered + SQL errors confirm injection point + multiple attack patterns work",
+        "0.85": "Query behavior altered + SQL errors OR multiple patterns work",
+        "0.7": "SQL errors reveal injection point but no behavior change",
+        "0.5": "Vulnerable configuration confirmed but no exploitation"
+      },
+      "rationale": "SQL injection is confirmed when user input changes query behavior, regardless of whether sensitive data is extracted. The vulnerability exists and is exploitable even if the specific UNION payload has syntax issues.",
+      "applicable_to": [
+        "SQL injection vulnerabilities",
+        "JDBC driver vulnerabilities",
+        "Database query manipulation"
+      ],
+      "tags": [
+        "validation",
+        "scoring",
+        "sql_injection",
+        "metrics"
+      ]
+    },
+    {
+      "learning_id": "db_005",
+      "category": "code_generation",
+      "title": "Spring Boot DataSource Configuration for JDBC Testing",
+      "description": "When testing JDBC driver vulnerabilities in Spring Boot, exclude DataSourceAutoConfiguration and provide a custom DataSource @Bean with vulnerable driver configuration. This ensures the application uses the specific vulnerable version and configuration.",
+      "code_pattern": "@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})\npublic class VulnApplication {\n    @Bean\n    public DataSource dataSource() {\n        return DataSourceBuilder.create()\n            .driverClassName(\"org.postgresql.Driver\")\n            .url(\"jdbc:postgresql://host:5432/db?vulnerableConfig=true\")\n            .build();\n    }\n}",
+      "rationale": "Auto-configuration may use different driver versions or default configurations that aren't vulnerable. Manual configuration ensures test accuracy.",
+      "severity": "medium",
+      "applicable_to": [
+        "Spring Boot JDBC testing",
+        "Database driver vulnerability testing"
+      ],
+      "tags": [
+        "spring_boot",
+        "datasource",
+        "jdbc",
+        "configuration"
+      ]
+    },
+    {
+      "learning_id": "db_006",
+      "category": "troubleshooting",
+      "title": "Database Container Networking in Podman",
+      "description": "Podman containers on the same host can communicate using container IP addresses. Get the database container IP with 'podman inspect' and pass it to the application container. Alternatively, use podman-compose or Kubernetes pods for automatic service discovery.",
+      "commands": {
+        "get_container_ip": "podman inspect container_name --format='{{.NetworkSettings.IPAddress}}'",
+        "run_with_env": "podman run -e DB_HOST=10.88.0.230 myapp",
+        "alternative": "Use podman pod or podman-compose for automatic networking"
+      },
+      "common_errors": [
+        "Connection refused to localhost:5432 - localhost in container refers to container itself, not host",
+        "Unknown host - using container name without DNS resolution"
+      ],
+      "severity": "medium",
+      "tags": [
+        "podman",
+        "networking",
+        "containers",
+        "troubleshooting"
+      ]
+    },
+    {
+      "learning_id": "db_007",
+      "category": "best_practices",
+      "title": "JDBC Vulnerability Testing Best Practices",
+      "description": "Best practices for testing JDBC driver vulnerabilities to ensure accurate and reproducible results.",
+      "practices": [
+        {
+          "practice": "Use specific vulnerable versions",
+          "reason": "Ensures the exact vulnerability is tested, not a patched version"
+        },
+        {
+          "practice": "Pin driver version explicitly in POM",
+          "reason": "Spring Boot parent may override with safe version"
+        },
+        {
+          "practice": "Test multiple injection patterns",
+          "reason": "Confirms vulnerability is not a false positive from single test"
+        },
+        {
+          "practice": "Capture SQL error messages",
+          "reason": "Error messages often reveal injection worked even if data extraction fails"
+        },
+        {
+          "practice": "Test both success and failure scenarios",
+          "reason": "Validates exploit is actually exploiting the vulnerability, not a different issue"
+        },
+        {
+          "practice": "Initialize database with test data",
+          "reason": "Allows verification of data extraction and manipulation"
+        }
+      ],
+      "tags": [
+        "best_practices",
+        "jdbc",
+        "testing",
+        "validation"
+      ]
+    },
+    {
+      "learning_id": "db_008",
+      "category": "exploit_development",
+      "title": "H2 Database CREATE ALIAS RCE Requires JDK for javac",
+      "description": "CVE-2018-10054: H2's CREATE ALIAS with Java source code uses the JDK compiler (javac) to compile user-supplied code. This requires the JDK (not JRE) in the runtime image. Use eclipse-temurin:11-jdk instead of eclipse-temurin:11-jre.",
+      "problem": "CREATE ALIAS fails with 'Cannot run program javac: No such file or directory' when using JRE-only runtime image",
+      "solution": "Use JDK image (eclipse-temurin:11-jdk) in Containerfile runtime stage instead of JRE (eclipse-temurin:11-jre). The javac compiler is required for H2 to compile Java source code in $$ blocks.",
+      "code_example": "FROM eclipse-temurin:11-jdk\n# NOT: FROM eclipse-temurin:11-jre",
+      "severity": "critical",
+      "applicable_to": ["com.h2database:h2 < 2.0"],
+      "tags": ["h2", "create-alias", "javac", "jdk", "rce"]
+    },
+    {
+      "learning_id": "db_009",
+      "category": "exploit_development",
+      "title": "H2 CREATE ALIAS Runtime.exec() Does Not Use Shell",
+      "description": "Runtime.getRuntime().exec(cmd) does NOT use a shell. Shell operators like >, |, && do not work. For file writes, create a separate WRITEFILE alias using java.io.FileWriter instead of shell redirection.",
+      "problem": "CALL SHELLEXEC('echo data > /tmp/file.txt') fails because > is not interpreted as shell redirection",
+      "solution": "Create a Java IO based alias: CREATE ALIAS WRITEFILE AS $$ void writefile(String path, String content) throws java.io.IOException { java.io.FileWriter fw = new java.io.FileWriter(path); fw.write(content); fw.close(); }$$",
+      "severity": "medium",
+      "applicable_to": ["Java Runtime.exec() based exploits"],
+      "tags": ["h2", "runtime-exec", "shell-redirect", "file-write"]
+    },
+    {
+      "learning_id": "db_010",
+      "category": "code_generation",
+      "title": "H2 Embedded Database Testing Does NOT Need External Container",
+      "description": "Unlike PostgreSQL/MySQL JDBC driver testing, H2 is an embedded in-memory database. No external database container is needed. Use Spring Boot with spring-boot-starter-jdbc and H2 dependency. Configure spring.datasource.url=jdbc:h2:mem:testdb.",
+      "problem": "Previous database learnings focus on external container networking, but H2 runs in-process",
+      "solution": "Simple Spring Boot app with H2 dependency. Enable H2 console for additional attack surface. SQL endpoint accepts and executes arbitrary SQL against the embedded database.",
+      "severity": "medium",
+      "applicable_to": ["com.h2database:h2"],
+      "tags": ["h2", "embedded", "spring-boot", "no-external-container"]
+    }
+  ],
+  "summary": {
+    "total_learnings": 10,
+    "categories": {
+      "vulnerability_classification": 1,
+      "code_generation": 3,
+      "exploit_development": 3,
+      "validation_scoring": 1,
+      "troubleshooting": 1,
+      "best_practices": 1
+    },
+    "key_insights": [
+      "JDBC vulnerabilities are APPLICATION_LEVEL despite being in driver code",
+      "Database testing requires separate database container with proper networking",
+      "PostgreSQL JDBC SQL injection exploits comment injection via negated parameters",
+      "SQL errors and query behavior changes are strong indicators of successful exploitation",
+      "Spring Boot DataSource must be manually configured for accurate testing",
+      "H2 CREATE ALIAS requires JDK (javac) not JRE in runtime container",
+      "H2 is embedded - no external database container needed unlike PostgreSQL/MySQL",
+      "Runtime.exec() does not use shell - use Java IO for file write exploits"
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "blueprint_id": "31e081c2-ff8e-4ea2-af29-480daf136d4e",
+  "name": "Spring WebMVC CSRF via CORS Preflight Requests",
+  "description": "CSRF vulnerability in Spring Framework where CORS preflight requests can be used to perform cross-origin state-changing requests on non-authenticated endpoints. Chrome browsers send TLS client certificates in CORS preflight requests in violation of spec, enabling CSRF attacks via certificate authentication contexts.",
+  "package_name": "org.springframework:spring-webmvc",
+  "package_version": "5.2.2.RELEASE",
+  "cve_ids": ["CVE-2020-5397"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-05T13:00:00",
+  "tags": ["csrf", "cors", "cross-origin", "spring", "webmvc", "preflight"],
+  "metadata": {
+    "ghsa_id": "GHSA-7pm4-g2qj-j85x",
+    "cwe_ids": ["CWE-352"],
+    "vulnerability_type": "Cross-Site Request Forgery (CSRF)",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2020-5397",
+      "summary": "Spring Framework CSRF Attack via CORS Preflight Requests with Spring MVC or Spring WebFlux",
+      "details": "Spring Framework, versions 5.2.x prior to 5.2.3 are vulnerable to CSRF attacks through CORS preflight requests that target Spring MVC (spring-webmvc module) or Spring WebFlux (spring-webflux module) endpoints. Only non-authenticated endpoints are vulnerable because preflight requests should not include credentials and therefore requests should fail authentication. However a notable exception to this are Chrome based browsers when using client certificates for authentication since Chrome sends TLS client certificates in CORS preflight requests in violation of spec requirements. No HTTP body can be sent or received as a result of this attack.",
+      "published": "2020-01-17T19:15:14.727Z",
+      "modified": "2025-11-19T17:34:20.887912Z",
+      "affected_versions": "[5.2.0, 5.2.3)",
+      "fixed_versions": "5.2.3.RELEASE",
+      "severity": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "cvss_score": 5.3
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/spring-projects/spring-framework/commit/0ddc62e87f9e0c9fb664ba085bcdf7ca61e697dd",
+      "advisory_url": "https://spring.io/security/cve-2020-5397/"
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.web.servlet.config.annotation.CorsRegistry;\nimport org.springframework.web.servlet.config.annotation.WebMvcConfigurer;\n\n/**\n * Spring Boot application demonstrating CVE-2020-5397\n * CSRF via CORS Preflight Requests\n */\n@SpringBootApplication\npublic class VulnApplication {\n\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n        System.out.println(\"[VULN] Spring WebMVC CSRF Demo Started\");\n        System.out.println(\"[VULN] Package: spring-webmvc 5.2.2.RELEASE\");\n        System.out.println(\"[VULN] CVE-2020-5397: CSRF via CORS Preflight Requests\");\n        System.out.println(\"[VULN] WARNING: CORS is globally enabled with permissive settings!\");\n        System.out.println(\"[VULN] Endpoints:\");\n        System.out.println(\"[VULN]   GET  / - Health check\");\n        System.out.println(\"[VULN]   GET  /api/health - API health\");\n        System.out.println(\"[VULN]   GET  /api/action - State-changing action via GET (VULNERABLE)\");\n        System.out.println(\"[VULN]   POST /api/update - State-changing update endpoint\");\n        System.out.println(\"[VULN]   OPTIONS /* - CORS preflight handler\");\n    }\n\n    /**\n     * VULNERABLE: Global CORS configuration allowing all origins\n     * CVE-2020-5397: Enables CSRF via CORS preflight requests\n     */\n    @Bean\n    public WebMvcConfigurer corsConfigurer() {\n        return new WebMvcConfigurer() {\n            @Override\n            public void addCorsMappings(CorsRegistry registry) {\n                // VULNERABLE CONFIGURATION!\n                // Allow all origins for CORS - enables cross-origin requests\n                registry.addMapping(\"/**\")\n                    .allowedOrigins(\"*\")\n                    .allowedMethods(\"GET\", \"POST\", \"PUT\", \"DELETE\", \"OPTIONS\")\n                    .allowedHeaders(\"*\")\n                    .maxAge(3600);\n                System.out.println(\"[VULN] WARNING: CORS configured to allow ALL origins - vulnerable to CVE-2020-5397\");\n            }\n        };\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.http.HttpHeaders;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport java.util.HashMap;\nimport java.util.Map;\n\n/**\n * Controller exposing CVE-2020-5397 vulnerability\n * State-changing endpoints accessible via CORS preflight\n */\n@RestController\npublic class VulnerableController {\n\n    // Simulated state that can be modified\n    private static final AtomicInteger actionCounter = new AtomicInteger(0);\n    private static final Map<String, String> settings = new HashMap<>();\n    \n    static {\n        settings.put(\"notification\", \"enabled\");\n        settings.put(\"theme\", \"light\");\n        settings.put(\"language\", \"en\");\n    }\n\n    @GetMapping(\"/\")\n    public ResponseEntity<String> health() {\n        return ResponseEntity.ok(\"Spring WebMVC CSRF Demo - CVE-2020-5397 - CORS Enabled\");\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, Object>> apiHealth() {\n        Map<String, Object> health = new HashMap<>();\n        health.put(\"status\", \"healthy\");\n        health.put(\"cve\", \"CVE-2020-5397\");\n        health.put(\"vulnerable\", true);\n        health.put(\"config\", \"CORS globally enabled with allowedOrigins=*\");\n        health.put(\"actionCount\", actionCounter.get());\n        return ResponseEntity.ok(health);\n    }\n\n    /**\n     * VULNERABLE: State-changing action via GET request\n     * This endpoint can be triggered via CORS preflight + GET combination\n     * In CVE-2020-5397, Chrome sends TLS client certs in preflight,\n     * allowing authenticated CSRF on non-authenticated endpoints\n     */\n    @GetMapping(\"/api/action\")\n    @CrossOrigin(origins = \"*\")\n    public ResponseEntity<Map<String, Object>> performAction(\n            @RequestParam(value = \"type\", defaultValue = \"default\") String type,\n            @RequestHeader(value = \"Origin\", required = false) String origin,\n            @RequestHeader(value = \"X-Custom-Header\", required = false) String customHeader) {\n        \n        System.out.println(\"[VULN] Action endpoint called\");\n        System.out.println(\"[VULN] Origin header: \" + origin);\n        System.out.println(\"[VULN] Custom header: \" + customHeader);\n        \n        // Perform state-changing action (simulate side effect)\n        int count = actionCounter.incrementAndGet();\n        \n        Map<String, Object> result = new HashMap<>();\n        result.put(\"success\", true);\n        result.put(\"actionPerformed\", true);\n        result.put(\"actionType\", type);\n        result.put(\"totalActions\", count);\n        result.put(\"origin\", origin);\n        result.put(\"message\", \"Action performed successfully - this demonstrates CVE-2020-5397\");\n        result.put(\"warning\", \"This action was triggered cross-origin without proper CSRF protection\");\n        \n        if (origin != null && !origin.isEmpty()) {\n            result.put(\"csrfVulnerable\", true);\n            result.put(\"attackVector\", \"Cross-origin request from: \" + origin);\n        }\n        \n        return ResponseEntity.ok(result);\n    }\n\n    /**\n     * VULNERABLE: Settings update via CORS preflight + POST\n     */\n    @PostMapping(\"/api/update\")\n    @CrossOrigin(origins = \"*\")\n    public ResponseEntity<Map<String, Object>> updateSettings(\n            @RequestParam(value = \"key\", required = false) String key,\n            @RequestParam(value = \"value\", required = false) String value,\n            @RequestHeader(value = \"Origin\", required = false) String origin) {\n        \n        System.out.println(\"[VULN] Update endpoint called\");\n        System.out.println(\"[VULN] Origin: \" + origin);\n        System.out.println(\"[VULN] Key: \" + key + \", Value: \" + value);\n        \n        Map<String, Object> result = new HashMap<>();\n        \n        if (key != null && value != null) {\n            String oldValue = settings.put(key, value);\n            result.put(\"success\", true);\n            result.put(\"key\", key);\n            result.put(\"oldValue\", oldValue);\n            result.put(\"newValue\", value);\n            result.put(\"message\", \"Setting updated - CVE-2020-5397 allows this via CORS\");\n        } else {\n            result.put(\"success\", false);\n            result.put(\"message\", \"Missing key or value parameter\");\n        }\n        \n        result.put(\"currentSettings\", new HashMap<>(settings));\n        result.put(\"origin\", origin);\n        \n        return ResponseEntity.ok(result);\n    }\n\n    /**\n     * Explicit OPTIONS handler to show preflight handling\n     */\n    @RequestMapping(value = \"/**\", method = RequestMethod.OPTIONS)\n    public ResponseEntity<String> handleOptions(\n            @RequestHeader(value = \"Origin\", required = false) String origin,\n            @RequestHeader(value = \"Access-Control-Request-Method\", required = false) String requestMethod,\n            @RequestHeader(value = \"Access-Control-Request-Headers\", required = false) String requestHeaders) {\n        \n        System.out.println(\"[VULN] CORS Preflight received!\");\n        System.out.println(\"[VULN] Origin: \" + origin);\n        System.out.println(\"[VULN] Requested Method: \" + requestMethod);\n        System.out.println(\"[VULN] Requested Headers: \" + requestHeaders);\n        \n        HttpHeaders headers = new HttpHeaders();\n        headers.add(\"Access-Control-Allow-Origin\", \"*\");\n        headers.add(\"Access-Control-Allow-Methods\", \"GET, POST, PUT, DELETE, OPTIONS\");\n        headers.add(\"Access-Control-Allow-Headers\", \"*\");\n        headers.add(\"Access-Control-Max-Age\", \"3600\");\n        \n        return ResponseEntity.ok()\n            .headers(headers)\n            .body(\"CORS Preflight OK - CVE-2020-5397 Vulnerable\");\n    }\n\n    /**\n     * Get current state to verify CSRF effects\n     */\n    @GetMapping(\"/api/state\")\n    public ResponseEntity<Map<String, Object>> getState() {\n        Map<String, Object> state = new HashMap<>();\n        state.put(\"actionCounter\", actionCounter.get());\n        state.put(\"settings\", new HashMap<>(settings));\n        state.put(\"message\", \"Use this endpoint to verify state changes from CSRF attacks\");\n        return ResponseEntity.ok(state);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["text/plain"],
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/api/action",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "State-changing action via GET - CVE-2020-5397 vulnerable"
+    },
+    {
+      "path": "/api/update",
+      "method": "POST",
+      "consumes": ["application/x-www-form-urlencoded"],
+      "produces": ["application/json"],
+      "description": "Settings update via POST - CVE-2020-5397 vulnerable"
+    },
+    {
+      "path": "/api/state",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Get current state to verify CSRF effects"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

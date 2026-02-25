@@ -1,0 +1,29 @@
+{
+  "learnings": [
+    {
+      "learning_id": "xmlsec-infinite-loop-dos-20260209",
+      "category": "exploit_failure",
+      "title": "Apache Santuario xmlsec UnsyncByteArrayOutputStream infinite loop requires ~512MB data",
+      "description": "CVE-2013-5823: expandSize() uses <<2 (quadruple) buffer growth. Starting at 8192, after 9 quadruplings the int overflows to negative: 8192->32768->...->536870912->OVERFLOW. The while(newPos > newSize) loop never terminates because newSize is now negative.",
+      "problem": "Need ~512MB of data to trigger the overflow, which is impractical to send over HTTP",
+      "solution": "Use a server-side test endpoint that creates UnsyncByteArrayOutputStream internally and writes 64MB chunks in a background thread with timeout detection. 8 chunks (~512MB) triggers the overflow. Use -Xmx1g for the JVM heap. Thread timeout proves the infinite loop.",
+      "code_example": "ExecutorService exec = Executors.newSingleThreadExecutor();\nFuture<?> f = exec.submit(() -> {\n    UnsyncByteArrayOutputStream baos = new UnsyncByteArrayOutputStream();\n    byte[] chunk = new byte[64*1024*1024];\n    for (int i = 0; i < 12; i++) baos.write(chunk);\n});\ntry { f.get(8, TimeUnit.SECONDS); } catch (TimeoutException e) { /* VULNERABLE */ }",
+      "severity": "high",
+      "applicable_versions": ["org.apache.santuario:xmlsec [1.4.0,1.4.8)", "org.apache.santuario:xmlsec [1.5.0,1.5.3)"],
+      "related_cves": ["CVE-2013-5823"],
+      "tags": ["xmlsec", "infinite-loop", "integer-overflow", "dos", "UnsyncByteArrayOutputStream"]
+    },
+    {
+      "learning_id": "xmlsec-init-required-20260209",
+      "category": "runtime_error",
+      "title": "Apache Santuario requires Init.init() before use",
+      "description": "org.apache.xml.security.Init.init() must be called before using any xmlsec classes. Without it, XML Signature operations will fail. Call it in main() before SpringApplication.run().",
+      "problem": "Potential runtime errors without initialization",
+      "solution": "Add org.apache.xml.security.Init.init() in main() method.",
+      "severity": "medium",
+      "applicable_versions": ["org.apache.santuario:xmlsec all versions"],
+      "related_cves": ["CVE-2013-5823"],
+      "tags": ["xmlsec", "initialization", "configuration"]
+    }
+  ]
+}

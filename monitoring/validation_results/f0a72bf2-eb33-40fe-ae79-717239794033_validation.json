@@ -1,0 +1,38 @@
+{
+  "blueprint_id": "f0a72bf2-eb33-40fe-ae79-717239794033",
+  "cve_id": "CVE-2016-9879",
+  "validation_timestamp": "2026-02-07T17:30:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "exploit_script": "CVE-2016-9879_exploit.py",
+  "container_name": "vulnapp-cve-2016-9879",
+  "port": 8291,
+  "test_results": {
+    "total_tests": 8,
+    "passed": 7,
+    "failed": 1,
+    "tests": [
+      {"name": "health", "result": "PASS", "details": "Application healthy on port 8291"},
+      {"name": "admin_blocked_unauth", "result": "PASS", "details": "/admin/secret returns 401 without authentication"},
+      {"name": "admin_blocked_user", "result": "PASS", "details": "/admin/secret returns 403 for USER role"},
+      {"name": "admin_accessible_admin", "result": "PASS", "details": "/admin/secret accessible with ADMIN role (HTTP 200)"},
+      {"name": "encoded_slash_accepted", "result": "PASS", "details": "Request with %2f in path parameter accepted by firewall (HTTP 200)"},
+      {"name": "path_traversal", "result": "FAIL", "details": "Direct path traversal not achieved on Tomcat (Tomcat strips path params before Spring Security)"},
+      {"name": "no_encoded_slash_check", "result": "PASS", "details": "3/3 encoded slash variants (%2f, %2F, param%2fvalue) all accepted - DefaultHttpFirewall has NO encoded slash validation"},
+      {"name": "semicolon_stripping", "result": "PASS", "details": "Path parameters (semicolons) correctly stripped by firewall"}
+    ]
+  },
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_confirmed": true,
+    "mechanism": "DefaultHttpFirewall.getFirewalledRequest() in Spring Security 4.1.3 does not call containsInvalidUrlEncodedSlash() because that method does not exist yet (added in 4.1.4 fix). All requests with %2f/%2F in the URI are accepted without rejection. On Tomcat, direct exploitation is mitigated because Tomcat itself strips path parameters before Spring Security processes them. However on WebSphere 8.5 (documented in the CVE), /a/b;%2f1/c becomes /a/b/1/c, bypassing security constraints for /a/b/c. The core vulnerability (missing encoded slash check) is confirmed.",
+    "impact": "On affected servlet containers (WebSphere), attackers can bypass path-based security constraints using URL-encoded slashes in path parameters",
+    "prerequisites": "Spring Security 4.1.3 or earlier with DefaultHttpFirewall, affected servlet container (WebSphere) for full exploitation"
+  },
+  "vulnerable_functions_coverage": {
+    "org.springframework.security.web.firewall.DefaultHttpFirewall.getFirewalledRequest": {
+      "covered": true,
+      "evidence": "getFirewalledRequest() processes all requests but does NOT check for encoded slashes (%2f/%2F). All 3 encoded slash test variants passed through the firewall without rejection. The fix adds containsInvalidUrlEncodedSlash() check that rejects such requests with RequestRejectedException."
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "blueprint_id": "fda692f2-6b61-407d-9be1-5f1ce1fba3ad",
+  "name": "Undertow Chunked Response DoS (Java 17 TLSv1.3)",
+  "description": "Denial of Service vulnerability in Undertow where chunked response hangs after body is flushed. Response headers and body are sent but Undertow does not send the expected 0\\r\\n termination of the chunked response, causing the client to continue waiting. This results in uncontrolled resource consumption. Occurs only with Java 17 and TLSv1.3.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.10.Final",
+  "cve_ids": [
+    "CVE-2024-5971",
+    "GHSA-xpp6-8r3j-ww43"
+  ],
+  "author": "System",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "undertow",
+    "denial-of-service",
+    "chunked-encoding",
+    "resource-exhaustion",
+    "CWE-674",
+    "java17",
+    "tlsv1.3"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "undertow-standalone",
+      "vulnerability_classification": "FRAMEWORK_INTERNAL"
+    },
+    "osv_data": {
+      "id": "GHSA-xpp6-8r3j-ww43",
+      "summary": "Undertow Denial of Service vulnerability",
+      "details": "A vulnerability was found in Undertow, where the chunked response hangs after the body was flushed. The response headers and body were sent but the client would continue waiting as Undertow does not send the expected `0\\r\\n` termination of the chunked response. This results in uncontrolled resource consumption, leaving the server side to a denial of service attack. This happens only with Java 17 TLSv1.3 scenarios.",
+      "affected_versions": "2.3.0.Alpha1 to 2.3.14.Final, 0 to 2.2.33.Final",
+      "fixed_versions": "2.3.15.Final, 2.2.34.Final"
+    },
+    "enhanced_metadata": {
+      "framework_type": "undertow-standalone",
+      "requires_protocol_server": false,
+      "requires_http2": false,
+      "requires_java17": true,
+      "requires_tlsv13": true,
+      "exploitation_approach": "Send chunked-encoded requests and observe hanging connections"
+    }
+  },
+  "code_snippets": {
+    "VulnerableChunkedServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.util.Headers;\nimport io.undertow.util.HttpString;\n\nimport java.io.IOException;\nimport java.nio.ByteBuffer;\nimport java.util.concurrent.atomic.AtomicInteger;\n\n/**\n * Vulnerable Undertow server demonstrating chunked response termination bug\n * CVE-2024-5971: Chunked response hangs after body flush (Java 17 + TLSv1.3)\n */\npublic class VulnerableChunkedServer {\n\n    private static final AtomicInteger requestCounter = new AtomicInteger(0);\n\n    public static void main(String[] args) {\n        int port = Integer.parseInt(System.getenv().getOrDefault(\"PORT\", \"8080\"));\n\n        System.out.println(\"Starting Undertow server with chunked encoding...\");\n        System.out.println(\"CVE-2024-5971: Chunked response termination bug (Java 17 + TLSv1.3)\");\n        System.out.println(\"Port: \" + port);\n        System.out.println(\"Java version: \" + System.getProperty(\"java.version\"));\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(port, \"0.0.0.0\")\n                .setHandler(exchange -> {\n                    int count = requestCounter.incrementAndGet();\n                    String path = exchange.getRelativePath();\n\n                    if (path.equals(\"/\") || path.equals(\"/health\")) {\n                        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                        exchange.getResponseSender().send(\"OK - Request #\" + count);\n                    } else if (path.equals(\"/vulnerable\")) {\n                        handleVulnerableChunkedResponse(exchange, count);\n                    } else if (path.equals(\"/api/health\")) {\n                        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n                        exchange.getResponseSender().send(\"{\\\"status\\\":\\\"healthy\\\",\\\"requests\\\":\" + count + \"}\");\n                    } else if (path.equals(\"/stats\")) {\n                        handleStats(exchange, count);\n                    } else {\n                        exchange.setStatusCode(404);\n                        exchange.getResponseSender().send(\"Not Found\");\n                    }\n                })\n                .build();\n\n        server.start();\n        System.out.println(\"Server started on port \" + port);\n        System.out.println(\"Endpoints:\");\n        System.out.println(\"  GET  /              - Health check\");\n        System.out.println(\"  GET  /vulnerable    - Trigger chunked response bug\");\n        System.out.println(\"  POST /vulnerable    - Trigger chunked response bug\");\n        System.out.println(\"  GET  /stats         - Connection statistics\");\n        System.out.println(\"  GET  /api/health    - JSON health check\");\n    }\n\n    private static void handleVulnerableChunkedResponse(HttpServerExchange exchange, int count) {\n        // Enable chunked transfer encoding\n        exchange.getResponseHeaders().put(Headers.TRANSFER_ENCODING, \"chunked\");\n        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n\n        // Send response in chunks\n        try {\n            // Chunk 1\n            String chunk1 = \"Request #\" + count + \" - Processing chunked response...\\n\";\n            exchange.getResponseSender().send(chunk1);\n\n            // Chunk 2\n            String chunk2 = \"This is a chunked response that will hang...\\n\";\n            exchange.getResponseSender().send(chunk2);\n\n            // Chunk 3\n            String chunk3 = \"The chunked response terminator (0\\\\r\\\\n) will not be sent properly.\\n\";\n            exchange.getResponseSender().send(chunk3);\n\n            // At this point, with Java 17 + TLSv1.3, the 0\\r\\n terminator is not sent\n            // causing the client to hang waiting for more data\n\n        } catch (Exception e) {\n            System.err.println(\"Error handling chunked response: \" + e.getMessage());\n        }\n    }\n\n    private static void handleStats(HttpServerExchange exchange, int count) {\n        Runtime runtime = Runtime.getRuntime();\n        long usedMemory = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024;\n        long maxMemory = runtime.maxMemory() / 1024 / 1024;\n\n        String stats = String.format(\n            \"Server Statistics:\\n\" +\n            \"Requests: %d\\n\" +\n            \"Memory Used: %d MB\\n\" +\n            \"Memory Max: %d MB\\n\" +\n            \"Java Version: %s\\n\" +\n            \"Active Threads: %d\",\n            count, usedMemory, maxMemory,\n            System.getProperty(\"java.version\"),\n            Thread.activeCount()\n        );\n\n        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n        exchange.getResponseSender().send(stats);\n    }\n}\n"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable chunked response endpoint that triggers incomplete termination"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Vulnerable chunked response endpoint (POST variant)"
+    },
+    {
+      "path": "/stats",
+      "method": "GET",
+      "description": "Server statistics endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "JSON health check endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

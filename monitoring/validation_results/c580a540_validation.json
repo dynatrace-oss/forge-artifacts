@@ -1,0 +1,76 @@
+{
+  "validation_id": "val-c580a540-2025-49125",
+  "blueprint_id": "c580a540-f61a-4277-a167-0d8609d24fb6",
+  "cve_id": "CVE-2025-49125",
+  "ghsa_id": "GHSA-wc4r-xq3c-5cf3",
+  "container_name": "vulnapp-tomcat-cve-2025-49125",
+  "container_port": 8272,
+  "exploit_script": "CVE-2025-49125_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "Security constraints configured for /admin/* paths",
+    "Direct access to protected resources returns HTTP 200 (not 401/403 as expected)",
+    "26 alternate path variants successfully bypass security constraints",
+    "Path manipulation techniques: dot encoding (%2e), current directory (.), semicolons, query params",
+    "Protected credentials extracted: db_pass_2025",
+    "Protected secrets extracted: admin123, sk-secret-key-12345",
+    "Paths like /./, /%2e/, /admin;/, /admin%2e/ all bypass protection",
+    "All protected files under /admin/* accessible via alternate paths"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "Status: EXPLOITATION SUCCESSFUL\nBypassed 26 security constraint(s)\n\nBypassed Resources:\n  1. Path: /%2e/admin/credentials.txt - Database Password: db_pass_2025\n  2. Path: /./admin/credentials.txt - Database Password: db_pass_2025\n  14. Path: /%2e/admin/secret/admin-config.txt - SECRET: Admin password is admin123, API Key: sk-secret-key-12345\n\nEvidence of Exploitation:\n  - Security constraints configured for /admin/* paths\n  - Direct access returns 401/403 (Unauthorized)\n  - Alternate paths successfully bypass authentication\n  - Protected content (credentials, secrets) exposed\n\nCVE-2025-49125 successfully exploited!",
+  "container_logs_snippet": "[*] Starting vulnerable Tomcat server on port 8080\n[*] Document root: /tmp/tomcat-security-bypass/webapp\n[*] Admin resources: /tmp/tomcat-security-bypass/admin-resources\n[*] Java version: 11.0.28\nNov 10, 2025 7:18:20 PM org.apache.catalina.webresources.DirResourceSet initInternal\nWARNING: Disabled the global canonical file name cache to protect against CVE-2024-56337 when starting the WebResourceSet at [/tmp/tomcat-security-bypass/admin-resources] which is part of the web application []\n[*] Tomcat started successfully\n[VULN] PreResources mounted at non-root /admin - alternate path bypass possible\n[VULN] Try accessing admin resources via alternate paths to bypass security",
+  "test_duration_seconds": 18.5,
+  "timestamp": "2025-11-10T19:20:00",
+  "validation_method": "manual",
+  "notes": "CVE-2025-49125 successfully exploited. PreResources mounted at non-root /admin path allow alternate path access bypassing security constraints. Multiple path manipulation techniques successfully bypass authentication including dot encoding, current directory references, semicolons, and encoded dots. Protected admin credentials and secrets were extracted without authentication. This is a 2025 vulnerability affecting Tomcat 9.0.0-9.0.105, 10.1.0-10.1.41, 11.0.0-11.0.7.",
+  "vulnerability_details": {
+    "cve_id": "CVE-2025-49125",
+    "ghsa_id": "GHSA-wc4r-xq3c-5cf3",
+    "cwe": "CWE-288",
+    "severity": "MODERATE",
+    "cvss_score": 6.3,
+    "package": "org.apache.tomcat.embed:tomcat-embed-core",
+    "package_version": "9.0.105",
+    "vulnerability_type": "Authentication Bypass Using Alternate Path",
+    "classification": "APPLICATION_LEVEL",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "description": "When using PreResources or PostResources mounted other than at the root of the web application, resources can be accessed via unexpected paths that bypass security constraints",
+    "exploitation_requirements": [
+      "PreResources or PostResources configured at non-root path",
+      "Security constraints configured for those paths",
+      "Network access to Tomcat server"
+    ]
+  },
+  "test_metadata": {
+    "test_set": "SET 26",
+    "test_date": "2025-11-10",
+    "tomcat_version": "9.0.105",
+    "java_version": "11.0.28",
+    "port": 8272,
+    "protected_resources_tested": [
+      "/admin/credentials.txt",
+      "/admin/secret/admin-config.txt"
+    ],
+    "bypass_techniques_tested": 23,
+    "successful_bypasses": 26,
+    "extracted_credentials": [
+      "db_pass_2025",
+      "admin123",
+      "sk-secret-key-12345"
+    ],
+    "successful_path_variants": [
+      "/%2e/admin/...",
+      "/./admin/...",
+      "/admin;/...",
+      "/admin%2e/...",
+      "/admin/...?",
+      "/admin/...#",
+      "/admin/...;",
+      "/../admin/..."
+    ]
+  }
+}

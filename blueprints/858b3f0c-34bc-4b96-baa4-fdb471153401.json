@@ -1,0 +1,81 @@
+{
+  "blueprint_id": "858b3f0c-34bc-4b96-baa4-fdb471153401",
+  "name": "Apache CXF DoS via File Logging Memory Exhaustion",
+  "description": "Demonstrates CVE-2025-48795: Apache CXF vulnerability where large stream-based messages stored as temporary files are read entirely into memory and logged, causing out-of-memory denial of service. The vulnerability affects the DelayedCachedOutputStreamCleaner class which calls toString() on CachedOutputStream objects during cleanup, loading entire file contents into heap memory.",
+  "package_name": "org.apache.cxf:cxf-core",
+  "package_version": "3.5.10",
+  "cve_ids": ["CVE-2025-48795"],
+  "ghsa_ids": ["GHSA-36wv-v2qp-v4g4"],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00Z",
+  "tags": ["denial-of-service", "memory-exhaustion", "apache-cxf", "resource-exhaustion", "application-level"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "servlet_container": "tomcat"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "requires_custom_config": true,
+      "cwe_ids": ["CWE-400"],
+      "attack_vector": "NETWORK",
+      "attack_complexity": "HIGH",
+      "privileges_required": "NONE",
+      "user_interaction": "NONE"
+    }
+  },
+  "cvss_score": 5.6,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.apache.cxf.io.CachedOutputStream;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.ByteArrayInputStream;\nimport java.io.IOException;\nimport java.io.InputStream;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    // Health check endpoint\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"service\", \"CXF File Logging DoS Demo\");\n        response.put(\"vulnerability\", \"CVE-2025-48795\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Vulnerable endpoint that processes large stream-based messages using CXF CachedOutputStream.\n     * When files are large, the CachedOutputStream stores them as temporary files.\n     * During cleanup/logging, the entire file is read into memory via toString() causing OOM.\n     * \n     * CVE-2025-48795: DelayedCachedOutputStreamCleaner.toString() reads entire temp file into memory\n     */\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> processLargeStream(\n            @RequestParam(\"size\") int sizeInMB,\n            @RequestParam(value = \"triggerCleanup\", defaultValue = \"true\") boolean triggerCleanup) {\n        \n        Map<String, Object> response = new HashMap<>();\n        CachedOutputStream cachedStream = null;\n        \n        try {\n            // Create CachedOutputStream with threshold that forces file storage\n            // Default threshold is 64KB - anything larger goes to disk\n            cachedStream = new CachedOutputStream();\n            \n            // Generate large data stream\n            int totalBytes = sizeInMB * 1024 * 1024;\n            byte[] chunk = new byte[8192];\n            for (int i = 0; i < chunk.length; i++) {\n                chunk[i] = (byte) ('A' + (i % 26));\n            }\n            \n            int written = 0;\n            while (written < totalBytes) {\n                int toWrite = Math.min(chunk.length, totalBytes - written);\n                cachedStream.write(chunk, 0, toWrite);\n                written += toWrite;\n            }\n            \n            cachedStream.flush();\n            \n            response.put(\"status\", \"success\");\n            response.put(\"bytesWritten\", written);\n            response.put(\"cached\", true);\n            \n            // VULNERABILITY: Calling toString() on CachedOutputStream when data is on disk\n            // This reads the ENTIRE temporary file into memory\n            if (triggerCleanup) {\n                // Simulate the vulnerable logging behavior from DelayedCachedOutputStreamCleaner\n                // Original code: LOG.warning(\"Unclosed (leaked?) stream detected: \" + next.closeable);\n                // This implicitly calls toString() which loads entire file into memory\n                String streamContent = cachedStream.toString();\n                response.put(\"streamToString\", \"Called (memory loaded)\");\n                response.put(\"contentLength\", streamContent.length());\n                \n                // In real scenario, this would be logged, causing memory exhaustion\n                System.out.println(\"Stream info: \" + streamContent.substring(0, Math.min(100, streamContent.length())));\n            }\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (OutOfMemoryError e) {\n            response.put(\"status\", \"error\");\n            response.put(\"error\", \"OutOfMemoryError\");\n            response.put(\"message\", \"Denial of Service triggered - heap exhausted\");\n            response.put(\"vulnerability\", \"CVE-2025-48795\");\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n            \n        } catch (IOException e) {\n            response.put(\"status\", \"error\");\n            response.put(\"error\", e.getMessage());\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n            \n        } finally {\n            if (cachedStream != null) {\n                try {\n                    cachedStream.close();\n                } catch (IOException e) {\n                    // Ignore\n                }\n            }\n        }\n    }\n\n    /**\n     * Alternative vulnerable endpoint using file upload\n     */\n    @PostMapping(\"/vulnerable/upload\")\n    public ResponseEntity<Map<String, Object>> uploadFile(@RequestParam(\"file\") MultipartFile file) {\n        Map<String, Object> response = new HashMap<>();\n        CachedOutputStream cachedStream = null;\n        \n        try {\n            cachedStream = new CachedOutputStream();\n            \n            // Write uploaded file to CachedOutputStream\n            InputStream inputStream = file.getInputStream();\n            byte[] buffer = new byte[8192];\n            int bytesRead;\n            \n            while ((bytesRead = inputStream.read(buffer)) != -1) {\n                cachedStream.write(buffer, 0, bytesRead);\n            }\n            \n            cachedStream.flush();\n            \n            response.put(\"status\", \"success\");\n            response.put(\"filename\", file.getOriginalFilename());\n            response.put(\"size\", file.getSize());\n            \n            // VULNERABILITY: toString() loads entire file into memory\n            String content = cachedStream.toString();\n            response.put(\"processed\", true);\n            response.put(\"contentLength\", content.length());\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (OutOfMemoryError e) {\n            response.put(\"status\", \"error\");\n            response.put(\"error\", \"OutOfMemoryError - DoS triggered\");\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n            \n        } catch (IOException e) {\n            response.put(\"status\", \"error\");\n            response.put(\"error\", e.getMessage());\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n        } finally {\n            if (cachedStream != null) {\n                try {\n                    cachedStream.close();\n                } catch (IOException e) {\n                    // Ignore\n                }\n            }\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "vulnerability_trigger": false
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health endpoint",
+      "vulnerability_trigger": false
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Processes large stream-based messages using CXF CachedOutputStream, triggering toString() that loads entire temp file into memory",
+      "vulnerability_trigger": true,
+      "parameters": [
+        {
+          "name": "size",
+          "type": "int",
+          "description": "Size in MB of stream to generate"
+        },
+        {
+          "name": "triggerCleanup",
+          "type": "boolean",
+          "description": "Whether to trigger toString() call (default: true)"
+        }
+      ]
+    },
+    {
+      "path": "/vulnerable/upload",
+      "method": "POST",
+      "description": "Uploads file and processes via CachedOutputStream.toString() causing memory exhaustion",
+      "vulnerability_trigger": true,
+      "parameters": [
+        {
+          "name": "file",
+          "type": "MultipartFile",
+          "description": "Large file to upload"
+        }
+      ]
+    }
+  ]
+}

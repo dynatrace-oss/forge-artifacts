@@ -1,0 +1,50 @@
+{
+  "blueprint_id": "a6418625-1291-4eeb-88e2-4104412705cd",
+  "cve_id": "CVE-2018-11775",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 6,
+  "tests_total": 6,
+  "validation_details": {
+    "health_check": true,
+    "ssl_hostname_bypass": true,
+    "nio_ssl_bypass": true,
+    "any_cn_accepted": true,
+    "message_integrity": true,
+    "reproducibility": true
+  },
+  "vulnerable_functions_coverage": {
+    "TcpTransportServer.configureServerSocket": {
+      "covered": true,
+      "evidence": "SSL broker connector ssl://0.0.0.0:0 calls configureServerSocket which does NOT set SSLParameters.setEndpointIdentificationAlgorithm(). Client connected to localhost with cert CN=wrong-hostname.example.com and exchanged messages successfully."
+    },
+    "NIOSSLTransport.initializeStreams": {
+      "covered": true,
+      "evidence": "NIO+SSL broker connector nio+ssl://0.0.0.0:0 uses NIOSSLTransport which calls initializeStreams without setting SSLParameters on SSLEngine. Client connected to localhost with cert CN=attacker-controlled.evil.com and exchanged messages."
+    }
+  },
+  "exploitation_evidence": {
+    "ssl_transport": {
+      "cert_cn": "wrong-hostname.example.com",
+      "connected_to": "localhost",
+      "message_sent": "MITM-test-message",
+      "message_received": "MITM-test-message",
+      "hostname_verified": false
+    },
+    "nio_ssl_transport": {
+      "cert_cn": "attacker-controlled.evil.com",
+      "connected_to": "localhost",
+      "message_sent": "NIO-MITM-test",
+      "message_received": "NIO-MITM-test",
+      "hostname_verified": false
+    },
+    "reproducibility": "3/3 consistent results",
+    "multiple_wrong_cns_accepted": true
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2018-11775",
+    "port": 8318,
+    "image": "vulnapp-cve-2018-11775:latest"
+  },
+  "date_validated": "2026-02-09"
+}

@@ -1,0 +1,59 @@
+{
+  "blueprint_id": "d61a7640-061b-4004-9f02-8ba3d77ba459",
+  "cve_id": "CVE-2013-7285",
+  "ghsa_id": "GHSA-f554-x222-wgf7",
+  "package": "com.thoughtworks.xstream:xstream",
+  "version": "1.4.6",
+  "fixed_version": "1.4.7",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "Remote Code Execution via Deserialization",
+  "cwe": "CWE-78",
+  "cvss_score": 9.8,
+  "severity": "CRITICAL",
+  "description": "XStream API versions up to 1.4.6 (and 1.4.10) may allow a remote attacker to run arbitrary shell commands by manipulating the processed input stream when unmarshaling XML. No security framework exists in these versions, so CachingMapper.realClass() resolves any Java class and XStream.unmarshal() processes it without restrictions. Attackers can inject EventHandler or other dangerous gadgets via dynamic proxies.",
+  "metadata": {
+    "framework_info": {
+      "framework": "spring-boot-web",
+      "container_type": "tomcat",
+      "java_version": "1.8"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-f554-x222-wgf7",
+      "aliases": ["CVE-2013-7285"],
+      "affected_ranges": [
+        {"introduced": "0", "fixed": "1.4.7"},
+        {"introduced": "1.4.10", "fixed": "1.4.11"}
+      ],
+      "cwe_ids": ["CWE-77", "CWE-78"],
+      "severity": "CRITICAL"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/x-stream/xstream/commit/6344867dce6767af7d0fe34fb393271a6456672d"
+      ],
+      "fix_summary": "Added security framework with TypePermission system. SecurityMapper wraps CachingMapper to check type permissions on realClass(). Default is still AnyTypePermission (opt-in security) but provides mechanism to restrict deserialized types."
+    }
+  },
+  "vulnerable_functions": [
+    {
+      "class": "com.thoughtworks.xstream.mapper.CachingMapper",
+      "function": "realClass",
+      "description": "Resolves XML element names to Java classes. Before 1.4.7, no SecurityMapper wrapper exists, so any class including EventHandler, ProcessBuilder etc. can be resolved."
+    },
+    {
+      "class": "com.thoughtworks.xstream.XStream",
+      "function": "unmarshal",
+      "description": "Entry point for XML deserialization. Processes all types without restriction, allowing gadget chain execution through EventHandler dynamic proxies."
+    }
+  ],
+  "endpoint_metadata": {
+    "endpoints": [
+      {"path": "/api/health", "method": "GET", "description": "Health check"},
+      {"path": "/vulnerable/xstream", "method": "POST", "description": "Accepts XML and deserializes via XStream.fromXML()"}
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "// Spring Boot main class",
+    "VulnerableController.java": "// Controller with XStream deserialization endpoint"
+  }
+}

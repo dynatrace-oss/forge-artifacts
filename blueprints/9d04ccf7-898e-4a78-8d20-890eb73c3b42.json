@@ -1,0 +1,54 @@
+{
+  "blueprint_id": "9d04ccf7-898e-4a78-8d20-890eb73c3b42",
+  "cve_id": "CVE-2014-3577",
+  "ghsa_id": "GHSA-cfh5-3ghh-wfjx",
+  "package": "org.apache.httpcomponents:httpclient",
+  "version": "4.3.4",
+  "fixed_version": "4.3.5",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "SSL/TLS Hostname Verification Bypass",
+  "cwe": "CWE-297",
+  "cvss_score": 5.8,
+  "severity": "MODERATE",
+  "description": "AbstractVerifier in Apache HttpClient before 4.3.5 does not properly verify that the server hostname matches a domain name in the subject's CN or subjectAltName field of the X.509 certificate. A certificate with 'CN=' embedded in other DN fields (e.g. O field) tricks the naive StringTokenizer-based CN extraction. Additionally, wildcard CN parsing uses parts.length instead of parts[0].length(), causing incorrect prefix matching.",
+  "metadata": {
+    "framework_info": {
+      "framework": "spring-boot-web",
+      "container_type": "tomcat",
+      "java_version": "1.8"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-cfh5-3ghh-wfjx",
+      "aliases": ["CVE-2014-3577"],
+      "affected_ranges": [{"introduced": "0", "fixed": "4.3.5"}],
+      "cwe_ids": ["CWE-347"],
+      "severity": "MODERATE"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/apache/httpcomponents-client/commit/51cc67567765d67f878f0dcef61b5ded454d3122",
+        "https://github.com/apache/httpcomponents-client/commit/b930227f907af1198765fc47beabbddae344ca7b"
+      ],
+      "fix_summary": "Replaced naive StringTokenizer-based CN extraction with javax.naming.ldap.LdapName for proper X.500 DN parsing. Also fixed wildcard matching bug (parts.length vs parts[0].length())."
+    }
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.http.conn.ssl.AbstractVerifier",
+      "function": "verify",
+      "description": "Extracts CN from certificate subject DN using StringTokenizer(',+') which can be fooled by 'CN=' in other DN fields like O (Organization). Also has wildcard matching bug."
+    }
+  ],
+  "endpoint_metadata": {
+    "endpoints": [
+      {"path": "/api/health", "method": "GET", "description": "Health check"},
+      {"path": "/vulnerable/test-cn-spoofing", "method": "GET", "description": "Tests hostname verification with cert containing CN= in O field"},
+      {"path": "/vulnerable/test-wildcard-bypass", "method": "GET", "description": "Tests wildcard CN matching bug"},
+      {"path": "/vulnerable/verify-direct", "method": "POST", "description": "Directly test AbstractVerifier.verify with arbitrary cert subject"}
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "// Spring Boot main class",
+    "VulnerableController.java": "// Controller with SSL verification bypass endpoints"
+  }
+}

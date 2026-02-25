@@ -1,0 +1,95 @@
+[1/2] STEP 1/7: FROM maven:3.9-eclipse-temurin-17 AS build
+[1/2] STEP 2/7: WORKDIR /app
+--> Using cache 328b1008458a05bb046fbedcacb3ef9fa041edebdb8586c64ea08eb0f67def15
+--> 328b1008458a
+[1/2] STEP 3/7: COPY pom.xml .
+--> Using cache 414f437799082e0918939cd4fae33db2023bcf3f8dbb13c3694eabffdba69791
+--> 414f43779908
+[1/2] STEP 4/7: RUN mvn dependency:go-offline -B || true
+--> Using cache 78f922e7d0520f974248a1bbd0cad6b31c1c437668c2ceec33a9e6914c7a02ff
+--> 78f922e7d052
+[1/2] STEP 5/7: COPY src ./src
+--> 83e5413bf401
+[1/2] STEP 6/7: RUN mkdir -p /app/src/main/resources
+--> 73bc44abdf27
+[1/2] STEP 7/7: RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 1000000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Spring Boot repackage likely failed!" &&         echo "Expected: 25MB+ (fat JAR with dependencies)" &&         echo "Got: Thin JAR with only compiled classes" &&         exit 1;     fi &&     echo "✅ JAR verification passed - fat JAR created successfully"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------< org.cve-emulator:logback-receiver-dos-demo >-------------
+[INFO] Building Vulnerability Demo - Logback Receiver DoS (CVE-2023-6481) 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean) @ logback-receiver-dos-demo ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ logback-receiver-dos-demo ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ logback-receiver-dos-demo ---
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 2 source files with javac [debug release 17] to target/classes
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ logback-receiver-dos-demo ---
+[INFO] skip non existing resourceDirectory /app/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ logback-receiver-dos-demo ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.0.0:test (default-test) @ logback-receiver-dos-demo ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ logback-receiver-dos-demo ---
+[INFO] Building jar: /app/target/logback-receiver-dos-1.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- spring-boot:3.1.0:repackage (repackage) @ logback-receiver-dos-demo ---
+[INFO] Layout: JAR
+[INFO] Replacing main artifact /app/target/logback-receiver-dos-1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to /app/target/logback-receiver-dos-1.0-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.872 s
+[INFO] Finished at: 2025-11-10T08:43:12Z
+[INFO] ------------------------------------------------------------------------
+=== Build Verification ===
+JAR files created:
+-rw-r--r-- 1 root root 21M Nov 10 08:43 /app/target/logback-receiver-dos-1.0-SNAPSHOT.jar
+JAR size: 21351435 bytes
+✅ JAR verification passed - fat JAR created successfully
+--> 378408d86080
+[2/2] STEP 1/13: FROM eclipse-temurin:17-jre
+[2/2] STEP 2/13: WORKDIR /app
+--> Using cache 82d0650944b52d7415584030fba12a740e2484dd39655aa2cddf940987581695
+--> 82d0650944b5
+[2/2] STEP 3/13: RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+--> Using cache 4a620186cf0a8ac7265ce09bca166fd6e4fff5c6365bc234573b48a24e65c421
+--> 4a620186cf0a
+[2/2] STEP 4/13: RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp &&     mkdir -p /app/resources &&     chown -R vulnapp:vulnapp /app
+--> Using cache bcce76de3f159b1f713c2aac5462c7e241c6ef926825e3bb64e1600470efe7af
+--> bcce76de3f15
+[2/2] STEP 5/13: COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+--> fefa136bd16d
+[2/2] STEP 6/13: ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+--> f2c821475fa9
+[2/2] STEP 7/13: ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC"
+--> 91f5e4bbf8e1
+[2/2] STEP 8/13: USER vulnapp
+--> e2ba8e5bbb1e
+[2/2] STEP 9/13: RUN echo '#!/bin/sh\necho "=== FORGE Vulnerability Research Framework ==="\necho "CVE IDs: CVE-2023-6481"\necho "Package: ch.qos.logback:logback-core 1.4.13"\necho "Vulnerability: Logback Receiver Serialization DoS"\necho "Application Type: Spring Boot Web Application"\necho "HTTP Endpoints: Accessible on port 8080"\necho "Receiver Port: 4560 (listens for serialized log events)"\necho "WARNING: This container demonstrates vulnerabilities!"\necho "========================================="\necho\necho "📦 Starting Spring Boot application..."\necho\nexec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh &&     chmod +x /app/entrypoint.sh
+--> dad2cc663236
+[2/2] STEP 10/13: HEALTHCHECK --interval=30s --timeout=3s --start-period=30s     CMD (wget -q -O /dev/null http://localhost:8080/actuator/health ||          wget -q -O /dev/null http://localhost:8080/ ||          wget -q -O /dev/null http://localhost:8080/api/health) && echo "OK" || exit 1
+time="2025-11-10T09:43:15+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> b53f6212c81e
+[2/2] STEP 11/13: EXPOSE 8080
+time="2025-11-10T09:43:15+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 06168ab8fdda
+[2/2] STEP 12/13: EXPOSE 4560
+time="2025-11-10T09:43:15+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 97cb3005e8cc
+[2/2] STEP 13/13: ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]
+[2/2] COMMIT vulnapp-logback-receiver-dos:latest
+time="2025-11-10T09:43:15+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 10b8dfa65070
+Successfully tagged localhost/vulnapp-logback-receiver-dos:latest
+10b8dfa65070f965f0bb36e6c30a1a40aaca767beba74a0918b06e36fc590cdc

@@ -1,0 +1,116 @@
+{
+  "blueprint_id": "40cf4abe-20ec-4bb5-94c0-c616c2973e1b",
+  "name": "Undertow HTTP/2 MadeYouReset DoS (CVE-2025-9784)",
+  "description": "HTTP/2 protocol-level denial of service vulnerability in Undertow. Malformed client requests can trigger server-side stream resets without triggering abuse counters, allowing attackers to cause excessive server workload through repeated server-side stream aborts (MadeYouReset attack pattern).",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.2.37.Final",
+  "cve_ids": [
+    "CVE-2025-9784"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T00:00:00",
+  "updated_at": "2025-11-07T00:00:00",
+  "tags": [
+    "undertow",
+    "undertow-core",
+    "http2",
+    "protocol-level",
+    "dos",
+    "denial-of-service",
+    "stream-reset",
+    "cwe-404",
+    "cwe-770",
+    "madeyoureset"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Undertow HTTP/2",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Stream Reset DoS",
+      "cwe_ids": [
+        "CWE-404",
+        "CWE-770"
+      ],
+      "attack_pattern": "MadeYouReset",
+      "requires_http2": true,
+      "requires_protocol_server": true
+    },
+    "osv_data": {
+      "id": "GHSA-95h4-w6j8-2rp8",
+      "summary": "Undertow MadeYouReset HTTP/2 DDoS Vulnerability",
+      "details": "A flaw was found in Undertow where malformed client requests can trigger server-side stream resets without triggering abuse counters. This issue, referred to as the \"MadeYouReset\" attack, allows malicious clients to induce excessive server workload by repeatedly causing server-side stream aborts. While not a protocol bug, this highlights a common implementation weakness that can be exploited to cause a denial of service (DoS).",
+      "aliases": [
+        "CVE-2025-9784"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-404",
+          "CWE-770"
+        ],
+        "nvd_published_at": "2025-09-02T14:15:36Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "io.undertow:undertow-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "2.2.38.Final"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-9784",
+        "https://github.com/undertow-io/undertow/pull/1778",
+        "https://access.redhat.com/security/cve/CVE-2025-9784",
+        "https://www.kb.cert.org/vuls/id/767506"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http2-server",
+      "requires_application_code": false,
+      "protocol_level_exploitation": true
+    }
+  },
+  "code_snippets": {
+    "Http2VulnerableServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.UndertowOptions;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.util.Headers;\nimport org.xnio.Options;\nimport java.nio.charset.StandardCharsets;\n\n/**\n * Vulnerable HTTP/2 server demonstrating CVE-2025-9784\n * MadeYouReset attack - stream resets without abuse counter increments\n */\npublic class Http2VulnerableServer {\n    private static final int PORT = 8080;\n    private static final String HOST = \"0.0.0.0\";\n\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Undertow HTTP/2 server on \" + HOST + \":\" + PORT);\n        System.out.println(\"[*] Undertow version: \" + getUndertowVersion());\n        System.out.println(\"[VULN] CVE-2025-9784: MadeYouReset HTTP/2 stream reset vulnerability\");\n        System.out.println(\"[VULN] Server-side stream resets do not trigger abuse counters\");\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(PORT, HOST)\n                // Enable HTTP/2 support\n                .setServerOption(UndertowOptions.ENABLE_HTTP2, true)\n                .setServerOption(UndertowOptions.HTTP2_SETTINGS_ENABLE_PUSH, false)\n                // VULNERABILITY: Default stream reset handling without proper abuse tracking\n                // Undertow versions < 2.2.38.Final don't properly track server-initiated resets\n                .setServerOption(UndertowOptions.MAX_CONCURRENT_REQUESTS_PER_CONNECTION, 100)\n                .setServerOption(Options.WORKER_IO_THREADS, 4)\n                .setServerOption(Options.WORKER_TASK_CORE_THREADS, 8)\n                .setHandler(new RootHandler())\n                .build();\n\n        server.start();\n\n        System.out.println(\"[*] HTTP/2 server started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/ (health)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/vulnerable (stream reset trigger)\");\n        System.out.println(\"[INFO] Use HTTP/2 client to exploit stream reset vulnerability\");\n    }\n\n    private static String getUndertowVersion() {\n        try {\n            Package pkg = Undertow.class.getPackage();\n            String version = pkg.getImplementationVersion();\n            return version != null ? version : \"Unknown\";\n        } catch (Exception e) {\n            return \"Unknown\";\n        }\n    }\n\n    static class RootHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            String path = exchange.getRequestPath();\n            \n            if (path.equals(\"/\") || path.equals(\"/api/health\")) {\n                handleHealth(exchange);\n            } else if (path.equals(\"/vulnerable\")) {\n                handleVulnerable(exchange);\n            } else {\n                exchange.setStatusCode(404);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                exchange.getResponseSender().send(\"Not Found\");\n            }\n        }\n\n        private void handleHealth(HttpServerExchange exchange) {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n            String protocol = exchange.getProtocol().toString();\n            String response = String.format(\n                \"{\\n\" +\n                \"  \\\"status\\\": \\\"healthy\\\",\\n\" +\n                \"  \\\"service\\\": \\\"Undertow HTTP/2 Server\\\",\\n\" +\n                \"  \\\"vulnerability\\\": \\\"CVE-2025-9784\\\",\\n\" +\n                \"  \\\"cwe\\\": \\\"CWE-404, CWE-770\\\",\\n\" +\n                \"  \\\"protocol\\\": \\\"%s\\\",\\n\" +\n                \"  \\\"http2_enabled\\\": %s\\n\" +\n                \"}\",\n                protocol,\n                protocol.contains(\"HTTP/2\")\n            );\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n\n        private void handleVulnerable(HttpServerExchange exchange) throws Exception {\n            // VULNERABILITY: Endpoint that can trigger conditions leading to stream resets\n            // In vulnerable versions, malformed requests can cause server-side RST_STREAM\n            // without incrementing abuse counters, allowing DoS attacks\n            \n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            \n            // Simulate processing that might trigger stream reset in vulnerable versions\n            String response = \"Vulnerable endpoint - send malformed HTTP/2 frames to trigger stream resets\";\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint (HTTP/2)"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint with protocol info"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable endpoint susceptible to stream reset attacks"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

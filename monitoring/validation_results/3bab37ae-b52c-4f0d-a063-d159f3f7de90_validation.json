@@ -1,0 +1,84 @@
+{
+  "validation_id": "3bab37ae-b52c-4f0d-a063-d159f3f7de90_validation",
+  "blueprint_id": "3bab37ae-b52c-4f0d-a063-d159f3f7de90",
+  "cve_id": "CVE-2020-1935",
+  "ghsa_id": "GHSA-qxf4-chvg-4r8r",
+  "package": "org.apache.tomcat.embed:tomcat-embed-core",
+  "version": "9.0.30",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "confidence": "HIGH",
+  "timestamp": "2026-02-06T21:14:00",
+  "exploit_script": "CVE-2020-1935_exploit.py",
+  "exit_code": 0,
+  "test_results": {
+    "total_tests": 7,
+    "successful": 5,
+    "success_rate": "71%",
+    "tests": [
+      {
+        "name": "valid_chunked_baseline",
+        "result": "PASS",
+        "description": "Valid chunked Transfer-Encoding accepted with 200 response (baseline)",
+        "payload": "Transfer-Encoding: chunked",
+        "evidence": "HTTP/1.1 200 - body correctly decoded via chunked encoding"
+      },
+      {
+        "name": "chunked_invalid_token",
+        "result": "PARTIAL",
+        "description": "Tomcat parsed 'chunked, INVALID' - extracted both tokens, returned 501 for unimplemented 'INVALID' encoding. Confirms parseTokenList processes invalid TE without rejection.",
+        "payload": "Transfer-Encoding: chunked, INVALID",
+        "evidence": "HTTP/1.1 501 - Tomcat treated INVALID as a valid token name"
+      },
+      {
+        "name": "bogus_te_only",
+        "result": "PASS",
+        "description": "Tomcat treated 'BOGUS' as valid token, returned 501 Not Implemented instead of 400 Bad Request",
+        "payload": "Transfer-Encoding: BOGUS",
+        "evidence": "HTTP/1.1 501 - confirms Tomcat parses invalid TE tokens as valid names"
+      },
+      {
+        "name": "te_tab_obfuscation",
+        "result": "PASS",
+        "description": "Tomcat accepted tab-obfuscated Transfer-Encoding header - key smuggling vector",
+        "payload": "Transfer-Encoding: chunked\\t, identity",
+        "evidence": "HTTP/1.1 200 - request processed despite tab in TE header"
+      },
+      {
+        "name": "multiple_te_headers",
+        "result": "PASS",
+        "description": "Tomcat accepted multiple Transfer-Encoding headers which can desync with proxies",
+        "payload": "Transfer-Encoding: chunked\\r\\nTransfer-Encoding: identity",
+        "evidence": "HTTP/1.1 200 - both TE headers accepted"
+      },
+      {
+        "name": "cl_te_smuggling",
+        "result": "PARTIAL",
+        "description": "CL.TE simulation - Tomcat parsed both CL and invalid TE tokens, returned 501",
+        "payload": "Content-Length: N + Transfer-Encoding: chunked, BOGUS_TOKEN",
+        "evidence": "HTTP/1.1 501 - Tomcat attempted to process TE despite invalid token"
+      },
+      {
+        "name": "te_cl_variant",
+        "result": "PASS",
+        "description": "Tomcat accepted TE with control character (vertical tab) obfuscation and decoded body via chunked encoding",
+        "payload": "Transfer-Encoding: chunked, x\\x0bchunked",
+        "evidence": "HTTP/1.1 200 - body decoded via chunked TE despite control char in header"
+      }
+    ]
+  },
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_method": "HTTP Request Smuggling via invalid/obfuscated Transfer-Encoding headers",
+    "root_cause": "TokenList.parseTokenList() silently accepts invalid tokens, tab characters, and control characters in Transfer-Encoding headers instead of rejecting them. This was fixed in commit 060ecc5 by changing the return type to boolean and adding invalid token tracking.",
+    "impact": "When Tomcat sits behind a reverse proxy, the differing interpretation of ambiguous Transfer-Encoding headers enables HTTP Request Smuggling (CL.TE or TE.CL attacks). An attacker can smuggle requests to bypass security controls, access unauthorized endpoints, or poison web caches.",
+    "attack_complexity": "HIGH - requires Tomcat behind a reverse proxy with specific TE handling"
+  },
+  "vulnerable_functions_coverage": {
+    "org.apache.tomcat.util.http.parser.TokenList.parseTokenList": {
+      "covered": true,
+      "evidence": "All tests exercise parseTokenList via Transfer-Encoding header processing. Tests 3-8 send various invalid/obfuscated TE headers that parseTokenList processes without rejection. Tab obfuscation (test 5), control chars (test 8), and multiple TE headers (test 6) all demonstrate parseTokenList accepting invalid input.",
+      "role": "Parses Transfer-Encoding header value into token list, silently ignoring invalid tokens"
+    }
+  }
+}

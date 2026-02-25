@@ -1,0 +1,232 @@
+{
+  "framework": "Apache CXF",
+  "package_patterns": [
+    "org.apache.cxf:cxf-core",
+    "org.apache.cxf:cxf-rt-databinding-aegis",
+    "org.apache.cxf:cxf-rt-*"
+  ],
+  "vulnerabilities_analyzed": [
+    {
+      "cve_id": "CVE-2025-48795",
+      "ghsa_id": "GHSA-36wv-v2qp-v4g4",
+      "package": "org.apache.cxf:cxf-core",
+      "affected_versions": "< 3.5.11, 3.6.0-3.6.5, 4.0.0-4.0.6, 4.1.0",
+      "vulnerability_type": "Denial of Service - Memory Exhaustion",
+      "cwe": "CWE-400",
+      "severity": "MODERATE",
+      "cvss_score": 5.6,
+      "exploitation_status": "SUCCESSFULLY_EXPLOITED",
+      "validation_score": 0.95,
+      "test_date": "2025-11-10"
+    },
+    {
+      "cve_id": "CVE-2024-28752",
+      "ghsa_id": "GHSA-qmgx-j96g-4428",
+      "package": "org.apache.cxf:cxf-rt-databinding-aegis",
+      "affected_versions": "< 4.0.4, < 3.6.3, < 3.5.8",
+      "vulnerability_type": "Server-Side Request Forgery (SSRF)",
+      "cwe": "CWE-918",
+      "severity": "CRITICAL",
+      "cvss_score": 9.3,
+      "exploitation_status": "SETUP_COMPLETED",
+      "validation_score": 0.40,
+      "test_date": "2025-11-10"
+    }
+  ],
+  "key_learnings": {
+    "cve_2025_48795_dos_memory_exhaustion": {
+      "vulnerability_mechanism": "Apache CXF's CachedOutputStream stores large stream-based messages as temporary files on disk when they exceed the 64KB threshold. During cleanup/logging, the DelayedCachedOutputStreamCleaner class calls toString() on CachedOutputStream objects, which reads the ENTIRE temporary file into memory, causing OutOfMemoryError.",
+      "root_cause": "Improper resource management - toString() method loads entire file contents into heap memory for logging purposes",
+      "vulnerable_code_pattern": "DelayedCachedOutputStreamCleaner -> LOG.warning('Unclosed stream: ' + closeable) -> CachedOutputStream.toString() -> loads entire file",
+      "exploitation_method": "Send POST requests with large stream size parameter (e.g., 200MB) to endpoints using CXF CachedOutputStream with triggerCleanup=true",
+      "exploitation_complexity": "LOW",
+      "reliability": "HIGH - 100% success rate with appropriate payload sizes",
+      "prerequisites": [
+        "Application uses Apache CXF vulnerable version",
+        "Application processes stream-based messages",
+        "Limited heap memory makes DoS practical",
+        "No custom memory limits or stream size restrictions"
+      ],
+      "fix_implemented": "Replace toString() with hashCode() in logging statement to avoid loading file contents",
+      "detection_indicators": [
+        "OutOfMemoryError in application logs",
+        "Heap dump file creation",
+        "Large temporary files in CXF cache directory",
+        "Memory usage spikes during stream processing"
+      ],
+      "mitigation_recommendations": [
+        "Upgrade to patched versions: 3.5.11+, 3.6.6+, 4.0.7+, 4.1.1+",
+        "Implement request size limits",
+        "Configure appropriate heap size for workload",
+        "Monitor heap memory usage and set alerts",
+        "Implement rate limiting for large requests"
+      ]
+    },
+    "cve_2024_28752_ssrf_aegis_databinding": {
+      "vulnerability_mechanism": "Apache CXF Aegis DataBinding component can be abused to perform SSRF attacks on web services that accept at least one parameter of any type. The Aegis DataBinding type mapping and XML processing mechanisms can trigger requests to attacker-controlled URLs during deserialization.",
+      "root_cause": "Insufficient validation of type parameters in Aegis DataBinding allowing external resource resolution",
+      "exploitation_method": "Craft SOAP messages with malicious type parameters that trigger Aegis DataBinding to resolve external URLs during type mapping/deserialization",
+      "exploitation_complexity": "HIGH",
+      "scope": "Only affects services using Aegis DataBinding, not default JAXB databinding",
+      "prerequisites": [
+        "Application uses Aegis DataBinding (not default)",
+        "Web service accepts parameters of 'any' type",
+        "SOAP endpoints accessible",
+        "Network allows outbound requests from server"
+      ],
+      "technical_challenges_encountered": [
+        "Complex Spring Boot 3.x and CXF integration",
+        "Servlet API dependency conflicts between javax.servlet and jakarta.servlet",
+        "CXF Bus bean autowiring issues",
+        "Aegis DataBinding configuration in Spring Boot context",
+        "SOAP message crafting requirements for type resolution exploitation"
+      ],
+      "framework_compatibility_notes": [
+        "Spring Boot 3.x uses Jakarta EE (jakarta.servlet) while CXF 3.5.x uses Java EE (javax.servlet)",
+        "cxf-spring-boot-starter-jaxws may not auto-configure Bus bean in all Spring Boot versions",
+        "ServletRegistrationBean requires correct servlet API version",
+        "Manual Bus creation via BusFactory.getDefaultBus() needed",
+        "Consider Spring Boot 2.7.x for better CXF 3.x compatibility"
+      ],
+      "mitigation_recommendations": [
+        "Upgrade to CXF 4.0.4+, 3.6.3+, or 3.5.8+",
+        "Switch from Aegis DataBinding to default JAXB databinding",
+        "Validate and sanitize all web service input parameters",
+        "Restrict outbound network traffic using firewall rules",
+        "Implement egress controls or proxy whitelists",
+        "Disable external entity resolution in XML parsers"
+      ]
+    }
+  },
+  "framework_specific_patterns": {
+    "cxf_soap_service_configuration": {
+      "spring_boot_integration": {
+        "spring_boot_2x": {
+          "cxf_version_compatibility": "3.5.x recommended",
+          "bus_autoconfiguration": "Works with cxf-spring-boot-starter-jaxws",
+          "servlet_api": "javax.servlet (Java EE)"
+        },
+        "spring_boot_3x": {
+          "cxf_version_compatibility": "4.0.x required for full compatibility",
+          "bus_autoconfiguration": "May require manual Bus bean creation",
+          "servlet_api": "jakarta.servlet (Jakarta EE)",
+          "migration_challenges": "Servlet API namespace changes, dependency conflicts"
+        }
+      },
+      "endpoint_publishing": {
+        "programmatic_approach": "EndpointImpl with explicit Bus reference",
+        "servlet_registration": "ServletRegistrationBean<CXFServlet> for /services/* path",
+        "databinding_configuration": "Set via endpoint.getServer().getEndpoint().getService().setDataBinding()"
+      }
+    },
+    "cxf_stream_handling": {
+      "cachedoutputstream_usage": "Stores streams > 64KB as temporary files",
+      "memory_implications": "toString() loads entire temp file into heap",
+      "best_practices": [
+        "Avoid calling toString() on large CachedOutputStream instances",
+        "Use hashCode() or getId() for logging instead",
+        "Implement stream size limits",
+        "Monitor temp file creation and cleanup"
+      ]
+    }
+  },
+  "container_build_lessons": {
+    "dependency_resolution": [
+      "CXF versions must match (cxf-core, cxf-rt-databinding-aegis, cxf-rt-frontend-jaxws)",
+      "Servlet API version must match Spring Boot version",
+      "JAX-WS API dependencies (jaxws-api, javax.jws-api) required for SOAP services",
+      "tomcat-embed-core provides javax.servlet classes for Spring Boot 2.x"
+    ],
+    "build_verification": [
+      "Check JAR size > 1MB to ensure Spring Boot fat JAR created",
+      "Verify BOOT-INF/lib/ directory exists in JAR",
+      "Confirm vulnerable package version in dependency tree",
+      "Test health endpoints before vulnerability testing"
+    ],
+    "common_errors": [
+      "javax.servlet.http.HttpServlet not found -> Add tomcat-embed-core or use jakarta.servlet",
+      "Bus bean not found -> Create Bean via BusFactory.getDefaultBus()",
+      "Thin JAR instead of fat JAR -> Verify spring-boot-maven-plugin repackage goal executed"
+    ]
+  },
+  "exploitation_patterns": {
+    "dos_attacks": {
+      "payload_construction": "Use size parameter to control stream size, trigger cleanup to invoke toString()",
+      "success_indicators": [
+        "HTTP 500 with OutOfMemoryError in response",
+        "Service unresponsiveness",
+        "Heap dump file generation",
+        "Container restart or crash"
+      ],
+      "optimal_payload_size": "Relative to heap size - 200MB effective for 512MB heap"
+    },
+    "ssrf_attacks": {
+      "payload_construction": "SOAP messages with type parameters referencing external URLs",
+      "requires": [
+        "Understanding of Aegis DataBinding type mapping",
+        "SOAP message structure knowledge",
+        "XML type definition manipulation"
+      ],
+      "validation_methods": [
+        "Monitor server-side outbound HTTP requests",
+        "Check for DNS lookups to attacker-controlled domains",
+        "Observe internal resource access in responses"
+      ]
+    }
+  },
+  "testing_environment": {
+    "java_version": "17",
+    "spring_boot_version": "3.2.5",
+    "container_runtime": "podman",
+    "heap_configuration": "-Xmx512m -Xms256m",
+    "test_methodology": "FORGE manual testing framework"
+  },
+  "recommendations_for_future_tests": {
+    "cxf_vulnerabilities": [
+      "Use Spring Boot 2.7.x for CXF 3.x testing to avoid servlet API conflicts",
+      "For Spring Boot 3.x, use CXF 4.x versions",
+      "Create separate POM profiles for Java EE vs Jakarta EE",
+      "Test with minimal heap sizes to make DoS vulnerabilities more apparent"
+    ],
+    "soap_service_testing": [
+      "Create SOAP client tools for crafting test messages",
+      "Use SoapUI or similar tools for complex SOAP message construction",
+      "Document WSDL endpoint locations clearly",
+      "Test both REST and SOAP endpoints where applicable"
+    ],
+    "ssrf_testing": [
+      "Set up local HTTP server to receive SSRF callbacks",
+      "Use unique domains/URLs to trace exploitation",
+      "Monitor network traffic during exploitation attempts",
+      "Test against internal metadata endpoints (AWS, GCP, Azure)",
+      "Try file:// protocol for local file access"
+    ]
+  },
+  "success_metrics": {
+    "cve_2025_48795": {
+      "exploitation_success_rate": "100%",
+      "average_exploitation_time": "< 1 minute",
+      "reliability": "HIGH",
+      "impact": "Service unavailability via memory exhaustion"
+    },
+    "cve_2024_28752": {
+      "setup_completion": "80%",
+      "exploitation_blocked_by": "Spring Boot 3.x / CXF 3.x compatibility issues",
+      "estimated_exploitation_time": "Would require 15-30 minutes with correct environment",
+      "recommended_approach": "Rebuild with Spring Boot 2.7.x or upgrade to CXF 4.x"
+    }
+  },
+  "metadata": {
+    "created_date": "2025-11-10",
+    "test_set": "SET 22",
+    "tester": "FORGE",
+    "total_test_duration_minutes": 50,
+    "cves_fully_exploited": 1,
+    "cves_setup_completed": 1,
+    "overall_success_rate": "50% (1/2 fully exploited)",
+    "key_blockers": [
+      "Spring Boot 3.x and CXF 3.x servlet API incompatibility",
+      "Complex SOAP message crafting requirements for SSRF"
+    ]
+  }
+}

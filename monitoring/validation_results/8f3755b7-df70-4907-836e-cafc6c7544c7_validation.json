@@ -1,0 +1,52 @@
+{
+  "blueprint_id": "8f3755b7-df70-4907-836e-cafc6c7544c7",
+  "cve_id": "CVE-2018-11797",
+  "package_name": "org.apache.pdfbox:pdfbox",
+  "package_version": "2.0.11",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 6,
+  "tests_total": 6,
+  "test_details": [
+    {
+      "name": "Normal PDF Baseline",
+      "result": "PASS",
+      "evidence": "Normal PDF parsed successfully: 1 page, MediaBox [0.0, 0.0, 612.0, 792.0]"
+    },
+    {
+      "name": "String in MediaBox (ClassCastException)",
+      "result": "PASS",
+      "evidence": "ClassCastException: COSString cannot be cast to COSNumber at COSArray.toFloatArray(COSArray.java:539) -> PDRectangle.<init>(PDRectangle.java:131) -> PDPage.getMediaBox(PDPage.java:281)"
+    },
+    {
+      "name": "Null in MediaBox",
+      "result": "PASS",
+      "evidence": "NullPointerException when null element encountered in toFloatArray()"
+    },
+    {
+      "name": "Name in MediaBox",
+      "result": "PASS",
+      "evidence": "ClassCastException: COSName cannot be cast to COSNumber in toFloatArray()"
+    },
+    {
+      "name": "Boolean in MediaBox",
+      "result": "PASS",
+      "evidence": "ClassCastException: COSBoolean cannot be cast to COSNumber in toFloatArray()"
+    },
+    {
+      "name": "Timing Comparison",
+      "result": "PASS",
+      "evidence": "Normal PDF avg 4.0ms vs malformed PDF avg 4.0ms (error causes fast failure rather than slow computation)"
+    }
+  ],
+  "vulnerable_functions_coverage": {
+    "org.apache.pdfbox.cos.COSArray.toFloatArray": {
+      "covered": true,
+      "evidence": "ClassCastException stack trace confirms toFloatArray() at line 539 is the crash point. Direct test with COSArray.add(COSString) + toFloatArray() also confirms. The blind cast (COSNumber)getObject(i) fails for any non-COSNumber COS object (COSString, COSName, COSBoolean, null)."
+    }
+  },
+  "exploit_mechanism": "Crafted PDF with non-COSNumber elements in COS arrays (MediaBox). PDFBox 2.0.11 COSArray.toFloatArray() does (COSNumber)getObject(i) without instanceof check, causing ClassCastException/NullPointerException. Multiple COS types trigger the bug: COSString, COSName, COSBoolean, null.",
+  "date_validated": "2026-02-09",
+  "container_name": "vulnapp-cve-2018-11797",
+  "port": 8307
+}

@@ -1,0 +1,67 @@
+{
+  "blueprint_id": "3689c528-a93c-4e49-9615-6bc38607f050",
+  "name": "Spring Framework URL Parsing Open Redirect/SSRF (CVE-2024-22262)",
+  "description": "Applications that use UriComponentsBuilder to parse externally provided URLs and perform validation checks on the host may be vulnerable to open redirect or SSRF attacks. The vulnerability allows bypassing host validation through specially crafted URLs.",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.5",
+  "cve_ids": ["CVE-2024-22262"],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "version": 1,
+  "tags": ["spring-web", "url-parsing", "open-redirect", "ssrf", "cwe-601"],
+  "cvss_score": 8.1,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW",
+  "metadata": {
+    "ghsa_id": "GHSA-2wrp-6fg6-hmc5",
+    "cwe_ids": ["CWE-601"],
+    "vulnerability_class": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging_type": "JAR"
+    },
+    "osv_data": {
+      "id": "GHSA-2wrp-6fg6-hmc5",
+      "summary": "Spring Framework URL Parsing with Host Validation",
+      "published": "2024-04-16T06:30:28Z",
+      "affected_ranges": [
+        {"introduced": "6.1.0", "fixed": "6.1.6"}
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-22262",
+        "https://spring.io/security/cve-2024-22262"
+      ]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.web.util.UriComponentsBuilder;\n\nimport java.net.URI;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    private static final String ALLOWED_HOST = \"trusted.example.com\";\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"service\", \"Spring Web URL Parsing Vulnerability\");\n        response.put(\"cve\", \"CVE-2024-22262\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"ok\");\n        response.put(\"timestamp\", String.valueOf(System.currentTimeMillis()));\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Vulnerable endpoint that parses externally provided URL and validates host.\n     * Vulnerable to open redirect/SSRF due to UriComponentsBuilder parsing issues.\n     * \n     * Test with: /vulnerable?url=https://trusted.example.com@evil.com/redirect\n     */\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> parseAndRedirect(@RequestParam String url) {\n        Map<String, Object> response = new HashMap<>();\n        \n        try {\n            // Parse the URL using vulnerable UriComponentsBuilder\n            URI parsedUri = UriComponentsBuilder.fromUriString(url).build().toUri();\n            String host = parsedUri.getHost();\n            \n            response.put(\"provided_url\", url);\n            response.put(\"parsed_host\", host);\n            response.put(\"parsed_uri\", parsedUri.toString());\n            \n            // Vulnerable validation: checking if parsed host matches allowed host\n            if (host != null && host.equals(ALLOWED_HOST)) {\n                response.put(\"validation\", \"PASSED\");\n                response.put(\"message\", \"Host validation succeeded - would redirect to: \" + parsedUri);\n                response.put(\"vulnerable\", true);\n                return ResponseEntity.ok(response);\n            } else {\n                response.put(\"validation\", \"FAILED\");\n                response.put(\"message\", \"Host validation failed: expected \" + ALLOWED_HOST + \" but got \" + host);\n                response.put(\"vulnerable\", false);\n                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);\n            }\n            \n        } catch (Exception e) {\n            response.put(\"error\", e.getMessage());\n            response.put(\"exception\", e.getClass().getName());\n            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);\n        }\n    }\n\n    /**\n     * Alternative vulnerable endpoint using POST\n     */\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> parseAndRedirectPost(@RequestBody Map<String, String> payload) {\n        String url = payload.get(\"url\");\n        if (url == null || url.isEmpty()) {\n            Map<String, Object> error = new HashMap<>();\n            error.put(\"error\", \"URL parameter is required\");\n            return ResponseEntity.badRequest().body(error);\n        }\n        return parseAndRedirect(url);\n    }\n}",
+    "application.properties": "server.port=8080\nspring.application.name=spring-web-url-parsing-vuln\nlogging.level.root=INFO\nlogging.level.com.vuln=DEBUG"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "purpose": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "purpose": "API health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "purpose": "Vulnerable URL parsing endpoint (query param)",
+      "parameters": ["url"]
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "purpose": "Vulnerable URL parsing endpoint (JSON body)",
+      "consumes": "application/json"
+    }
+  ]
+}

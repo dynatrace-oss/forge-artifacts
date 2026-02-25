@@ -1,0 +1,52 @@
+{
+  "blueprint_id": "a6418625-1291-4eeb-88e2-4104412705cd",
+  "cve_id": "CVE-2018-11775",
+  "package_name": "org.apache.activemq:activemq-client",
+  "package_version": "5.15.5",
+  "vulnerability_type": "IMPROPER_CERTIFICATE_VALIDATION",
+  "cwe_id": "CWE-295",
+  "classification": "PROTOCOL_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "// Spring Boot main class with embedded ActiveMQ broker",
+    "VulnerableController.java": "// Endpoints that test SSL hostname verification bypass"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": [
+      "/vulnerable/test-hostname-bypass",
+      "/vulnerable/test-nio-transport"
+    ]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.activemq.transport.tcp.TcpTransportServer",
+      "method": "configureServerSocket",
+      "evidence": "Server socket accepts SSL connections without setting SSLParameters endpoint identification algorithm. Tested by connecting client to broker with wrong CN cert."
+    },
+    {
+      "class": "org.apache.activemq.transport.nio.NIOSSLTransport",
+      "method": "initializeStreams",
+      "evidence": "NIO SSL transport establishes connection without hostname verification on SSLEngine. Tested via nio+ssl transport URI."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "id": "CVE-2018-11775",
+      "summary": "TLS hostname verification missing in Apache ActiveMQ Client before 5.15.6",
+      "details": "TLS hostname verification when using the Apache ActiveMQ Client before 5.15.6 was missing which could make the client vulnerable to a MITM attack between a Java application using the ActiveMQ client and the ActiveMQ server. This is now enabled by default.",
+      "severity": "HIGH",
+      "cvss_v3": "7.4",
+      "cwe_ids": ["CWE-295"],
+      "affected_versions": "[5.0.0, 5.15.6)"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/activemq/commit/bde7097fb8173cf871827df7811b3865679b963d",
+      "fix_description": "Added transport.verifyHostName option (default true), sets SSLParameters endpoint identification algorithm to HTTPS on both SSLServerSocket (TcpTransportServer) and SSLEngine (NIOSSLTransport)"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "learnings": [
+    {
+      "learning_id": "activemq-queue-ambiguity-20260209",
+      "category": "build_error",
+      "title": "Queue ambiguous reference with JMS and java.util",
+      "description": "When importing javax.jms.* and java.util.*, the Queue type is ambiguous. Must use explicit imports or fully qualified names.",
+      "problem": "reference to Queue is ambiguous - both interface java.util.Queue in java.util and interface javax.jms.Queue in javax.jms match",
+      "solution": "Use explicit import javax.jms.Queue or fully qualified javax.jms.Queue in code instead of wildcard import javax.jms.*",
+      "code_example": "import javax.jms.Connection;\nimport javax.jms.Session;\nimport javax.jms.TextMessage;\n// Use javax.jms.Queue explicitly\njavax.jms.Queue queue = session.createQueue(\"TEST\");",
+      "severity": "medium",
+      "applicable_versions": ["5.x"],
+      "related_cves": ["CVE-2018-11775"],
+      "tags": ["activemq", "jms", "import-conflict", "build-error"]
+    },
+    {
+      "learning_id": "activemq-ssl-broker-setup-20260209",
+      "category": "runtime_error",
+      "title": "Embedded SSL broker requires SslBrokerService and SslContext",
+      "description": "To test SSL hostname verification, use SslBrokerService with SslContext for KeyManager/TrustManager. Use port 0 for dynamic allocation.",
+      "problem": "Need embedded ActiveMQ broker with SSL for testing hostname verification bypass",
+      "solution": "Use SslBrokerService, set SslContext with programmatically loaded KeyManagers, add ssl:// or nio+ssl:// connector with port 0",
+      "code_example": "SslBrokerService broker = new SslBrokerService();\nbroker.setPersistent(false);\nbroker.setUseJmx(false);\nSslContext sslCtx = new SslContext(kmf.getKeyManagers(), tmf.getTrustManagers(), null);\nbroker.setSslContext(sslCtx);\nbroker.addConnector(\"ssl://0.0.0.0:0?transport.needClientAuth=false\");\nint port = broker.getTransportConnectorByScheme(\"ssl\").getPublishableConnectURI().getPort();",
+      "severity": "high",
+      "applicable_versions": ["5.15.x"],
+      "related_cves": ["CVE-2018-11775"],
+      "tags": ["activemq", "ssl", "embedded-broker", "test-architecture"]
+    },
+    {
+      "learning_id": "activemq-hostname-vuln-pattern-20260209",
+      "category": "exploit_failure",
+      "title": "ActiveMQ TLS hostname bypass test pattern",
+      "description": "Generate keystores with wrong CN at container build time (keytool), use SslBrokerService with wrong-CN cert, connect ActiveMQSslConnectionFactory to localhost. Connection succeeds because configureServerSocket/initializeStreams don't set endpoint identification.",
+      "problem": "Need to demonstrate MITM-enabling hostname verification bypass",
+      "solution": "Architecture: keytool certs in Containerfile → SslBrokerService with wrong CN → ActiveMQSslConnectionFactory connects to localhost → message exchange proves full connectivity without hostname verification",
+      "severity": "high",
+      "applicable_versions": ["[5.0.0, 5.15.6)"],
+      "related_cves": ["CVE-2018-11775"],
+      "tags": ["activemq", "ssl", "hostname-verification", "mitm", "exploit-pattern"]
+    }
+  ]
+}

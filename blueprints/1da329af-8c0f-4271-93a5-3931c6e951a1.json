@@ -1,0 +1,81 @@
+{
+  "blueprint_id": "1da329af-8c0f-4271-93a5-3931c6e951a1",
+  "name": "CVE-2023-34396 Struts Memory Exhaustion Demo",
+  "description": "Demonstrates CVE-2023-34396 (GHSA-4g42-gqrg-4633, S2-064): Memory exhaustion via unbounded normal form fields in multipart requests. When multipart requests have non-file normal form fields, Struts brings them into memory as Strings without size checks, leading to OOM if struts.multipart.maxSize equals or exceeds available memory.",
+  "package_name": "org.apache.struts:struts2-core",
+  "package_version": "2.5.30",
+  "cve_ids": ["CVE-2023-34396", "GHSA-4g42-gqrg-4633"],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": ["struts", "memory-exhaustion", "dos", "multipart", "oom", "S2-064"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "struts",
+      "framework_version": "2.5.30"
+    },
+    "vulnerability_info": {
+      "type": "APPLICATION_LEVEL",
+      "category": "denial_of_service",
+      "attack_type": "memory_exhaustion",
+      "cwe_ids": ["CWE-770"],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-34396",
+        "https://cwiki.apache.org/confluence/display/WW/S2-064",
+        "https://github.com/apache/struts/releases/tag/STRUTS_2_5_31"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "struts",
+      "requires_config": true,
+      "config_files": ["struts.xml", "web.xml"],
+      "packaging": "war"
+    },
+    "osv_data": {
+      "id": "GHSA-4g42-gqrg-4633",
+      "summary": "Apache Struts vulnerable to memory exhaustion",
+      "details": "Denial of service via out of memory (OOM) owing to no sanity limit on normal form fields in multipart forms. When a Multipart request has non-file normal form fields, Struts used to bring them into memory as Strings without checking their sizes. This could lead to an OOM if developer has set struts.multipart.maxSize to a value equal or greater than the available memory.\n\nUpgrade to Struts 2.5.31 or 6.1.2.1 or greater",
+      "affected_versions": ["0 - 2.5.30", "6.0.0 - 6.1.2"]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.annotation.WebServlet;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\n/**\n * Health check servlet for container status verification\n */\n@WebServlet(name = \"HealthServlet\", urlPatterns = {\"/\", \"/health\", \"/api/health\"})\npublic class VulnApplication extends HttpServlet {\n\n    @Override\n    protected void doGet(HttpServletRequest request, HttpServletResponse response)\n            throws ServletException, IOException {\n        response.setContentType(\"application/json\");\n        response.setCharacterEncoding(\"UTF-8\");\n\n        PrintWriter out = response.getWriter();\n        out.print(\"{\\\"status\\\":\\\"UP\\\",\\\"service\\\":\\\"struts-memory-exhaustion\\\",\\\"cve\\\":\\\"CVE-2023-34396\\\"}\");\n        out.flush();\n    }\n}",
+    "VulnerableUploadAction.java": "package com.vuln;\n\nimport com.opensymphony.xwork2.ActionSupport;\nimport org.apache.struts2.ServletActionContext;\nimport org.apache.commons.io.FileUtils;\n\nimport java.io.File;\nimport java.io.IOException;\nimport java.util.UUID;\n\n/**\n * Vulnerable file upload action demonstrating CVE-2023-34396\n * \n * Vulnerability: No size limit on normal (non-file) form fields in multipart requests.\n * Struts loads all text fields into memory as Strings without bounds checking.\n * \n * Attack vector: Send multipart request with:\n * 1. Large text field(s) approaching JVM heap size\n * 2. Multiple large text fields to exhaust memory\n * 3. Trigger OOM condition causing DoS\n * \n * Expected behavior: Application crashes with OutOfMemoryError\n */\npublic class VulnerableUploadAction extends ActionSupport {\n    \n    private File upload;\n    private String uploadFileName;\n    private String uploadContentType;\n    private String description;\n    private String textField1;\n    private String textField2;\n    private String textField3;\n    \n    /**\n     * Execute upload action\n     * Vulnerable: All text fields loaded into memory without size checks\n     */\n    @Override\n    public String execute() throws Exception {\n        System.out.println(\"[VULN] Processing multipart upload request\");\n        System.out.println(\"[VULN] Upload file: \" + uploadFileName);\n        System.out.println(\"[VULN] Description length: \" + (description != null ? description.length() : 0));\n        System.out.println(\"[VULN] TextField1 length: \" + (textField1 != null ? textField1.length() : 0));\n        System.out.println(\"[VULN] TextField2 length: \" + (textField2 != null ? textField2.length() : 0));\n        System.out.println(\"[VULN] TextField3 length: \" + (textField3 != null ? textField3.length() : 0));\n        \n        // Calculate total memory used by text fields\n        long totalTextSize = 0;\n        if (description != null) totalTextSize += description.length();\n        if (textField1 != null) totalTextSize += textField1.length();\n        if (textField2 != null) totalTextSize += textField2.length();\n        if (textField3 != null) totalTextSize += textField3.length();\n        \n        System.out.println(\"[VULN] Total text field size: \" + (totalTextSize / 1024 / 1024) + \" MB\");\n        \n        // Memory info\n        Runtime runtime = Runtime.getRuntime();\n        long usedMemory = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024;\n        long maxMemory = runtime.maxMemory() / 1024 / 1024;\n        System.out.println(\"[VULN] Memory: \" + usedMemory + \" MB used / \" + maxMemory + \" MB max\");\n        \n        // Process file upload if present\n        if (upload != null) {\n            String uploadDir = ServletActionContext.getServletContext().getRealPath(\"/\") + \"uploads\";\n            File uploadDirFile = new File(uploadDir);\n            if (!uploadDirFile.exists()) {\n                uploadDirFile.mkdirs();\n            }\n            \n            String savedFileName = UUID.randomUUID().toString() + \"_\" + uploadFileName;\n            File destFile = new File(uploadDir, savedFileName);\n            \n            try {\n                FileUtils.copyFile(upload, destFile);\n                System.out.println(\"[VULN] File saved to: \" + destFile.getAbsolutePath());\n                addActionMessage(\"File uploaded successfully: \" + uploadFileName);\n                return SUCCESS;\n            } catch (IOException e) {\n                System.err.println(\"[VULN] Error saving file: \" + e.getMessage());\n                addActionError(\"Failed to save file: \" + e.getMessage());\n                return ERROR;\n            } catch (OutOfMemoryError e) {\n                System.err.println(\"[VULN] OUT OF MEMORY ERROR!\");\n                e.printStackTrace();\n                addActionError(\"Out of memory error: \" + e.getMessage());\n                return ERROR;\n            }\n        } else {\n            // No file, just processing text fields\n            addActionMessage(\"Text fields processed successfully\");\n            return SUCCESS;\n        }\n    }\n    \n    /**\n     * Health check endpoint\n     */\n    public String health() {\n        return SUCCESS;\n    }\n    \n    // Getters and setters\n    public File getUpload() { return upload; }\n    public void setUpload(File upload) { this.upload = upload; }\n    \n    public String getUploadFileName() { return uploadFileName; }\n    public void setUploadFileName(String uploadFileName) { this.uploadFileName = uploadFileName; }\n    \n    public String getUploadContentType() { return uploadContentType; }\n    public void setUploadContentType(String uploadContentType) { this.uploadContentType = uploadContentType; }\n    \n    public String getDescription() { return description; }\n    public void setDescription(String description) { this.description = description; }\n    \n    public String getTextField1() { return textField1; }\n    public void setTextField1(String textField1) { this.textField1 = textField1; }\n    \n    public String getTextField2() { return textField2; }\n    public void setTextField2(String textField2) { this.textField2 = textField2; }\n    \n    public String getTextField3() { return textField3; }\n    public void setTextField3(String textField3) { this.textField3 = textField3; }\n}",
+    "struts.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE struts PUBLIC\n    \"-//Apache Software Foundation//DTD Struts Configuration 2.5//EN\"\n    \"http://struts.apache.org/dtds/struts-2.5.dtd\">\n\n<struts>\n    <constant name=\"struts.devMode\" value=\"false\" />\n    \n    <!-- Configure multipart parsing -->\n    <!-- VULNERABLE CONFIG: maxSize set high but no limit on individual text fields -->\n    <!-- This allows text fields to consume all available heap memory -->\n    <constant name=\"struts.multipart.maxSize\" value=\"524288000\" /> <!-- 500MB total request size -->\n    \n    <!-- No maxStringLength limit - allows unlimited text field sizes -->\n    <!-- This is the vulnerability - text fields can be arbitrarily large -->\n    \n    <constant name=\"struts.multipart.saveDir\" value=\"/tmp/struts-upload\" />\n    <constant name=\"struts.action.extension\" value=\"action,\" />\n    \n    <package name=\"vulnerable\" extends=\"struts-default\">\n        \n        <!-- Memory exhaustion upload action -->\n        <action name=\"upload\" class=\"com.vuln.VulnerableUploadAction\" method=\"execute\">\n            <result name=\"success\">/success.jsp</result>\n            <result name=\"error\">/error.jsp</result>\n            <result name=\"input\">/error.jsp</result>\n        </action>\n        \n        <action name=\"vulnerable\" class=\"com.vuln.VulnerableUploadAction\" method=\"execute\">\n            <result name=\"success\">/success.jsp</result>\n            <result name=\"error\">/error.jsp</result>\n            <result name=\"input\">/error.jsp</result>\n        </action>\n        \n        <action name=\"healthcheck\" class=\"com.vuln.VulnerableUploadAction\" method=\"health\">\n            <result name=\"success\">/health.jsp</result>\n        </action>\n        \n    </package>\n</struts>",
+    "web.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<web-app xmlns=\"http://xmlns.jcp.org/xml/ns/javaee\"\n         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://xmlns.jcp.org/xml/ns/javaee\n                             http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd\"\n         version=\"4.0\">\n\n    <display-name>Struts CVE-2023-34396 Demo</display-name>\n    <description>\n        Demonstrates CVE-2023-34396 (S2-064): Memory exhaustion via unbounded text fields.\n        No size limit on normal form fields allows memory exhaustion DoS.\n    </description>\n\n    <filter>\n        <filter-name>struts2</filter-name>\n        <filter-class>org.apache.struts2.dispatcher.filter.StrutsPrepareAndExecuteFilter</filter-class>\n    </filter>\n\n    <filter-mapping>\n        <filter-name>struts2</filter-name>\n        <url-pattern>/*</url-pattern>\n    </filter-mapping>\n\n    <welcome-file-list>\n        <welcome-file>health.jsp</welcome-file>\n    </welcome-file-list>\n\n    <session-config>\n        <session-timeout>30</session-timeout>\n    </session-config>\n\n</web-app>",
+    "success.jsp": "<%@ page contentType=\"text/html;charset=UTF-8\" language=\"java\" %>\n<%@ taglib prefix=\"s\" uri=\"/struts-tags\" %>\n<html>\n<head>\n    <title>Upload Success</title>\n</head>\n<body>\n    <h1>Request Processed Successfully</h1>\n    <s:if test=\"hasActionMessages()\">\n        <div style=\"color: green;\">\n            <s:actionmessage/>\n        </div>\n    </s:if>\n    <p><a href=\"/\">Return to Home</a></p>\n</body>\n</html>",
+    "error.jsp": "<%@ page contentType=\"text/html;charset=UTF-8\" language=\"java\" %>\n<%@ taglib prefix=\"s\" uri=\"/struts-tags\" %>\n<html>\n<head>\n    <title>Error</title>\n</head>\n<body>\n    <h1>Request Error</h1>\n    <s:if test=\"hasActionErrors()\">\n        <div style=\"color: red;\">\n            <s:actionerror/>\n        </div>\n    </s:if>\n    <p>The request failed. This may indicate:</p>\n    <ul>\n        <li>Out of Memory condition (text fields too large)</li>\n        <li>Total request size exceeded maxSize</li>\n        <li>Server exhausted available heap memory</li>\n    </ul>\n    <p><a href=\"/\">Return to Home</a></p>\n</body>\n</html>",
+    "health.jsp": "<%@ page contentType=\"application/json;charset=UTF-8\" language=\"java\" %>\n{\"status\":\"UP\",\"service\":\"struts-memory-exhaustion\",\"cve\":\"CVE-2023-34396\",\"framework\":\"Apache Struts 2.5.30\"}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/upload.action",
+      "method": "POST",
+      "consumes": "multipart/form-data",
+      "description": "Vulnerable multipart upload - unbounded text fields cause memory exhaustion"
+    },
+    {
+      "path": "/vulnerable.action",
+      "method": "POST",
+      "consumes": "multipart/form-data",
+      "description": "Alias for vulnerable upload endpoint"
+    },
+    {
+      "path": "/healthcheck.action",
+      "method": "GET",
+      "consumes": "application/json",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": "application/json",
+      "description": "Root health check via servlet"
+    }
+  },
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

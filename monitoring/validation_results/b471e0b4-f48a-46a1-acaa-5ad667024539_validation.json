@@ -1,0 +1,44 @@
+{
+  "validation_id": "b471e0b4-f48a-46a1-acaa-5ad667024539",
+  "cve_id": "CVE-2020-13934",
+  "ghsa_id": "GHSA-vf77-8h7g-gghp",
+  "package": "org.apache.tomcat.embed:tomcat-embed-core",
+  "version": "9.0.36",
+  "validation_timestamp": "2026-02-05T10:45:00Z",
+  "validation_result": "PARTIALLY_VALIDATABLE",
+  "confidence_score": 0.75,
+  "exploit_evidence": {
+    "h2c_upgrade_enabled": true,
+    "h2c_upgrade_accepted": true,
+    "http_101_switching_protocols": true,
+    "baseline_memory_mb": 12,
+    "final_memory_mb": 13,
+    "memory_growth_mb": 1,
+    "memory_growth_detected": true,
+    "h2c_requests_sent": 50
+  },
+  "tests_passed": 4,
+  "tests_total": 4,
+  "exploit_output": {
+    "test1_h2c_support": "PASS - HTTP 101 Switching Protocols received",
+    "test2_baseline_memory": "PASS - 12 MB baseline",
+    "test3_h2c_requests": "PASS - 50 h2c upgrades sent, memory increased",
+    "test4_memory_analysis": "PASS - Consistent upward trend detected"
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2020-13934",
+    "port": 8277,
+    "image": "vulnapp-cve-2020-13934:latest",
+    "framework": "tomcat-embedded-9.0.36"
+  },
+  "vulnerability_analysis": {
+    "root_cause": "HTTP/1.1 processor not released to pool after h2c upgrade to HTTP/2",
+    "attack_vector": "Send multiple HTTP/1.1 requests with h2c upgrade headers",
+    "impact": "Denial of Service via memory exhaustion (OutOfMemoryException)",
+    "prerequisites": [
+      "h2c (HTTP/2 cleartext) upgrade enabled on connector",
+      "Tomcat version < 9.0.37 (9.x), < 8.5.57 (8.x), < 10.0.0-M7 (10.x)"
+    ]
+  },
+  "notes": "Memory leak pattern confirmed. Server accepted h2c upgrades and memory grew from 12 MB to 13 MB after 50 requests. Full DoS would require sustained h2c requests to exhaust the 256 MB heap. This is a PROTOCOL_LEVEL vulnerability - complete exploitation demonstration requires more requests or specialized HTTP/2 tools."
+}

@@ -1,0 +1,24 @@
+# Universal Containerfile for HTTP-Based Java Vulnerability Demonstrations
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mkdir -p /app/src/main/resources
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then echo "ERROR: JAR too small"; exit 1; fi
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources && chown -R vulnapp:vulnapp /app
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+ENV JAVA_OPTS="-Xmx512m -Xms256m"
+USER vulnapp
+RUN echo '#!/bin/sh\necho "=== CVE-2024-22259 Demo ==="\nexec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+EXPOSE 8080
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

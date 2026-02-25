@@ -1,0 +1,32 @@
+{
+  "blueprint_id": "9d04ccf7-898e-4a78-8d20-890eb73c3b42",
+  "cve_id": "CVE-2014-3577",
+  "ghsa_id": "GHSA-cfh5-3ghh-wfjx",
+  "package": "org.apache.httpcomponents:httpclient",
+  "version": "4.3.4",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 6,
+  "tests_total": 6,
+  "test_results": [
+    {"test": "CN Extraction Analysis", "passed": true, "detail": "StringTokenizer extracts 'localhost' from O field; LdapName correctly finds no CNs"},
+    {"test": "verify() spoofed ACCEPTED", "passed": true, "detail": "AbstractVerifier.verify('localhost', spoofedCert) returned ACCEPTED"},
+    {"test": "verify() control REJECTED", "passed": true, "detail": "Wrong-hostname cert correctly rejected"},
+    {"test": "HTTPS Connection Bypass", "passed": true, "detail": "HTTPS connection with spoofed cert accepted, HTTP 200 returned"},
+    {"test": "HTTPS Control REJECTED", "passed": true, "detail": "HTTPS connection with wrong-hostname cert correctly rejected"},
+    {"test": "Repeatability", "passed": true, "detail": "Exploit is repeatable across multiple attempts"}
+  ],
+  "vulnerable_functions_coverage": {
+    "AbstractVerifier.verify": {
+      "covered": true,
+      "evidence": "Direct verify() call with spoofed cert accepted hostname 'localhost'. HTTPS connection bypassed hostname verification. StringTokenizer splits O field value on commas ignoring RFC 1779 quoting, extracting 'CN=localhost' from Organization field.",
+      "tests": [2, 3, 4, 5, 6, 7]
+    }
+  },
+  "exploit_methodology": {
+    "attack_vector": "Certificate with no CN field but Organization field containing ', CN=target, ' (with target hostname between commas). Java X500Principal.toString() quotes the O value per RFC 1779, but StringTokenizer ignores quotes and splits on all commas, extracting the target hostname as cns[0].",
+    "preconditions": "Application uses HttpClient 4.3.4 or earlier with default BrowserCompatHostnameVerifier",
+    "impact": "MITM attack - attacker can present certificate for any hostname by embedding target in O field"
+  },
+  "timestamp": "2026-02-09T12:00:00Z"
+}

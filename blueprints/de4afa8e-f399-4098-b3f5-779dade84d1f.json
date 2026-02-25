@@ -1,0 +1,75 @@
+{
+  "blueprint_id": "de4afa8e-f399-4098-b3f5-779dade84d1f",
+  "name": "XStream Denial of Service via void Type Deserialization",
+  "description": "Denial of Service vulnerability in XStream before 1.4.10. When unmarshalling XML containing <void/>, XStream attempts to instantiate void.class via Unsafe.allocateInstance() which throws InstantiationException, crashing the application. The root cause is PrimitiveTypePermission.allows() returning true for void.class (since void.class.isPrimitive() is true) but void cannot be instantiated. The fix in 1.4.10 explicitly excludes void from PrimitiveTypePermission and adds defense-in-depth checks in SunLimitedUnsafeReflectionProvider.newInstance().",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.9",
+  "cve_ids": ["CVE-2017-7957"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T19:00:00",
+  "tags": ["dos", "deserialization", "xstream", "void-type", "cwe-20"],
+  "metadata": {
+    "ghsa_id": "GHSA-7hwc-46rm-65jh",
+    "cwe_ids": ["CWE-20"],
+    "vulnerability_type": "Denial of Service (Application Crash)",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2017-7957",
+      "summary": "XStream can cause a Denial of Service when unmarshalling void type",
+      "details": "XStream through 1.4.9 can cause a Denial of Service by attempting to create instances of void during unmarshalling. The crafted XML input triggers Unsafe.allocateInstance(void.class) which throws InstantiationException.",
+      "published": "2017-04-29T19:59:00Z",
+      "modified": "2026-02-06T22:14:52Z",
+      "affected_versions": "<1.4.10",
+      "fixed_versions": "1.4.10",
+      "aliases": ["GHSA-7hwc-46rm-65jh"]
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/x-stream/xstream/commit/6e546ec366419158b1e393211be6d78ab9604ab",
+        "https://github.com/x-stream/xstream/commit/8542d02d9ac5d384c85f4b33d6c1888c53bd55d",
+        "https://github.com/x-stream/xstream/commit/b3570be2f39234e61f99f9a20640756ea71b1b4"
+      ],
+      "fix_details": "Three-layer fix: (1) PrimitiveTypePermission.allows() excludes void.class and Void.class, (2) SunLimitedUnsafeReflectionProvider.newInstance() returns ConversionException for void, (3) InternalBlackList converter blocks void/Void types entirely."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "com.thoughtworks.xstream.XStream",
+        "function": "fromXML",
+        "role": "Entry point for XML deserialization. Accepts <void/> element and attempts to unmarshal it, triggering the void instantiation crash path."
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting XStream void DoS Demo\");\n        System.out.println(\"[VULN] Package: xstream 1.4.9\");\n        System.out.println(\"[VULN] CVE-2017-7957: DoS via void type deserialization\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport com.thoughtworks.xstream.XStream;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"status\", \"healthy\");\n        resp.put(\"cve\", \"CVE-2017-7957\");\n        resp.put(\"package\", \"xstream:1.4.9\");\n        resp.put(\"vulnerable\", true);\n        resp.put(\"xstream_version\", com.thoughtworks.xstream.XStream.class.getPackage().getImplementationVersion());\n        return resp;\n    }\n\n    @PostMapping(value = \"/vulnerable/xstream\", consumes = \"application/xml\")\n    public Map<String, Object> deserializeXml(@RequestBody String xml) {\n        Map<String, Object> resp = new HashMap<>();\n        try {\n            System.out.println(\"[VULN] XStream.fromXML called with payload: \" + xml.substring(0, Math.min(xml.length(), 200)));\n            XStream xstream = new XStream();\n            Object result = xstream.fromXML(xml);\n            resp.put(\"success\", true);\n            resp.put(\"result_type\", result != null ? result.getClass().getName() : \"null\");\n            resp.put(\"result\", result != null ? result.toString() : \"null\");\n            System.out.println(\"[VULN] Deserialization completed successfully\");\n        } catch (Exception e) {\n            System.out.println(\"[VULN] Deserialization error: \" + e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"success\", false);\n            resp.put(\"error\", e.getClass().getName());\n            resp.put(\"error_message\", e.getMessage() != null ? e.getMessage().substring(0, Math.min(e.getMessage().length(), 500)) : \"null\");\n            // Include stack trace summary for analysis\n            StringBuilder trace = new StringBuilder();\n            for (StackTraceElement ste : e.getStackTrace()) {\n                if (ste.getClassName().contains(\"xstream\") || ste.getClassName().contains(\"sun.misc\")) {\n                    trace.append(ste.toString()).append(\"\\n\");\n                }\n            }\n            resp.put(\"stack_trace_summary\", trace.toString());\n        }\n        return resp;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Health check with version info"
+    },
+    {
+      "path": "/vulnerable/xstream",
+      "method": "POST",
+      "consumes": ["application/xml"],
+      "produces": ["application/json"],
+      "description": "XStream deserialization endpoint - <void/> payload crashes via InstantiationException"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

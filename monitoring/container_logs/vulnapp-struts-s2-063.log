@@ -1,0 +1,10 @@
+[VULN-S2-063] Processing multipart upload request
+[VULN-S2-063] Upload file: test.txt
+[VULN-S2-063] Description length: 55
+[VULN-S2-063] Items count: 10
+[VULN-S2-063] TextField1 length: 104857600
+[VULN-S2-063] TextField2 length: 0
+[VULN-S2-063] TextField3 length: 0
+[VULN-S2-063] Total text field size: 150 MB
+[VULN-S2-063] Memory: 237 MB used / 256 MB max
+[VULN-S2-063] File saved to: /usr/local/tomcat/webapps/ROOT/uploads/f4a5ca22-e78e-4b5d-b8d6-84a98e09f9a1_test.txt

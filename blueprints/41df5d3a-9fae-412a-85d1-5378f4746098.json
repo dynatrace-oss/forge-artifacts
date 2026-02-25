@@ -1,0 +1,59 @@
+{
+  "blueprint_id": "41df5d3a-9fae-412a-85d1-5378f4746098",
+  "cve_id": "CVE-2018-1304",
+  "ghsa_id": "GHSA-6rxj-58jh-436r",
+  "package": "org.apache.tomcat.embed:tomcat-embed-core",
+  "version": "9.0.4",
+  "fixed_version": "9.0.5",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "Security Constraint Bypass",
+  "cwe": "CWE-284",
+  "cvss_score": 5.9,
+  "severity": "MODERATE",
+  "description": "The URL pattern of '' (empty string) which exactly maps to the context root was not correctly handled in Apache Tomcat when used as part of a security constraint definition. In RealmBase.findSecurityConstraints(), the exact match check 'uri.equals(patterns[k])' fails because '/' != '' (empty string). The Servlet Spec Section 12.2 defines '' as mapping to the context root. This causes the constraint to be ignored, allowing unauthorized users to access protected resources at the context root.",
+  "metadata": {
+    "framework_info": {
+      "framework": "tomcat-embedded",
+      "container_type": "tomcat",
+      "java_version": "11"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-6rxj-58jh-436r",
+      "aliases": ["CVE-2018-1304"],
+      "affected_ranges": [
+        {"type": "ECOSYSTEM", "introduced": "9.0.0", "fixed": "9.0.5"},
+        {"type": "ECOSYSTEM", "introduced": "8.5.0", "fixed": "8.5.28"},
+        {"type": "ECOSYSTEM", "introduced": "8.0.0", "fixed": "8.0.51"},
+        {"type": "ECOSYSTEM", "introduced": "7.0.0", "fixed": "7.0.86"}
+      ],
+      "severity": "MODERATE",
+      "cvss_vector": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N"
+    },
+    "github_context": {
+      "fix_commits": ["https://github.com/apache/tomcat/commit/723ea6a5bc5e7bc49e5ef84273c3b3c164a6a4fd"],
+      "fix_summary": "Two changes in RealmBase.findSecurityConstraints(): (1) Normalize empty URI to '/' via 'uri.length() == 0' check. (2) Add special-case match for empty pattern: 'patterns[k].length() == 0 && uri.equals(\"/\")' in exact match phase."
+    }
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.catalina.realm.RealmBase",
+      "function": "findSecurityConstraints",
+      "description": "Matches request URI against security constraint URL patterns in 4 phases (exact, prefix, extension, default). The exact match 'uri.equals(patterns[k])' fails for empty pattern '' vs URI '/' because '/' != ''. Also missing normalization of empty URI to '/'. Fix adds 'patterns[k].length() == 0 && uri.equals(\"/\")' condition."
+    }
+  ],
+  "endpoint_metadata": {
+    "endpoints": [
+      {"path": "/api/health", "method": "GET", "description": "Health check (unprotected)"},
+      {"path": "/", "method": "GET", "description": "Context root - protected by empty URL pattern '' (VULNERABLE: constraint ignored)"},
+      {"path": "/admin/secret", "method": "GET", "description": "Admin endpoint - protected by /admin/* pattern (works correctly)"},
+      {"path": "/api/info", "method": "GET", "description": "Shows security constraint configuration"}
+    ]
+  },
+  "code_snippets": {
+    "TomcatServer.java": "Embedded Tomcat 9.0.4 with programmatic security constraints. Configures '' pattern for context root and '/admin/*' for admin paths, with BasicAuthenticator valve and custom RealmBase-extending realm.",
+    "ProtectedRootServlet.java": "Servlet mapped to context root via '' pattern. Returns authentication status showing whether user was authenticated.",
+    "ProtectedPathServlet.java": "Servlet at /admin/secret for control test. Protected by /admin/* pattern which works correctly.",
+    "HealthServlet.java": "Health check endpoint.",
+    "InfoServlet.java": "Returns security constraint configuration details."
+  }
+}

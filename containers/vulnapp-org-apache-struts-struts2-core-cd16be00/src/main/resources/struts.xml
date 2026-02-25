@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 2.5//EN"
+    "http://struts.apache.org/dtds/struts-2.5.dtd">
+
+<struts>
+    <constant name="struts.devMode" value="false" />
+    
+    <!-- Configure multipart parsing -->
+    <!-- VULNERABLE CONFIG: maxSize set high but no limit on individual text fields or list bounds -->
+    <!-- This allows text fields and list items to consume all available heap memory -->
+    <constant name="struts.multipart.maxSize" value="524288000" /> <!-- 500MB total request size -->
+    
+    <!-- No maxStringLength limit - allows unlimited text field sizes -->
+    <!-- No list bounds checking - allows unbounded list parameters -->
+    <!-- This is the vulnerability - text fields and lists can be arbitrarily large -->
+    
+    <constant name="struts.multipart.saveDir" value="/tmp/struts-upload" />
+    <constant name="struts.action.extension" value="action," />
+    
+    <package name="vulnerable" extends="struts-default">
+        
+        <!-- Memory exhaustion upload action -->
+        <action name="upload" class="com.vuln.VulnerableUploadAction" method="execute">
+            <result name="success">/success.jsp</result>
+            <result name="error">/error.jsp</result>
+            <result name="input">/error.jsp</result>
+        </action>
+        
+        <action name="vulnerable" class="com.vuln.VulnerableUploadAction" method="execute">
+            <result name="success">/success.jsp</result>
+            <result name="error">/error.jsp</result>
+            <result name="input">/error.jsp</result>
+        </action>
+        
+        <action name="healthcheck" class="com.vuln.VulnerableUploadAction" method="health">
+            <result name="success">/health.jsp</result>
+        </action>
+        
+    </package>
+</struts>

@@ -1,0 +1,52 @@
+{
+  "validation_id": "val-67c41e68-jackson-dos",
+  "blueprint_id": "67c41e68-b72f-44bd-ba6c-f929ef9d3c9e",
+  "cve_id": "CVE-2021-46877",
+  "ghsa_id": "GHSA-3x8x-79m2-3w2w",
+  "container_name": "jackson-test-67c41e68",
+  "container_port": 8270,
+  "exploit_script": "CVE-2021-46877_exploit_v3.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "HTTP 500 error during deserialization",
+    "OutOfMemoryError: Requested array size exceeds VM limit",
+    "Stack trace shows NodeSerialization.readExternal:48",
+    "Heap dump created (31MB dump file)",
+    "CVE marker present in error response"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "CVE-2021-46877 EXPLOITED! (3 indicators)\n- Manipulated NodeSerialization JSON length field\n- Set length to 0x7FFFFFFF (2147483647 bytes)\n- Triggered 2GB buffer allocation in readObject()\n- Caused OutOfMemoryError / DoS condition",
+  "container_logs_snippet": "java.lang.OutOfMemoryError: Requested array size exceeds VM limit\nDumping heap to /app/oom_dump.hprof ...\nHeap dump file created [31212366 bytes in 0.054 secs]\n[VULN] OutOfMemoryError during deserialization!\nat com.fasterxml.jackson.databind.node.NodeSerialization.readExternal(NodeSerialization.java:48)",
+  "test_duration_seconds": 45.0,
+  "timestamp": "2025-11-10T18:45:00",
+  "validation_method": "manual",
+  "notes": "CVE-2021-46877 successfully exploited. Jackson Databind 2.12.5 uses NodeSerialization proxy class for JDK serialization of JsonNode objects. The vulnerability is in readExternal() method which reads a 4-byte length field, then allocates byte[length] buffer before reading actual data. Exploit manipulates this length field from legitimate value (15 bytes) to Integer.MAX_VALUE (2147483647 bytes = 2GB). Server attempts allocation and triggers OutOfMemoryError with 512MB heap limit. Full exploitation confirmed with heap dump generation.",
+  "vulnerability_details": {
+    "package": "com.fasterxml.jackson.core:jackson-databind",
+    "version": "2.12.5",
+    "vulnerable_class": "com.fasterxml.jackson.databind.node.NodeSerialization",
+    "vulnerable_method": "readExternal",
+    "vulnerability_type": "Denial of Service via JDK Serialization",
+    "cwe_ids": ["CWE-770"],
+    "cvss_score": 7.5,
+    "severity": "HIGH",
+    "attack_vector": "NETWORK",
+    "classification": "APPLICATION_LEVEL"
+  },
+  "test_metadata": {
+    "base_payload_size": 96,
+    "malicious_payload_size": 96,
+    "length_field_offset": 76,
+    "original_length": "0x0000000f",
+    "malicious_length": "0x7fffffff",
+    "heap_limit": "512m",
+    "heap_dump_size": 31212366,
+    "exploitation_technique": "Modified NodeSerialization JSON length field in JDK serialized payload",
+    "endpoints_tested": [
+      "POST /vulnerable/deserialize",
+      "POST /vulnerable/jsonnode (helper)"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "blueprint_id": "d7142f60-b547-4ee7-a616-cbb7960a6909",
+  "cve_id": "CVE-2013-5823",
+  "package_name": "org.apache.santuario:xmlsec",
+  "package_version": "1.5.2",
+  "vulnerability_type": "DENIAL_OF_SERVICE",
+  "cwe_id": "CWE-835",
+  "classification": "FRAMEWORK_INTERNAL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnerableXmlSecApp.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.web.bind.annotation.*;\n\nimport org.apache.xml.security.utils.UnsyncByteArrayOutputStream;\n\nimport java.util.*;\nimport java.util.concurrent.*;\n\n@SpringBootApplication\n@RestController\npublic class VulnerableXmlSecApp {\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> result = new LinkedHashMap<>();\n        result.put(\"status\", \"healthy\");\n        result.put(\"vulnerability\", \"CVE-2013-5823\");\n        result.put(\"package\", \"org.apache.santuario:xmlsec 1.5.2\");\n        result.put(\"class\", \"org.apache.xml.security.utils.UnsyncByteArrayOutputStream\");\n        result.put(\"function\", \"expandSize / write\");\n        return result;\n    }\n\n    @GetMapping(\"/api/test/infinite-loop\")\n    public Map<String, Object> testInfiniteLoop(@RequestParam(defaultValue = \"5\") int timeoutSec) {\n        Map<String, Object> result = new LinkedHashMap<>();\n        ExecutorService executor = Executors.newSingleThreadExecutor();\n        long startTime = System.nanoTime();\n        int[] chunkCount = {0};\n        Future<?> future = executor.submit(() -> {\n            UnsyncByteArrayOutputStream baos = new UnsyncByteArrayOutputStream();\n            byte[] chunk = new byte[64 * 1024 * 1024];\n            for (int i = 0; i < 12; i++) {\n                baos.write(chunk);\n                chunkCount[0] = i + 1;\n            }\n        });\n        try {\n            future.get(timeoutSec, TimeUnit.SECONDS);\n            result.put(\"vulnerability_triggered\", false);\n        } catch (TimeoutException e) {\n            future.cancel(true);\n            result.put(\"vulnerability_triggered\", true);\n            result.put(\"status\", \"VULNERABLE\");\n        } catch (Exception e) {\n            result.put(\"error\", e.getClass().getName());\n        } finally {\n            executor.shutdownNow();\n        }\n        result.put(\"elapsed_ms\", (System.nanoTime() - startTime) / 1_000_000);\n        result.put(\"chunks_written\", chunkCount[0]);\n        return result;\n    }\n\n    public static void main(String[] args) {\n        org.apache.xml.security.Init.init();\n        SpringApplication.run(VulnerableXmlSecApp.class, args);\n    }\n}"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/api/test/basic-write", "/api/test/expand-behavior", "/api/test/infinite-loop", "/api/test/write-overflow"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.xml.security.utils.UnsyncByteArrayOutputStream",
+      "method": "<init>",
+      "evidence": "Constructor creates initial 8192-byte buffer. Class confirmed on classpath via basic-write test (wrote 102400 bytes). The xlsx lists <init> as the vulnerable function entry point."
+    },
+    {
+      "class": "org.apache.xml.security.utils.UnsyncByteArrayOutputStream",
+      "method": "expandSize",
+      "evidence": "Thread stuck after 8 chunks (512MB). expandSize() uses <<2 growth that overflows int to negative. while(newPos > newSize) becomes infinite loop when newSize wraps negative. Timeout at 8005ms confirms hang."
+    },
+    {
+      "class": "org.apache.xml.security.utils.UnsyncByteArrayOutputStream",
+      "method": "write",
+      "evidence": "write(byte[]) calls expandSize(pos + arg0.length) without checking for integer overflow in pos + arg0.length. Fix adds: if ((Integer.MAX_VALUE - pos) < arg0.length) throw new OutOfMemoryError()."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.7.18"
+    },
+    "osv_data": {
+      "id": "GHSA-8gwc-x7mg-7p7p",
+      "summary": "Apache XML Security For Java vulnerable to Infinite Loop",
+      "details": "Affected versions of xmlsec are subject to a denial of service vulnerability. Should a user check the signature of a message larger than 512 MB, the method expandSize(int newPos) of class org.apache.xml.security.utils.UnsyncByteArrayOutputStream goes in an endless loop.",
+      "severity": "MODERATE",
+      "affected_versions": "[1.4.0,1.4.8), [1.5.0,1.5.3)"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/apache/santuario-java/commit/55a48497dfbf3fe63a81e67c13160b3f41ebb1f3",
+        "https://github.com/apache/santuario-java/commit/f9a61f2df9473237aa71308c28113540b4063d33"
+      ],
+      "fix_description": "Changed expandSize() from <<2 (quadruple) to <<1 (double) growth with overflow cap at Integer.MAX_VALUE. Added overflow check in all three write() methods: if ((Integer.MAX_VALUE - pos) < arg0.length) throw new OutOfMemoryError()."
+    }
+  }
+}

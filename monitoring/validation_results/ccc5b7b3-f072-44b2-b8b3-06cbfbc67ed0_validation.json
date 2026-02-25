@@ -1,0 +1,35 @@
+{
+  "blueprint_id": "ccc5b7b3-f072-44b2-b8b3-06cbfbc67ed0",
+  "cve_id": "CVE-2019-10247",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "validation_timestamp": "2026-02-09T15:30:00Z",
+  "test_summary": {
+    "total_tests": 7,
+    "passed": 6,
+    "failed": 1,
+    "pass_rate": 0.86
+  },
+  "test_details": [
+    {"test": "Root Path Disclosure", "result": "PASS", "description": "Root '/' 404 reveals 3 base resource file paths (file:///tmp/jetty-*-base-*)"},
+    {"test": "Non-existent Path Disclosure", "result": "FAIL", "description": "Non-existent path gets standard 404, not DefaultHandler listing"},
+    {"test": "context.toString() in HTML", "result": "PASS", "description": "4 context.toString() outputs found: ServletContextHandler@hash{/path,file:///...,AVAILABLE}"},
+    {"test": "Arrow Separator Present", "result": "PASS", "description": "Arrow separator '--->' found 4 times (precedes leaked context info)"},
+    {"test": "All Context Paths Leaked", "result": "PASS", "description": "All 3/3 configured base resource paths found in 404 page"},
+    {"test": "Valid Context No Leak", "result": "PASS", "description": "Valid context /app returns normal response without path disclosure"},
+    {"test": "Jetty Version in 404", "result": "PASS", "description": "Jetty version 9.4.z-SNAPSHOT disclosed in 404 page"}
+  ],
+  "vulnerable_functions_coverage": {
+    "DefaultHandler.handle": {
+      "covered": true,
+      "evidence": "Requesting root '/' triggers DefaultHandler.handle() which outputs HTML with context.toString() for all 4 contexts. Three contexts with base resources leak full file system paths. The arrow separator '--->' and context.toString() format (class@hash{path,resource,state}) are both present, matching the exact code lines removed in the fix commit."
+    }
+  },
+  "exploitation_evidence": {
+    "vulnerability_type": "Information Disclosure (server directory paths)",
+    "attack_vector": "HTTP GET to root path '/' when no context matches, triggering DefaultHandler 404 page",
+    "impact": "Attacker learns fully qualified directory paths on server file system, enabling targeted path traversal or other attacks",
+    "root_cause": "DefaultHandler.handle() includes context.toString() in 404 HTML, which contains the base resource directory path",
+    "fix": "Removed context.toString() from HTML output in Jetty 9.4.17"
+  }
+}

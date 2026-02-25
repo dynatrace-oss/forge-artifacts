@@ -1,0 +1,48 @@
+{
+  "blueprint_id": "d7142f60-b547-4ee7-a616-cbb7960a6909",
+  "cve_id": "CVE-2013-5823",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "test_results": {
+    "total_tests": 6,
+    "passed_tests": 6,
+    "failed_tests": 0,
+    "test_details": [
+      {"name": "Health Check", "result": "PASS", "details": "xmlsec 1.5.2 confirmed"},
+      {"name": "Basic Write", "result": "PASS", "details": "UnsyncByteArrayOutputStream wrote 102400 bytes, output verified"},
+      {"name": "Expand Behavior (<<2)", "result": "PASS", "details": "Quadruple growth factor confirmed, vulnerable to int overflow"},
+      {"name": "Infinite Loop (core vuln)", "result": "PASS", "details": "Thread stuck after 8 chunks (512MB), timeout at 8005ms. expandSize() integer overflow caused infinite loop"},
+      {"name": "Write Overflow Info", "result": "PASS", "details": "Missing overflow check in write() confirmed, class works correctly for normal sizes"},
+      {"name": "Vulnerable Class Confirmed", "result": "PASS", "details": "org.apache.xml.security.utils.UnsyncByteArrayOutputStream on classpath, Santuario 1.5.2"}
+    ]
+  },
+  "vulnerability_evidence": {
+    "infinite_loop_triggered": true,
+    "timeout_ms": 8005,
+    "chunks_before_hang": 8,
+    "data_size_at_hang": "~512MB",
+    "mechanism": "expandSize() uses newSize = newSize << 2. After ~9 doublings from 8192, int overflows to negative. while(newPos > newSize) never terminates because negative < positive.",
+    "fix": "Changed <<2 to <<1 with overflow cap at Integer.MAX_VALUE. Added OOM throw in write() for pos + length overflow."
+  },
+  "vulnerable_functions_coverage": {
+    "UnsyncByteArrayOutputStream.<init>": {
+      "covered": true,
+      "evidence": "Constructor called in all tests, creates initial 8192-byte buffer"
+    },
+    "UnsyncByteArrayOutputStream.expandSize": {
+      "covered": true,
+      "evidence": "Thread timeout proves expandSize() entered infinite loop at 8 chunks (~512MB). The <<2 growth overflows int."
+    },
+    "UnsyncByteArrayOutputStream.write": {
+      "covered": true,
+      "evidence": "write(byte[]) called with 64MB chunks, triggers expandSize(). Missing pos+length overflow check confirmed."
+    }
+  },
+  "container": {
+    "name": "vulnapp-cve-2013-5823",
+    "port": 8316,
+    "image": "vulnapp-cve-2013-5823:latest"
+  },
+  "exploit_script": "CVE-2013-5823_exploit.py",
+  "date_tested": "2026-02-09"
+}

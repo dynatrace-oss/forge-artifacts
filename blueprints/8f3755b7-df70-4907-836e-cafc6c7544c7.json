@@ -1,0 +1,45 @@
+{
+  "blueprint_id": "8f3755b7-df70-4907-836e-cafc6c7544c7",
+  "cve_id": "CVE-2018-11797",
+  "package_name": "org.apache.pdfbox:pdfbox",
+  "package_version": "2.0.11",
+  "vulnerability_type": "DENIAL_OF_SERVICE",
+  "cwe_id": "CWE-400",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting PDFBox DoS Demo\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "Spring Boot controller with PDF upload endpoint that calls PDDocument.load() followed by page.getMediaBox() which internally calls COSArray.toFloatArray(). The toFloatArray() method blindly casts array elements to COSNumber without type checking."
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/vulnerable/parse", "/vulnerable/toFloatArray"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.pdfbox.cos.COSArray",
+      "method": "toFloatArray",
+      "evidence": "Crafted PDF with non-COSNumber elements in MediaBox array triggers ClassCastException. The method does (COSNumber)getObject(i) without instanceof check. Fix in 2.0.12 adds: base instanceof COSNumber ? ((COSNumber) base).floatValue() : 0"
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "summary": "Apache PDFBox DoS via crafted PDF page tree",
+      "details": "In Apache PDFBox 1.8.0 to 1.8.15 and 2.0.0RC1 to 2.0.11, a carefully crafted PDF file can trigger an extremely long running computation when parsing the page tree.",
+      "aliases": ["GHSA-gx96-vgf7-hwfg"],
+      "severity": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/apache/pdfbox/commit/4fa98533358c106522cd1bfe4cd9be2532af852",
+        "https://github.com/apache/pdfbox/commit/a6deb9d7ffec79986cac82345db724b343ca3e5",
+        "https://github.com/apache/pdfbox/commit/f7dc8eed7df007c88421919932e2d4de44d2ae2"
+      ],
+      "fix_description": "PDFBOX-4283: treat invalid elements as 0. Changed toFloatArray() to check instanceof COSNumber before casting, returning 0 for non-numeric elements instead of throwing ClassCastException."
+    }
+  }
+}

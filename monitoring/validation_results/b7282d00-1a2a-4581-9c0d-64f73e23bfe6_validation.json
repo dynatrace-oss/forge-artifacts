@@ -1,0 +1,35 @@
+{
+  "blueprint_id": "b7282d00-1a2a-4581-9c0d-64f73e23bfe6",
+  "cve_id": "CVE-2019-12402",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "validation_timestamp": "2026-02-09T15:00:00Z",
+  "test_summary": {
+    "total_tests": 7,
+    "passed": 5,
+    "failed": 2,
+    "pass_rate": 0.71
+  },
+  "test_details": [
+    {"test": "Normal ZIP Creation", "result": "PASS", "description": "Normal ZIP with valid filename created successfully (158 bytes)"},
+    {"test": "Valid Surrogate Pair", "result": "PASS", "description": "Valid surrogate pair (rainbow emoji) completed in 0ms - control test"},
+    {"test": "Orphan High Surrogate DoS", "result": "PASS", "description": "Orphan high surrogate (\\uD83C) caused infinite loop, timeout after 3005ms"},
+    {"test": "Orphan Low Surrogate DoS", "result": "FAIL", "description": "Orphan low surrogate completed normally (encoder may handle differently)"},
+    {"test": "Embedded Surrogate DoS", "result": "FAIL", "description": "Embedded orphan surrogate in filename completed (10ms) - encoder may resolve partial surrogates with context"},
+    {"test": "Thread Exhaustion DoS", "result": "PASS", "description": "3/3 threads blocked in infinite loop - demonstrates real DoS impact"},
+    {"test": "Normal After DoS", "result": "PASS", "description": "Normal operations still work after DoS threads consumed"}
+  ],
+  "vulnerable_functions_coverage": {
+    "NioZipEncoding.encode": {
+      "covered": true,
+      "evidence": "Triggered via ZipArchiveOutputStream.putArchiveEntry(new ZipArchiveEntry('\\uD83C')). Confirmed infinite loop: timeout hit at 3005ms. Thread exhaustion test showed 3/3 threads permanently blocked in encode()."
+    }
+  },
+  "exploitation_evidence": {
+    "vulnerability_type": "Denial of Service via infinite loop",
+    "attack_vector": "Attacker-controlled ZIP entry filenames with orphan surrogate characters",
+    "impact": "Each malicious filename permanently blocks a server thread. Repeated requests exhaust thread pool = DoS.",
+    "root_cause": "NioZipEncoding.encode() while loop handles overflow (buffer growth) but has no exit for underflow/error results from CharsetEncoder",
+    "fix": "Added break on isUnderflow() || isError() in version 1.19"
+  }
+}

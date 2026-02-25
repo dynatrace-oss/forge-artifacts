@@ -1,0 +1,21 @@
+# Stage 1: Build
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mkdir -p src/main/resources && mvn package -DskipTests -q
+# Verify fat JAR
+RUN jarfile=$(ls target/*.jar | head -1) && \
+    size=$(stat -c%s "$jarfile" 2>/dev/null || stat -f%z "$jarfile") && \
+    echo "JAR size: $size bytes" && \
+    test "$size" -gt 1000000 || (echo "ERROR: JAR too small" && exit 1)
+
+# Stage 2: Runtime
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+COPY --from=build /app/target/*.jar /app/application.jar
+EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8080/api/health || exit 1
+CMD ["java", "-jar", "/app/application.jar"]

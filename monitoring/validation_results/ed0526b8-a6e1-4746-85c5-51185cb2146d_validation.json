@@ -1,0 +1,36 @@
+{
+  "blueprint_id": "ed0526b8-a6e1-4746-85c5-51185cb2146d",
+  "cve_id": "CVE-2020-26259",
+  "validation_timestamp": "2026-02-07T17:30:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "exploit_script": "CVE-2020-26259_exploit.py",
+  "container_name": "vulnapp-cve-2020-26259",
+  "port": 8290,
+  "test_results": {
+    "total_tests": 6,
+    "passed": 5,
+    "failed": 1,
+    "tests": [
+      {"name": "health", "result": "PASS", "details": "Application healthy on port 8290"},
+      {"name": "setup", "result": "PASS", "details": "Target file /tmp/target_file.txt created and verified"},
+      {"name": "direct_deletion", "result": "PASS", "details": "File /tmp/target_file.txt DELETED via NativeString->Base64Data->XmlDataSource->ReadAllStream$FileStream gadget chain"},
+      {"name": "simplified_deletion", "result": "FAIL", "details": "Simplified payload without NativeString wrapper deserialized FileStream but did not trigger deletion (close() not called)"},
+      {"name": "not_blocked", "result": "PASS", "details": "ReadAllStream$FileStream NOT in default deny list - deserialized successfully without ForbiddenClassException"},
+      {"name": "alt_deletion", "result": "PASS", "details": "Second file deletion confirmed via NativeString chain on re-created target file"}
+    ]
+  },
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_confirmed": true,
+    "mechanism": "XStream 1.4.14 fromXML() deserializes ReadAllStream$FileStream gadget via NativeString chain. The FileStream's tempFile field points to target file. When the stream is consumed during Base64Data.toString(), the underlying FileStream is read and closed, triggering deletion of tempFile. The setupSecurity() deny list does not include ReadAllStream$FileStream pattern (fixed in 1.4.15 with JAXWS_FILE_STREAM regex).",
+    "impact": "Remote attacker can delete arbitrary known files on the server by sending crafted XML to any XStream.fromXML() endpoint",
+    "prerequisites": "Java 8 runtime (JAX-WS internal classes required), XStream default security (no whitelist)"
+  },
+  "vulnerable_functions_coverage": {
+    "com.thoughtworks.xstream.XStream.fromXML": {
+      "covered": true,
+      "evidence": "fromXML() called directly on attacker-controlled XML. Deserialization processes ReadAllStream$FileStream gadget, resulting in file deletion."
+    }
+  }
+}

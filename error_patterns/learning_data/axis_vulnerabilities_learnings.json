@@ -1,0 +1,60 @@
+{
+  "framework": "Apache Axis SOAP Library",
+  "package": "axis:axis",
+  "learning_version": "1.0.0",
+  "last_updated": "2026-02-07T19:45:00Z",
+  "cves_analyzed": [
+    "CVE-2014-3596"
+  ],
+  "learnings": [
+    {
+      "learning_id": "axis_001",
+      "category": "build_error",
+      "title": "Axis 1.4 Requires Java 8 for sun.security.x509 Access",
+      "description": "When using sun.security.x509 classes for in-memory certificate generation in tests, Java 11+ JPMS blocks access to these internal packages.",
+      "problem": "Java 11 module system prevents access to sun.security.x509 (CertificateValidity, X509CertInfo, X509CertImpl etc.) needed for programmatic certificate generation in the vulnerable app.",
+      "solution": "Two approaches: (1) Use Java 8 (maven:3.8-openjdk-8, eclipse-temurin:8-jre) where sun.security.x509 is accessible, or (2) Use keytool in Containerfile to pre-generate keystores with wrong CN certs, then load them via standard Java KeyStore API in the app code. Approach 2 is cleaner and doesn't depend on internal JDK APIs.",
+      "code_example": "# In Containerfile:\nRUN keytool -genkeypair -alias wrongcn -keyalg RSA -keysize 2048 \\\n    -dname \"CN=wrong-hostname.example.com\" \\\n    -keystore /app/wrong-cn.jks -storepass changeit -keypass changeit",
+      "severity": "critical",
+      "applicable_versions": ["1.4"],
+      "related_cves": ["CVE-2014-3596"],
+      "tags": ["axis", "java-version", "jpms", "sun-security", "keytool", "build-error"]
+    },
+    {
+      "learning_id": "axis_002",
+      "category": "exploit_development",
+      "title": "Axis Hostname Bypass Test Architecture: Local HTTPS Server + Axis Client",
+      "description": "CVE-2014-3596 is a MITM vulnerability. Testing requires both a fake HTTPS server and Axis client in the same container. The server has a cert with wrong CN, the client connects via Axis Call API.",
+      "problem": "Unlike most CVEs where we have a vulnerable server and attack client, here the vulnerability is in the CLIENT (Axis). Need to create both sides of the connection.",
+      "solution": "In the Spring Boot app: (1) Pre-generate JKS keystores with wrong CN in Containerfile, (2) At test time, load keystore and start local SSLServerSocket on random port, (3) Accept connection in background thread, (4) Use Axis Call API with HTTPS URL pointing to localhost:randomPort, (5) Axis internally uses JSSESocketFactory.create() which completes SSL handshake without hostname verification, (6) SOAP error (AxisFault from parsing) proves SSL connected - error is NOT about hostname.",
+      "severity": "high",
+      "applicable_versions": ["<=1.4"],
+      "related_cves": ["CVE-2014-3596", "CVE-2012-5784"],
+      "tags": ["axis", "ssl", "hostname-verification", "mitm", "test-architecture"]
+    },
+    {
+      "learning_id": "axis_003",
+      "category": "best_practices",
+      "title": "Axis 1.4 EOL - No Fix on Maven Central",
+      "description": "Apache Axis 1.x is end-of-life. The fix for CVE-2014-3596 was committed to SVN/GitHub trunk (af9c7ce8a5b0, 2019-09-09) but NEVER released to Maven Central. All available versions (1.0 through 1.4) are vulnerable.",
+      "problem": "Cannot test fixed version for comparison since no fixed version exists on Maven Central.",
+      "solution": "Test against axis:axis:1.4 (latest available). Note that CVE-2014-3596 is the incomplete fix for CVE-2012-5784 - the fix added getCN() with naive string parsing that can be bypassed via CN-in-OU-field attacks. The proper fix uses javax.naming.ldap.LdapName for correct DN parsing.",
+      "severity": "medium",
+      "applicable_versions": ["<=1.4"],
+      "related_cves": ["CVE-2014-3596", "CVE-2012-5784"],
+      "tags": ["axis", "eol", "no-fix-available", "maven-central"]
+    },
+    {
+      "learning_id": "axis_004",
+      "category": "build_error",
+      "title": "Axis BooleanHolder Class Location",
+      "description": "The JSSESocketFactory.create() method takes a BooleanHolder parameter. Directly calling create() requires the correct BooleanHolder import.",
+      "problem": "Attempted to use org.apache.axis.holders.BooleanHolder which doesn't exist. The class is javax.xml.rpc.holders.BooleanHolder from axis-jaxrpc dependency.",
+      "solution": "Avoid calling factory.create() directly. Instead use the Axis Call API (service.createCall()) which internally uses JSSESocketFactory via the Axis engine. This exercises the same vulnerable code path without needing to deal with the BooleanHolder import.",
+      "severity": "medium",
+      "applicable_versions": ["1.4"],
+      "related_cves": ["CVE-2014-3596"],
+      "tags": ["axis", "api-usage", "boolean-holder", "build-error"]
+    }
+  ]
+}

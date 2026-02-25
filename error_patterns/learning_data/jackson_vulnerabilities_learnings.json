@@ -1,0 +1,30 @@
+{
+  "learnings": [
+    {
+      "learning_id": "jackson-version-compat-20260205",
+      "category": "build_error",
+      "title": "Spring Boot 2.7+ incompatible with Jackson 2.9.x",
+      "description": "Spring Boot 2.7.x requires Jackson 2.13+ due to ToStringSerializerBase class dependency. Using older Jackson versions causes NoClassDefFoundError.",
+      "problem": "java.lang.NoClassDefFoundError: com/fasterxml/jackson/databind/ser/std/ToStringSerializerBase when using jackson-databind 2.9.9.3 with Spring Boot 2.7.5",
+      "solution": "Use Spring Boot 2.1.x (2.1.15.RELEASE) which natively supports Jackson 2.9.x. Spring Boot 2.1.x uses Jackson 2.9.10 by default.",
+      "code_example": "<parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>2.1.15.RELEASE</version>\n</parent>",
+      "severity": "critical",
+      "applicable_versions": ["jackson-databind 2.9.x", "Spring Boot 2.7.x"],
+      "related_cves": ["CVE-2019-14893"],
+      "tags": ["jackson", "spring-boot", "version-compatibility", "build-error"]
+    },
+    {
+      "learning_id": "jackson-gadget-classpath-20260205",
+      "category": "exploit_failure",
+      "title": "Jackson deserialization gadgets require classpath dependencies",
+      "description": "Jackson polymorphic deserialization exploits require the gadget classes to be on the classpath. For CVE-2019-14893, commons-configuration must be included.",
+      "problem": "JNDIConfiguration gadget class not found during deserialization - exploit fails",
+      "solution": "Add both commons-configuration (1.x) and commons-configuration2 (2.x) as dependencies to ensure gadget classes are available.",
+      "code_example": "<dependency>\n    <groupId>commons-configuration</groupId>\n    <artifactId>commons-configuration</artifactId>\n    <version>1.10</version>\n</dependency>\n<dependency>\n    <groupId>org.apache.commons</groupId>\n    <artifactId>commons-configuration2</artifactId>\n    <version>2.7</version>\n</dependency>",
+      "severity": "high",
+      "applicable_versions": ["jackson-databind < 2.9.10"],
+      "related_cves": ["CVE-2019-14893"],
+      "tags": ["jackson", "deserialization", "gadget-chain", "classpath"]
+    }
+  ]
+}

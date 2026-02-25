@@ -1,0 +1,63 @@
+# Containerfile for CVE-2020-13934 - Tomcat h2c Upgrade Memory Leak
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Build the JAR using maven-shade-plugin
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then exit 1; fi && \
+    echo "JAR verification passed"
+
+# Run stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+# Install wget for health checks
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy JAR
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+# Low memory limit to demonstrate DoS faster
+ENV JAVA_OPTS="-Xmx256m -Xms128m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof"
+
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE ID: CVE-2020-13934 (GHSA-vf77-8h7g-gghp)"\n\
+echo "Package: tomcat-embed-core 9.0.36"\n\
+echo "Vulnerability: h2c Upgrade Memory Leak DoS"\n\
+echo "Severity: HIGH (CVSS 7.5)"\n\
+echo "========================================="\n\
+echo\n\
+java -version 2>&1\n\
+echo "JVM Options: $JAVA_OPTS"\n\
+echo\n\
+echo "Starting Tomcat h2c DoS application..."\n\
+echo "Send h2c upgrade requests to trigger memory leak"\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD wget -q -O /dev/null http://localhost:8080/api/health || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

@@ -1,0 +1,123 @@
+{
+  "blueprint_id": "95b75e01-9443-4dfd-b0be-bbbb2b346fbb",
+  "name": "Spring Boot EndpointRequest Security Bypass (CVE-2025-22235)",
+  "description": "EndpointRequest.to() creates a matcher for null/** if the actuator endpoint, for which the EndpointRequest has been created, is disabled or not exposed. This allows bypassing security restrictions when applications use Spring Security with EndpointRequest.to() for endpoints that are disabled or not exposed via web.",
+  "package_name": "org.springframework.boot:spring-boot",
+  "package_version": "3.3.10",
+  "cve_ids": [
+    "CVE-2025-22235"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "spring-boot",
+    "security-bypass",
+    "actuator",
+    "endpoint-request",
+    "cwe-862",
+    "cwe-20",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Authorization Bypass / Improper Input Validation",
+      "cwe_ids": [
+        "CWE-862",
+        "CWE-20"
+      ],
+      "requires_external_input": true,
+      "affects_actuator": true,
+      "requires_spring_security": true
+    },
+    "osv_data": {
+      "id": "GHSA-rc42-6c7j-7h5r",
+      "summary": "Spring Boot EndpointRequest.to() creates wrong matcher if actuator endpoint is not exposed",
+      "details": "EndpointRequest.to() creates a matcher for null/** if the actuator endpoint, for which the EndpointRequest has been created, is disabled or not exposed. Applications may be affected if: (1) They use Spring Security, (2) EndpointRequest.to() has been used in a Spring Security chain configuration, (3) The endpoint which EndpointRequest references is disabled or not exposed via web, (4) The application handles requests to /null and this path needs protection.",
+      "aliases": [
+        "CVE-2025-22235"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cvss_v3": 7.3,
+        "cwe_ids": [
+          "CWE-20",
+          "CWE-862"
+        ]
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework.boot:spring-boot",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "3.3.0"
+                },
+                {
+                  "fixed": "3.3.11"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-22235",
+        "https://spring.io/security/cve-2025-22235"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_application_code": true,
+      "requires_security_configuration": true
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Spring Boot CVE-2025-22235 Demo Application\");\n        System.out.println(\"[VULN] EndpointRequest.to() security bypass for disabled/unexposed endpoints\");\n        System.out.println(\"[*] Port: 8080\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "SecurityConfig.java": "package com.vuln;\n\nimport org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.core.userdetails.User;\nimport org.springframework.security.core.userdetails.UserDetails;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.provisioning.InMemoryUserDetailsManager;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@Configuration\n@EnableWebSecurity\npublic class SecurityConfig {\n\n    @Bean\n    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n        http\n            .authorizeHttpRequests(authorize -> authorize\n                // VULNERABLE: If 'metrics' endpoint is disabled/not exposed,\n                // this creates a matcher for /null/** instead of /actuator/metrics/**\n                // This allows unauthorized access to /null if it exists\n                .requestMatchers(EndpointRequest.to(\"metrics\")).hasRole(\"ADMIN\")\n                .requestMatchers(\"/\", \"/api/health\").permitAll()\n                .anyRequest().authenticated()\n            )\n            .httpBasic()\n            .and()\n            .csrf().disable();\n        \n        return http.build();\n    }\n\n    @Bean\n    public UserDetailsService userDetailsService() {\n        UserDetails user = User.withDefaultPasswordEncoder()\n            .username(\"user\")\n            .password(\"user\")\n            .roles(\"USER\")\n            .build();\n        \n        UserDetails admin = User.withDefaultPasswordEncoder()\n            .username(\"admin\")\n            .password(\"admin\")\n            .roles(\"ADMIN\")\n            .build();\n        \n        return new InMemoryUserDetailsManager(user, admin);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"service\", \"Spring Boot EndpointRequest Security Test\");\n        response.put(\"vulnerability\", \"CVE-2025-22235\");\n        response.put(\"cwe\", \"CWE-862, CWE-20\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"vulnerability\", \"CVE-2025-22235\");\n        response.put(\"description\", \"EndpointRequest.to() creates wrong matcher for disabled endpoints\");\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * VULNERABLE: /null endpoint that should be protected\n     * When EndpointRequest.to(\"metrics\") references a disabled/unexposed endpoint,\n     * it creates a matcher for /null/** instead of the intended endpoint path.\n     * This allows unauthorized access to /null without admin credentials.\n     */\n    @GetMapping(\"/null\")\n    public ResponseEntity<Map<String, Object>> nullEndpoint() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"vulnerability\", \"CVE-2025-22235\");\n        response.put(\"status\", \"EXPLOITED\");\n        response.put(\"message\", \"This endpoint should require ADMIN role, but is accessible due to EndpointRequest bug\");\n        response.put(\"sensitive_data\", \"This could contain sensitive information\");\n        response.put(\"user_count\", 1337);\n        response.put(\"api_keys\", new String[]{\"key-12345\", \"key-67890\"});\n        \n        System.out.println(\"[VULN] /null endpoint accessed - should require ADMIN but EndpointRequest created wrong matcher\");\n        \n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerableInfo() {\n        Map<String, Object> info = new HashMap<>();\n        info.put(\"vulnerability\", \"CVE-2025-22235\");\n        info.put(\"description\", \"EndpointRequest.to() creates matcher for null/** when endpoint is disabled/not exposed\");\n        info.put(\"affected_conditions\", new String[]{\n            \"Uses Spring Security\",\n            \"EndpointRequest.to() in security chain\",\n            \"Referenced endpoint is disabled/not exposed\",\n            \"Application handles /null path\"\n        });\n        info.put(\"exploit\", \"Access /null without admin credentials\");\n        info.put(\"expected_behavior\", \"Should require ADMIN role\");\n        info.put(\"actual_behavior\", \"Accessible without authentication\");\n        return ResponseEntity.ok(info);\n    }\n\n    @GetMapping(\"/admin\")\n    public ResponseEntity<Map<String, String>> adminEndpoint() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"message\", \"This endpoint requires authentication\");\n        response.put(\"role_required\", \"ADMIN or USER\");\n        return ResponseEntity.ok(response);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint - publicly accessible"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check - publicly accessible"
+    },
+    {
+      "path": "/null",
+      "method": "GET",
+      "description": "VULNERABLE: Should require ADMIN but accessible due to EndpointRequest bug"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Information about the vulnerability"
+    },
+    {
+      "path": "/admin",
+      "method": "GET",
+      "description": "Admin endpoint requiring authentication"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.3,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

@@ -1,0 +1,158 @@
+{
+  "blueprint_id": "73aa9a72-172f-4263-841b-c2794cd0aef2",
+  "name": "Spring Web DoS via ETag Parsing (CVE-2024-38809)",
+  "description": "Denial-of-Service vulnerability in Spring Framework when parsing ETag values from If-Match or If-None-Match conditional HTTP request headers. Applications that process these headers without size limits can be exploited to cause resource exhaustion through excessively large ETag values, leading to high CPU usage and memory consumption during parsing.",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.10",
+  "cve_ids": [
+    "CVE-2024-38809"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T23:25:00",
+  "updated_at": "2025-11-07T23:25:00",
+  "tags": [
+    "spring",
+    "spring-web",
+    "dos",
+    "denial-of-service",
+    "etag",
+    "resource-exhaustion",
+    "cwe-1333",
+    "cwe-400",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Denial of Service (DoS) via ETag Parsing",
+      "cwe_ids": [
+        "CWE-1333",
+        "CWE-400"
+      ],
+      "attack_complexity": "LOW",
+      "requires_user_interaction": false,
+      "etag_parsing_vulnerability": true
+    },
+    "osv_data": {
+      "id": "GHSA-2rmj-mq67-h97g",
+      "summary": "Spring Framework denial-of-service vulnerability via conditional HTTP request headers",
+      "details": "Applications parsing ETags from If-Match or If-None-Match request headers face DoS attack exposure. Attackers can send requests with excessively large ETag values in conditional headers, causing resource exhaustion during parsing.",
+      "aliases": [
+        "CVE-2024-38809"
+      ],
+      "database_specific": {
+        "severity": "MEDIUM",
+        "cvss_score": 5.3,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "cwe_ids": [
+          "CWE-1333",
+          "CWE-400"
+        ],
+        "nvd_published_at": "2024-09-24T18:34:43Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-web",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "6.1.0"
+                },
+                {
+                  "fixed": "6.1.12"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-38809",
+        "https://spring.io/security/cve-2024-38809",
+        "https://github.com/spring-projects/spring-framework"
+      ]
+    },
+    "port": 8227,
+    "container_naming": "vulnapp-org-springframework-spring-web-73aa9a72"
+  },
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.web.context.request.WebRequest;\n\nimport java.time.Instant;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    /**\n     * Health check endpoint\n     */\n    @GetMapping(\"/\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"Spring Web ETag DoS Vulnerability Demo\");\n        response.put(\"version\", \"6.1.10\");\n        response.put(\"cve\", \"CVE-2024-38809\");\n        return response;\n    }\n\n    /**\n     * API health check\n     */\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        return health();\n    }\n\n    /**\n     * VULNERABLE ENDPOINT: DoS via ETag parsing in conditional headers\n     * \n     * This endpoint demonstrates CVE-2024-38809 - DoS vulnerability when parsing\n     * ETag values from If-Match or If-None-Match request headers.\n     * \n     * The vulnerability exists because Spring Framework processes conditional\n     * headers (If-Match, If-None-Match) without proper size limits. Attackers\n     * can send extremely large ETag values, causing:\n     * 1. Excessive CPU usage during parsing\n     * 2. Memory exhaustion from large string allocations\n     * 3. Application unresponsiveness\n     * \n     * Attack Pattern:\n     * 1. Client sends GET/POST request with If-Match or If-None-Match header\n     * 2. Header contains extremely large ETag value (e.g., 100KB+ string)\n     * 3. Spring parses the header, consuming excessive resources\n     * 4. Repeated requests cause DoS condition\n     */\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> getData(\n            @RequestHeader(value = \"If-None-Match\", required = false) String ifNoneMatch,\n            @RequestHeader(value = \"If-Match\", required = false) String ifMatch,\n            WebRequest request) {\n        \n        long startTime = System.nanoTime();\n        \n        // VULNERABLE: Spring automatically processes conditional headers\n        // The framework parses If-Match and If-None-Match headers internally\n        // without size limits, making it vulnerable to DoS via large ETags\n        \n        // Capture header sizes for analysis\n        int ifNoneMatchSize = ifNoneMatch != null ? ifNoneMatch.length() : 0;\n        int ifMatchSize = ifMatch != null ? ifMatch.length() : 0;\n        \n        // Generate response data\n        Map<String, Object> data = new HashMap<>();\n        data.put(\"id\", 1);\n        data.put(\"name\", \"Resource\");\n        data.put(\"timestamp\", Instant.now().toString());\n        data.put(\"value\", \"Sample data for ETag DoS demonstration\");\n        \n        // Vulnerability analysis info (for demonstration)\n        Map<String, Object> vulnerabilityInfo = new HashMap<>();\n        vulnerabilityInfo.put(\"if_none_match_size\", ifNoneMatchSize);\n        vulnerabilityInfo.put(\"if_match_size\", ifMatchSize);\n        vulnerabilityInfo.put(\"total_etag_size\", ifNoneMatchSize + ifMatchSize);\n        \n        long endTime = System.nanoTime();\n        long processingTimeMs = (endTime - startTime) / 1_000_000;\n        vulnerabilityInfo.put(\"processing_time_ms\", processingTimeMs);\n        \n        if (ifNoneMatchSize > 10000 || ifMatchSize > 10000) {\n            vulnerabilityInfo.put(\"warning\", \"Large ETag detected - potential DoS attack\");\n            vulnerabilityInfo.put(\"vulnerable\", true);\n        } else {\n            vulnerabilityInfo.put(\"vulnerable\", false);\n        }\n        \n        data.put(\"_vulnerability_analysis\", vulnerabilityInfo);\n        \n        // Generate ETag for response\n        String etag = generateETag(data);\n        \n        // Check if client's ETag matches (conditional request processing)\n        // This is where Spring's vulnerable parsing logic is triggered\n        boolean etagMatches = false;\n        if (ifNoneMatch != null) {\n            // Spring processes the If-None-Match header here\n            // Large values cause excessive resource consumption\n            etagMatches = ifNoneMatch.contains(etag);\n        }\n        \n        if (etagMatches) {\n            // Return 304 Not Modified if ETag matches\n            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)\n                    .eTag(etag)\n                    .build();\n        }\n        \n        // Return 200 OK with data and ETag\n        return ResponseEntity.ok()\n                .eTag(etag)\n                .body(data);\n    }\n\n    /**\n     * POST endpoint for ETag DoS demonstration\n     */\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> postData(\n            @RequestHeader(value = \"If-Match\", required = false) String ifMatch,\n            @RequestBody Map<String, Object> requestData,\n            WebRequest request) {\n        \n        long startTime = System.nanoTime();\n        \n        // VULNERABLE: Spring processes If-Match header without size limits\n        int ifMatchSize = ifMatch != null ? ifMatch.length() : 0;\n        \n        Map<String, Object> response = new HashMap<>();\n        response.put(\"received\", requestData);\n        response.put(\"processed\", true);\n        response.put(\"timestamp\", Instant.now().toString());\n        \n        Map<String, Object> vulnerabilityInfo = new HashMap<>();\n        vulnerabilityInfo.put(\"if_match_size\", ifMatchSize);\n        \n        long endTime = System.nanoTime();\n        long processingTimeMs = (endTime - startTime) / 1_000_000;\n        vulnerabilityInfo.put(\"processing_time_ms\", processingTimeMs);\n        \n        if (ifMatchSize > 10000) {\n            vulnerabilityInfo.put(\"warning\", \"Large If-Match ETag detected - potential DoS attack\");\n            vulnerabilityInfo.put(\"vulnerable\", true);\n        }\n        \n        response.put(\"_vulnerability_analysis\", vulnerabilityInfo);\n        \n        String etag = generateETag(response);\n        \n        return ResponseEntity.ok()\n                .eTag(etag)\n                .body(response);\n    }\n\n    /**\n     * Endpoint demonstrating CPU exhaustion with massive ETags\n     */\n    @GetMapping(\"/cpu-intensive\")\n    public ResponseEntity<Map<String, Object>> cpuIntensive(\n            @RequestHeader(value = \"If-None-Match\", required = false) String ifNoneMatch) {\n        \n        long startTime = System.nanoTime();\n        \n        // Simulate CPU-intensive ETag processing\n        // In vulnerable Spring versions, large ETags cause excessive parsing overhead\n        int iterations = 0;\n        if (ifNoneMatch != null) {\n            // Process each character to simulate parsing overhead\n            for (char c : ifNoneMatch.toCharArray()) {\n                iterations++;\n                // Simulate ETag validation logic\n                if (c == '\"' || c == 'W' || c == '/') {\n                    iterations += 10; // Extra processing for special chars\n                }\n            }\n        }\n        \n        long endTime = System.nanoTime();\n        long processingTimeMs = (endTime - startTime) / 1_000_000;\n        \n        Map<String, Object> response = new HashMap<>();\n        response.put(\"iterations\", iterations);\n        response.put(\"processing_time_ms\", processingTimeMs);\n        response.put(\"etag_size\", ifNoneMatch != null ? ifNoneMatch.length() : 0);\n        \n        if (iterations > 100000) {\n            response.put(\"status\", \"CPU exhaustion demonstrated\");\n            response.put(\"vulnerable\", true);\n        } else {\n            response.put(\"status\", \"Normal processing\");\n            response.put(\"vulnerable\", false);\n        }\n        \n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Safe endpoint with ETag size validation\n     */\n    @GetMapping(\"/safe\")\n    public ResponseEntity<Map<String, Object>> safeEndpoint(\n            @RequestHeader(value = \"If-None-Match\", required = false) String ifNoneMatch) {\n        \n        // SAFE: Validate ETag size before processing\n        final int MAX_ETAG_SIZE = 1024; // 1KB limit\n        \n        if (ifNoneMatch != null && ifNoneMatch.length() > MAX_ETAG_SIZE) {\n            Map<String, Object> error = new HashMap<>();\n            error.put(\"error\", \"ETag too large\");\n            error.put(\"max_size\", MAX_ETAG_SIZE);\n            error.put(\"received_size\", ifNoneMatch.length());\n            \n            return ResponseEntity.badRequest().body(error);\n        }\n        \n        Map<String, Object> data = new HashMap<>();\n        data.put(\"message\", \"Safe endpoint with ETag validation\");\n        data.put(\"etag_size\", ifNoneMatch != null ? ifNoneMatch.length() : 0);\n        data.put(\"status\", \"protected\");\n        \n        return ResponseEntity.ok(data);\n    }\n\n    /**\n     * Generate ETag from data\n     */\n    private String generateETag(Object data) {\n        int hashCode = data.hashCode();\n        return String.format(\"\\\"%08x\\\"\", hashCode);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "produces": "application/json"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check endpoint",
+      "produces": "application/json"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable endpoint demonstrating DoS via If-None-Match header",
+      "produces": "application/json",
+      "headers": [
+        {
+          "name": "If-None-Match",
+          "type": "String",
+          "required": false,
+          "description": "Conditional header with ETag value (vulnerable to large payloads)"
+        },
+        {
+          "name": "If-Match",
+          "type": "String",
+          "required": false,
+          "description": "Conditional header with ETag value (vulnerable to large payloads)"
+        }
+      ]
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Vulnerable endpoint (POST) for DoS via If-Match header",
+      "consumes": "application/json",
+      "produces": "application/json",
+      "headers": [
+        {
+          "name": "If-Match",
+          "type": "String",
+          "required": false,
+          "description": "Conditional header with ETag value (vulnerable to large payloads)"
+        }
+      ]
+    },
+    {
+      "path": "/cpu-intensive",
+      "method": "GET",
+      "description": "Endpoint demonstrating CPU exhaustion with large ETags",
+      "produces": "application/json"
+    },
+    {
+      "path": "/safe",
+      "method": "GET",
+      "description": "Safe endpoint with ETag size validation",
+      "produces": "application/json"
+    }
+  ],
+  "version": 1
+}

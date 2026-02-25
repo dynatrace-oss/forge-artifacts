@@ -1,0 +1,72 @@
+{
+  "blueprint_id": "398b9b71-e28a-4d8c-88da-65c997a47aa7",
+  "name": "Spring Security Locale-Based Authorization Bypass",
+  "description": "Demonstrates CVE-2024-38827 - Authorization bypass vulnerability in Spring Security due to locale-dependent String.toLowerCase()/toUpperCase() behavior. Exploits case-mapping differences in Turkish locale where 'İ'.toLowerCase() != 'i', bypassing role-based access control.",
+  "package_name": "org.springframework.security:spring-security-core",
+  "package_version": "6.3.4",
+  "cve_ids": ["CVE-2024-38827", "GHSA-q3v6-hm2v-pw99"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": ["spring-security", "authorization-bypass", "locale-dependent", "case-sensitivity", "CWE-639"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "template": "spring_boot_web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "ghsa_id": "GHSA-q3v6-hm2v-pw99",
+      "cwe_ids": ["CWE-639"],
+      "references": [
+        "https://spring.io/security/cve-2024-38827/",
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-38827"
+      ]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.core.userdetails.User;\nimport org.springframework.security.core.userdetails.UserDetails;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport org.springframework.security.provisioning.InMemoryUserDetailsManager;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@SpringBootApplication\n@EnableWebSecurity\n@EnableMethodSecurity(prePostEnabled = true)\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"Starting Spring Security Locale-Based Authorization Bypass Demo...\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n\n    @Bean\n    public PasswordEncoder passwordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n\n    @Bean\n    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {\n        // Create regular user\n        UserDetails user = User.builder()\n                .username(\"user\")\n                .password(passwordEncoder.encode(\"password\"))\n                .roles(\"USER\")\n                .build();\n\n        // Create admin user with Turkish 'İ' character\n        UserDetails adminTurkish = User.builder()\n                .username(\"admın\")  // Turkish lowercase 'i' without dot\n                .password(passwordEncoder.encode(\"adminpass\"))\n                .roles(\"ADMİN\")  // Turkish uppercase 'I' with dot\n                .build();\n\n        // Create regular admin\n        UserDetails admin = User.builder()\n                .username(\"admin\")\n                .password(passwordEncoder.encode(\"adminpass\"))\n                .roles(\"ADMIN\")\n                .build();\n\n        return new InMemoryUserDetailsManager(user, adminTurkish, admin);\n    }\n\n    @Bean\n    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n        http\n                .csrf(csrf -> csrf.disable())\n                .authorizeHttpRequests(auth -> auth\n                        .requestMatchers(\"/\", \"/actuator/health\", \"/api/health\").permitAll()\n                        .requestMatchers(\"/vulnerable/**\").authenticated()\n                        .anyRequest().authenticated()\n                )\n                .httpBasic(httpBasic -> {});\n        return http.build();\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.security.access.prepost.PreAuthorize;\nimport org.springframework.security.core.Authentication;\nimport org.springframework.security.core.GrantedAuthority;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Locale;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\n@RestController\n@RequestMapping(\"/vulnerable\")\npublic class VulnerableController {\n\n    /**\n     * Demonstrates locale-dependent case conversion vulnerability\n     * Turkish locale: 'İ'.toLowerCase() = 'i\\u0307' != 'i'\n     */\n    @GetMapping(\"/admin\")\n    @PreAuthorize(\"hasRole('ADMIN')\")\n    public Map<String, Object> adminEndpoint(Authentication auth) {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"message\", \"Admin access granted!\");\n        response.put(\"username\", auth.getName());\n        response.put(\"authorities\", auth.getAuthorities().stream()\n                .map(GrantedAuthority::getAuthority)\n                .collect(Collectors.toList()));\n        response.put(\"vulnerable\", true);\n        return response;\n    }\n\n    /**\n     * Demonstrates role check with Turkish locale\n     */\n    @PostMapping(\"/check-role\")\n    public Map<String, Object> checkRole(\n            @RequestParam String role,\n            @RequestParam(required = false) String locale,\n            Authentication auth) {\n        \n        Map<String, Object> response = new HashMap<>();\n        \n        // Get user roles\n        String userRoles = auth.getAuthorities().stream()\n                .map(GrantedAuthority::getAuthority)\n                .collect(Collectors.joining(\", \"));\n        \n        // Vulnerable: Using locale-dependent case conversion\n        Locale targetLocale = locale != null ? \n                new Locale(locale.split(\"_\")[0], locale.split(\"_\")[1]) : \n                Locale.getDefault();\n        \n        String roleLower = role.toLowerCase(targetLocale);\n        boolean hasRole = auth.getAuthorities().stream()\n                .map(GrantedAuthority::getAuthority)\n                .anyMatch(a -> a.toLowerCase(targetLocale).equals(roleLower));\n        \n        response.put(\"username\", auth.getName());\n        response.put(\"userRoles\", userRoles);\n        response.put(\"requestedRole\", role);\n        response.put(\"locale\", targetLocale.toString());\n        response.put(\"roleNormalized\", roleLower);\n        response.put(\"hasRole\", hasRole);\n        \n        return response;\n    }\n\n    /**\n     * Demonstrates case-insensitive comparison vulnerability\n     */\n    @GetMapping(\"/case-test\")\n    public Map<String, Object> caseTest(@RequestParam(required = false) String locale) {\n        Map<String, Object> response = new HashMap<>();\n        \n        String testString = \"ADMİN\";  // Turkish 'İ'\n        \n        // Test with different locales\n        Locale defaultLocale = Locale.getDefault();\n        Locale turkishLocale = new Locale(\"tr\", \"TR\");\n        Locale targetLocale = locale != null ? \n                new Locale(locale.split(\"_\")[0], locale.split(\"_\")[1]) : \n                defaultLocale;\n        \n        response.put(\"original\", testString);\n        response.put(\"default_lower\", testString.toLowerCase(defaultLocale));\n        response.put(\"turkish_lower\", testString.toLowerCase(turkishLocale));\n        response.put(\"target_lower\", testString.toLowerCase(targetLocale));\n        response.put(\"matches_admin_default\", testString.toLowerCase(defaultLocale).equals(\"admin\"));\n        response.put(\"matches_admin_turkish\", testString.toLowerCase(turkishLocale).equals(\"admin\"));\n        response.put(\"vulnerability\", \"Locale-dependent case conversion can bypass authorization\");\n        \n        return response;\n    }\n}",
+    "HealthController.java": "package com.vuln;\n\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class HealthController {\n\n    @GetMapping(\"/\")\n    public Map<String, String> root() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"running\");\n        response.put(\"application\", \"Spring Security Locale-Based Authorization Bypass\");\n        response.put(\"cve\", \"CVE-2024-38827\");\n        return response;\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        return response;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path\": \"/\",
+      \"method\": \"GET\",
+      \"description\": \"Health check endpoint\",
+      \"authentication_required\": false
+    },
+    {
+      \"path\": \"/api/health\",
+      \"method\": \"GET\",
+      \"description\": \"API health check\",
+      \"authentication_required\": false
+    },
+    {
+      \"path\": \"/vulnerable/admin\",
+      \"method\": \"GET\",
+      \"description\": \"Admin-only endpoint vulnerable to locale-based bypass\",
+      \"authentication_required\": true,
+      \"authorization_required\": \"ROLE_ADMIN\"
+    },
+    {
+      \"path\": \"/vulnerable/check-role\",
+      \"method\": \"POST\",
+      \"description\": \"Role checking with configurable locale\",
+      \"authentication_required\": true,
+      \"parameters\": [\"role\", \"locale\"]
+    },
+    {
+      \"path\": \"/vulnerable/case-test\",
+      \"method\": \"GET\",
+      \"description\": \"Demonstrates case conversion behavior in different locales\",
+      \"authentication_required\": false
+    }
+  ],
+  "version": 1,
+  "cvss_score": 4.8,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

@@ -1,0 +1,63 @@
+{
+  "blueprint_id": "8cb14c17-3fea-4b81-816e-6c855a417d41",
+  "name": "CVE-2014-0107 - Apache Xalan-Java XSLT Secure Processing Bypass",
+  "description": "Apache Xalan-Java before 2.7.2 does not properly restrict access to certain properties when FEATURE_SECURE_PROCESSING is enabled. Remote attackers can bypass security restrictions via crafted xalan:content-header, xalan:entities, xslt:content-header, or xslt:entities properties, or Java properties bound to the XSLT system-property function. This allows loading arbitrary classes and accessing external resources even when secure processing is explicitly enabled.",
+  "package_name": "xalan:xalan",
+  "package_version": "2.7.1",
+  "cve_ids": ["CVE-2014-0107"],
+  "ghsa_ids": ["GHSA-rc2w-r4jq-7pfx"],
+  "metadata": {
+    "framework_info": {
+      "framework": "standalone",
+      "framework_version": "N/A",
+      "web_framework": "spring_boot",
+      "web_framework_version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "id": "CVE-2014-0107",
+      "aliases": ["GHSA-rc2w-r4jq-7pfx"],
+      "summary": "Apache Xalan-Java XSLT library does not properly restrict access when FEATURE_SECURE_PROCESSING is enabled",
+      "details": "The TransformerFactory in Apache Xalan-Java before 2.7.2 does not properly restrict access to certain properties when FEATURE_SECURE_PROCESSING is enabled, which allows remote attackers to bypass expected restrictions and load arbitrary classes or access external resources via crafted XSLT properties or the system-property function.",
+      "affected_versions": "[,2.7.2)",
+      "cwe_ids": ["CWE-264"],
+      "references": [
+        "https://github.com/apache/xalan-j/commit/cbfd906cc5a1f1566fa1a98400c82e56077fae0c"
+      ]
+    },
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "vulnerability_type": "Security Bypass / Improper Authorization",
+    "github_context": {
+      "fix_commit": "https://github.com/apache/xalan-j/commit/cbfd906cc5a1f1566fa1a98400c82e56077fae0c",
+      "fix_description": "Four fixes: (1) XSLTElementProcessor.setPropertiesFromAttributes blocks foreign attributes in secure mode, (2) TransformerImpl prevents extension table loading, (3) FuncSystemProperty restricts system property access, (4) TransformerFactoryImpl disables external entities"
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "XsltController.java": "package com.vuln;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.http.MediaType;\nimport org.springframework.web.bind.annotation.*;\n\nimport javax.xml.XMLConstants;\nimport javax.xml.transform.*;\nimport javax.xml.transform.stream.*;\nimport java.io.StringReader;\nimport java.io.StringWriter;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class XsltController {\n\n    @PostMapping(value = \"/transform\", consumes = MediaType.APPLICATION_XML_VALUE, produces = MediaType.APPLICATION_XML_VALUE)\n    public ResponseEntity<String> transform(@RequestBody String xsltContent) {\n        try {\n            // Explicitly use Apache Xalan TransformerFactory (not JDK built-in)\n            TransformerFactory factory = TransformerFactory.newInstance(\n                \"org.apache.xalan.processor.TransformerFactoryImpl\",\n                Thread.currentThread().getContextClassLoader());\n\n            // Enable secure processing - SHOULD restrict extensions/properties\n            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);\n\n            System.out.println(\"[SECURITY] TransformerFactory: \" + factory.getClass().getName());\n            System.out.println(\"[SECURITY] FEATURE_SECURE_PROCESSING: true\");\n\n            String xml = \"<root><data>test-data</data><secret>classified-info</secret></root>\";\n            Source xmlSource = new StreamSource(new StringReader(xml));\n            Source xsltSource = new StreamSource(new StringReader(xsltContent));\n\n            Transformer transformer = factory.newTransformer(xsltSource);\n            StringWriter writer = new StringWriter();\n            transformer.transform(xmlSource, new StreamResult(writer));\n\n            String result = writer.toString();\n            System.out.println(\"[TRANSFORM] Output: \" + result.substring(0, Math.min(result.length(), 200)));\n            return ResponseEntity.ok(result);\n        } catch (Exception e) {\n            System.err.println(\"[ERROR] Transform failed: \" + e.getClass().getName() + \": \" + e.getMessage());\n            return ResponseEntity.status(500).body(\"<error>\" + e.getMessage() + \"</error>\");\n        }\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, Object>> health() {\n        Map<String, Object> status = new HashMap<>();\n        status.put(\"status\", \"UP\");\n        try {\n            TransformerFactory factory = TransformerFactory.newInstance(\n                \"org.apache.xalan.processor.TransformerFactoryImpl\",\n                Thread.currentThread().getContextClassLoader());\n            status.put(\"factory\", factory.getClass().getName());\n            status.put(\"xalan_version\", \"2.7.1\");\n            status.put(\"secure_processing\", \"enabled\");\n        } catch (Exception e) {\n            status.put(\"factory_error\", e.getMessage());\n        }\n        return ResponseEntity.ok(status);\n    }\n}"
+  },
+  "endpoint_metadata": {
+    "endpoints": [
+      {
+        "path": "/transform",
+        "method": "POST",
+        "content_type": "application/xml",
+        "description": "Accepts XSLT stylesheet and transforms XML. Uses FEATURE_SECURE_PROCESSING which should restrict extensions but does not in Xalan 2.7.1"
+      },
+      {
+        "path": "/api/health",
+        "method": "GET",
+        "description": "Health check showing TransformerFactory class and Xalan version"
+      }
+    ]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.xalan.processor.XSLTElementProcessor",
+      "function": "setPropertiesFromAttributes",
+      "description": "Does not check isSecureProcessing() when processing foreign attributes (wildcard '*'). Allows xalan:entities, xalan:content-header extension attributes to bypass secure mode.",
+      "evidence": "Fix commit adds: if(attrDef.getName().compareTo(\"*\")==0 && handler.getStylesheetProcessor().isSecureProcessing()) error"
+    }
+  ],
+  "cvss_score": 7.5,
+  "severity_level": "HIGH"
+}

@@ -1,0 +1,120 @@
+{
+  "validation_id": "val-f1b70413-2025-11-10",
+  "blueprint_id": "f1b70413-d406-415e-a436-04cf845bcbf5",
+  "cve_ids": ["CVE-2023-6481"],
+  "package_name": "ch.qos.logback:logback-core",
+  "package_version": "1.4.13",
+  "validation_timestamp": "2025-11-10T09:09:45Z",
+  "validator": "FORGE",
+  "validation_score": 0.95,
+  "exploitation_successful": true,
+  "exploitability_rating": "HIGH",
+  "impact_rating": "HIGH",
+  "exploit_reliability": 1.0,
+  "false_positive_likelihood": "VERY_LOW",
+  "execution_details": {
+    "container_name": "vulnapp-logback-f1b70413",
+    "container_port": 8250,
+    "receiver_port": 4560,
+    "exploit_method": "Java-based malicious HashSet deserialization causing HashDoS",
+    "exploit_script": "CVE-2023-6481_exploit.py + ExploitGenerator.java",
+    "execution_time_seconds": 15,
+    "attempts": 2,
+    "successful_attempts": 1
+  },
+  "indicators_detected": {
+    "connection_established": {
+      "detected": true,
+      "evidence": "client 10.88.0.1:34158: connected",
+      "source": "container_logs",
+      "confidence": 1.0
+    },
+    "payload_sent": {
+      "detected": true,
+      "evidence": "Payload sent successfully (5744 bytes)",
+      "source": "exploit_output",
+      "confidence": 1.0
+    },
+    "malicious_hashset_created": {
+      "detected": true,
+      "evidence": "Evil HashSet created (100 nested iterations)",
+      "source": "exploit_output",
+      "confidence": 1.0
+    },
+    "deserialization_hang": {
+      "detected": true,
+      "evidence": "Socket timeout - server likely hanging during deserialization (DoS effect)",
+      "source": "exploit_output",
+      "confidence": 0.95
+    },
+    "connection_remains_open": {
+      "detected": true,
+      "evidence": "Client connected but no 'connection closed' message in logs - server hung processing",
+      "source": "container_logs",
+      "confidence": 0.90
+    },
+    "dos_confirmed": {
+      "detected": true,
+      "evidence": "Server timeout while deserializing nested HashSet structure",
+      "source": "multiple",
+      "confidence": 0.95
+    }
+  },
+  "validation_metrics": {
+    "indicator_count": 6,
+    "indicators_detected": 6,
+    "detection_rate": 1.0,
+    "confidence_scores": [1.0, 1.0, 1.0, 0.95, 0.90, 0.95],
+    "average_confidence": 0.967,
+    "technical_depth": "DEEP",
+    "evidence_quality": "STRONG"
+  },
+  "exploit_artifacts": {
+    "exploit_script": "data/exploit_scripts/CVE-2023-6481_exploit.py",
+    "java_exploit": "data/exploit_scripts/CVE-2023-6481/ExploitGenerator.java",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2023-6481_exploit_output.log",
+    "container_logs": "data/monitoring/container_logs/vulnapp-logback-f1b70413.log",
+    "payload_size": 5744,
+    "payload_description": "Deeply nested HashSet structure (100 iterations) based on logback test case buildEvilHashset() - causes O(n^2) hash computation during deserialization"
+  },
+  "vulnerability_analysis": {
+    "root_cause": "Missing initObjectFilter() call in HardenedObjectInputStream constructor allows arbitrary object deserialization without class whitelist validation",
+    "attack_vector": "Malicious serialized HashSet sent to ServerSocketReceiver port 4560",
+    "exploitation_complexity": "LOW",
+    "attack_requirements": [
+      "Network access to ServerSocketReceiver port (4560)",
+      "Ability to send arbitrary serialized Java objects",
+      "Knowledge of HashDoS attack pattern from logback test case"
+    ],
+    "impact_description": "Denial of Service via HashDoS - deeply nested HashSet with 100 iterations causes O(n^2) hash computation during deserialization, causing server to hang and exhaust resources",
+    "cwe_mapping": ["CWE-502"],
+    "cvss_score": 7.1,
+    "severity": "HIGH"
+  },
+  "dos_evidence": {
+    "socket_timeout": "Client experienced 10-second socket timeout waiting for server response",
+    "connection_hung": "Server connection remained open without response, indicating processing hang",
+    "no_connection_closure": "No 'connection closed' log message, suggesting server thread stuck in deserialization",
+    "http_endpoint_responsive": "HTTP endpoint remained responsive, indicating DoS is isolated to receiver thread (partial DoS)",
+    "dos_type": "Thread-level DoS - receiver thread hung processing malicious HashSet"
+  },
+  "remediation": {
+    "fix_version": "1.4.14",
+    "fix_description": "Added initObjectFilter() call in HardenedObjectInputStream constructor to properly initialize deserialization filter with class whitelist",
+    "workaround": "Disable ServerSocketReceiver or restrict network access to receiver port",
+    "patch_commit": "https://github.com/qos-ch/logback/commit/7018a3609c7bcc9dc7bf5903509901a986e5f578"
+  },
+  "notes": [
+    "Exploit successfully connected to ServerSocketReceiver on port 4560",
+    "Malicious HashSet payload (5744 bytes) sent successfully",
+    "Payload based on official logback security test case (buildEvilHashset)",
+    "100 nested HashSet iterations create O(n^2) performance degradation during hash computation",
+    "Client socket timeout after 10 seconds indicates server hang during deserialization",
+    "Container logs show connection established but no closure - thread hung processing",
+    "HTTP endpoint remains responsive - DoS affects receiver thread only (partial/thread-level DoS)",
+    "Vulnerability confirmed: ServerSocketReceiver deserializes arbitrary objects without proper filtering",
+    "Attack demonstrates real DoS impact through resource exhaustion during deserialization"
+  ],
+  "status": "EXPLOITABLE",
+  "validation_result": "CONFIRMED"
+}

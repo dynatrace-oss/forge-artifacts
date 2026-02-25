@@ -1,0 +1,60 @@
+{
+  "blueprint_id": "e4d7c2ff-8ade-44c7-bcbd-84321ef88a49",
+  "name": "Undertow HTTP Continue Buffer Leak DoS",
+  "description": "Undertow's HttpResponseConduit allocates a pooled buffer for 100 Continue responses. When the server writes a response before reading the request body (or when the continue response is never sent), this buffer is never released. By sending many requests with 'Expect: 100-continue' headers and closing without sending the body, an attacker can exhaust server memory through accumulated buffer leaks. The fix in 2.1.1.Final adds freeContinueResponse() and an ExchangeCompletionListener to ensure buffers are always freed.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.1.0.Final",
+  "cve_ids": ["CVE-2020-10705"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-09T10:00:00",
+  "tags": ["dos", "memory-exhaustion", "buffer-leak", "undertow", "cwe-770", "http-continue"],
+  "metadata": {
+    "ghsa_id": "GHSA-g4cp-h53p-v3v8",
+    "cwe_ids": ["CWE-770"],
+    "vulnerability_type": "Denial of Service via Memory Exhaustion",
+    "classification": "PROTOCOL_LEVEL",
+    "framework_info": {
+      "detected_type": "embedded-undertow",
+      "forced_type": "embedded-undertow"
+    },
+    "enhanced_metadata": {
+      "framework_type": "embedded-undertow",
+      "requires_spring_boot": false,
+      "servlet_container": "undertow"
+    },
+    "osv_data": {
+      "id": "CVE-2020-10705",
+      "ghsa_id": "GHSA-g4cp-h53p-v3v8",
+      "summary": "Undertow Memory Exhaustion via HTTP Continue handling",
+      "details": "A flaw was found in Undertow where a buffer leak in the HTTP continue response handling was found. This flaw allows an attacker to exhaust server memory through sending a large number of requests with Expect: 100-continue headers.",
+      "severity": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "affected_versions": "[,2.1.1.Final)",
+      "fixed_versions": "2.1.1.Final"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/undertow-io/undertow/commit/aa5e1fe11fec75032f14f0ae23e586f4cf3a3365",
+      "fix_details": "Added freeContinueResponse() to HttpResponseConduit to explicitly release pooled buffers. Added ExchangeCompletionListener in HttpServerConnection to call cleanup on exchange completion. Added ResponseCommitListener in HttpContinueReadHandler to handle cases where response is committed before continue is sent."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "io.undertow.server.handlers.HttpContinueReadHandler",
+        "function": "handleRequest",
+        "role": "Processes incoming requests with Expect: 100-continue. Sets up the continue response mechanism but no cleanup when response is committed without sending continue."
+      },
+      {
+        "class": "io.undertow.server.protocol.http.HttpServerConnection$2",
+        "function": "wrap",
+        "role": "Wraps the response conduit with HttpResponseConduit that allocates pooled buffer for continue response. The allocated buffer is never freed if continue is not sent."
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableUndertowServer.java": "See container source code"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "description": "Index page"},
+    {"path": "/api/health", "method": "GET", "description": "Health check"},
+    {"path": "/upload", "method": "POST", "description": "File upload endpoint that triggers 100-continue handling"},
+    {"path": "/api/memory", "method": "GET", "description": "Memory usage monitoring endpoint"}
+  ]
+}

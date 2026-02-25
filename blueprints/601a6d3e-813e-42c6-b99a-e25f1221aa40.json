@@ -1,0 +1,77 @@
+{
+  "blueprint_id": "601a6d3e-813e-42c6-b99a-e25f1221aa40",
+  "name": "XStream Server-Side Request Forgery via NativeString Gadget",
+  "description": "Server-Side Request Forgery vulnerability in XStream before 1.4.15. When unmarshalling XML, the jdk.nashorn.internal.objects.NativeString gadget chain can force the server to make outbound HTTP requests to attacker-controlled URLs. The gadget chain: NativeString.hashCode() -> Base64Data.toString() -> URLDataSource -> URL.openConnection(). The fix added NativeString to the default blacklist in setupSecurity().",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.14",
+  "cve_ids": ["CVE-2020-26258"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T14:00:00",
+  "tags": ["ssrf", "deserialization", "xstream", "nashorn", "cwe-918"],
+  "metadata": {
+    "ghsa_id": "GHSA-4cch-wxpw-8p28",
+    "cwe_ids": ["CWE-918"],
+    "vulnerability_type": "Server-Side Request Forgery (SSRF)",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2020-26258",
+      "summary": "XStream SSRF vulnerability when unmarshalling",
+      "details": "In XStream before version 1.4.15, a Server-Side Forgery Request vulnerability can be activated when unmarshalling. The vulnerability may allow a remote attacker to request data from internal resources that are not publicly available only by manipulating the processed input stream.",
+      "published": "2020-12-16T01:15:12.333Z",
+      "modified": "2026-02-06T22:14:52.463928Z",
+      "affected_versions": "<1.4.15",
+      "fixed_versions": "1.4.15",
+      "aliases": ["GHSA-4cch-wxpw-8p28"]
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/x-stream/xstream/commit/6740c04b217aef02d44fba26402b35e0f6f493ce",
+      "fix_details": "Added jdk.nashorn.internal.objects.NativeString to the denyTypes blacklist in setupSecurity(). Single class addition to deny list blocks the SSRF gadget chain."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "com.thoughtworks.xstream.XStream",
+        "function": "setupSecurity",
+        "role": "Default blacklist in setupSecurity() does not include NativeString, allowing SSRF gadget chain through deserialization"
+      },
+      {
+        "class": "com.thoughtworks.xstream.XStream",
+        "function": "setupConverters",
+        "role": "Registers default converters including MapConverter which triggers NativeString.hashCode() during HashMap entry processing, initiating the SSRF chain"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting XStream SSRF Demo\");\n        System.out.println(\"[VULN] Package: xstream 1.4.14\");\n        System.out.println(\"[VULN] CVE-2020-26258: SSRF via NativeString gadget\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport com.thoughtworks.xstream.XStream;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"status\", \"healthy\");\n        resp.put(\"cve\", \"CVE-2020-26258\");\n        resp.put(\"package\", \"xstream:1.4.14\");\n        resp.put(\"vulnerable\", true);\n        return resp;\n    }\n\n    @PostMapping(value = \"/vulnerable/xstream\", consumes = \"application/xml\")\n    public Map<String, Object> deserializeXml(@RequestBody String xml) {\n        Map<String, Object> resp = new HashMap<>();\n        try {\n            System.out.println(\"[VULN] XStream.fromXML called with XML payload\");\n            XStream xstream = new XStream();\n            Object result = xstream.fromXML(xml);\n            resp.put(\"success\", true);\n            resp.put(\"result_type\", result != null ? result.getClass().getName() : \"null\");\n            resp.put(\"result\", result != null ? result.toString() : \"null\");\n            System.out.println(\"[VULN] Deserialization completed: \" + (result != null ? result.getClass().getName() : \"null\"));\n        } catch (Exception e) {\n            System.out.println(\"[VULN] Deserialization error (expected for SSRF gadget): \" + e.getClass().getName());\n            resp.put(\"success\", false);\n            resp.put(\"error\", e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"note\", \"Error is expected - SSRF occurs during deserialization before completion\");\n        }\n        return resp;\n    }\n\n    @GetMapping(\"/vulnerable/callback\")\n    public Map<String, Object> callbackEndpoint(@RequestParam(required = false) String data) {\n        System.out.println(\"[VULN] SSRF CALLBACK RECEIVED! data=\" + data);\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"callback_received\", true);\n        resp.put(\"data\", data);\n        resp.put(\"timestamp\", System.currentTimeMillis());\n        return resp;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Health check"
+    },
+    {
+      "path": "/vulnerable/xstream",
+      "method": "POST",
+      "consumes": ["application/xml"],
+      "produces": ["application/json"],
+      "description": "XStream deserialization endpoint - triggers SSRF via NativeString gadget"
+    },
+    {
+      "path": "/vulnerable/callback",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Callback endpoint to detect SSRF"
+    }
+  ]
+}

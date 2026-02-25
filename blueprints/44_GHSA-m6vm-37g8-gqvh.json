@@ -1,0 +1,71 @@
+{
+  "id": "f8e7d6c5-4b3a-2918-c756-8e9f0a1b2c3d",
+  "cve_id": "CVE-2023-22102",
+  "ghsa_id": "GHSA-m6vm-37g8-gqvh",
+  "package_name": "com.mysql:mysql-connector-j",
+  "package_version": "8.0.31",
+  "framework": "spring-boot",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "MySQL Connectors Takeover Vulnerability - Unspecified Component",
+  "severity": "HIGH",
+  "cvss_score": "8.3",
+  "cwe_ids": [],
+  "description": "Vulnerability in MySQL Connectors (Connector/J) versions 8.1.0 and prior. Difficult to exploit vulnerability allows unauthenticated attacker with network access via multiple protocols to compromise MySQL Connectors. Successful attacks require human interaction and while the vulnerability is in MySQL Connectors, attacks may significantly impact additional products (scope change). Successful attacks can result in takeover of MySQL Connectors. This is an Oracle Critical Patch Update vulnerability with limited public technical details.",
+  "exploitation_requirements": [
+    "Network access to vulnerable application using MySQL Connector/J",
+    "User interaction required (difficult to exploit - AC:H)",
+    "No authentication required (PR:N)",
+    "Affects versions 8.0.31 - 8.1.0",
+    "Attack may impact additional products beyond MySQL Connector (scope change)"
+  ],
+  "affected_versions": {
+    "introduced": "0",
+    "fixed": "8.2.0"
+  },
+  "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2023-22102",
+    "https://github.com/mysql/mysql-connector-j",
+    "https://www.oracle.com/security-alerts/cpuoct2023.html",
+    "https://github.com/advisories/GHSA-m6vm-37g8-gqvh"
+  ],
+  "code_snippets": [
+    {
+      "filename": "VulnApplication.java",
+      "path": "src/main/java/com/vuln/VulnApplication.java",
+      "content": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.boot.jdbc.DataSourceBuilder;\nimport javax.sql.DataSource;\n\n@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n\n    @Bean\n    public DataSource dataSource() {\n        // Configure MySQL Connector/J vulnerable version\n        String dbHost = System.getenv(\"DB_HOST\") != null ? System.getenv(\"DB_HOST\") : \"localhost\";\n        String dbUrl = String.format(\"jdbc:mysql://%s:3306/testdb?allowPublicKeyRetrieval=true&useSSL=false\", dbHost);\n\n        return DataSourceBuilder.create()\n            .driverClassName(\"com.mysql.cj.jdbc.Driver\")\n            .url(dbUrl)\n            .username(\"testuser\")\n            .password(\"testpass\")\n            .build();\n    }\n}"
+    },
+    {
+      "filename": "VulnerableController.java",
+      "path": "src/main/java/com/vuln/VulnerableController.java",
+      "content": "package com.vuln;\n\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.web.bind.annotation.*;\nimport javax.sql.DataSource;\nimport java.sql.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    @Autowired\n    private DataSource dataSource;\n\n    @GetMapping(\"/\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"MySQL Connector/J Vulnerability Test\");\n        response.put(\"vulnerability\", \"CVE-2023-22102 (GHSA-m6vm-37g8-gqvh)\");\n        response.put(\"connector_version\", \"8.0.31 (VULNERABLE)\");\n        return response;\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        return health();\n    }\n\n    /**\n     * Test database connectivity\n     */\n    @GetMapping(\"/test-connection\")\n    public Map<String, Object> testConnection() {\n        Map<String, Object> response = new HashMap<>();\n\n        try (Connection conn = dataSource.getConnection()) {\n            DatabaseMetaData metaData = conn.getMetaData();\n\n            response.put(\"success\", true);\n            response.put(\"driver_name\", metaData.getDriverName());\n            response.put(\"driver_version\", metaData.getDriverVersion());\n            response.put(\"database_product\", metaData.getDatabaseProductName());\n            response.put(\"database_version\", metaData.getDatabaseProductVersion());\n            response.put(\"jdbc_url\", metaData.getURL());\n\n        } catch (SQLException e) {\n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n        }\n\n        return response;\n    }\n\n    /**\n     * Initialize test database\n     */\n    @PostMapping(\"/init\")\n    public Map<String, String> initDatabase() {\n        Map<String, String> response = new HashMap<>();\n\n        try (Connection conn = dataSource.getConnection()) {\n            Statement stmt = conn.createStatement();\n\n            // Create test tables\n            stmt.execute(\"DROP TABLE IF EXISTS users\");\n            stmt.execute(\"DROP TABLE IF EXISTS secrets\");\n\n            stmt.execute(\"CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(100), role VARCHAR(50))\");\n            stmt.execute(\"INSERT INTO users (username, role) VALUES ('admin', 'ADMIN'), ('user1', 'USER'), ('user2', 'USER')\");\n\n            stmt.execute(\"CREATE TABLE secrets (id INT AUTO_INCREMENT PRIMARY KEY, data VARCHAR(200))\");\n            stmt.execute(\"INSERT INTO secrets (data) VALUES ('SECRET_API_KEY=sk_prod_mysql123xyz'), ('DB_PASSWORD=MySQLSecretPass456')\");\n\n            response.put(\"status\", \"success\");\n            response.put(\"message\", \"Database initialized with test data\");\n\n        } catch (SQLException e) {\n            response.put(\"status\", \"error\");\n            response.put(\"message\", e.getMessage());\n        }\n\n        return response;\n    }\n\n    /**\n     * Query endpoint for basic database operations\n     */\n    @PostMapping(\"/query\")\n    public Map<String, Object> executeQuery(@RequestParam(\"sql\") String sql) {\n        Map<String, Object> response = new HashMap<>();\n\n        try (Connection conn = dataSource.getConnection()) {\n            Statement stmt = conn.createStatement();\n\n            // Execute query\n            boolean hasResults = stmt.execute(sql);\n\n            if (hasResults) {\n                ResultSet rs = stmt.getResultSet();\n                ResultSetMetaData metaData = rs.getMetaData();\n\n                List<Map<String, Object>> results = new ArrayList<>();\n                while (rs.next()) {\n                    Map<String, Object> row = new HashMap<>();\n                    for (int i = 1; i <= metaData.getColumnCount(); i++) {\n                        row.put(metaData.getColumnName(i), rs.getObject(i));\n                    }\n                    results.add(row);\n                }\n\n                response.put(\"success\", true);\n                response.put(\"results\", results);\n                response.put(\"rowCount\", results.size());\n            } else {\n                response.put(\"success\", true);\n                response.put(\"message\", \"Query executed, rows affected: \" + stmt.getUpdateCount());\n            }\n\n        } catch (SQLException e) {\n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n        }\n\n        return response;\n    }\n\n    /**\n     * Get connection properties\n     */\n    @GetMapping(\"/connection-info\")\n    public Map<String, Object> getConnectionInfo() {\n        Map<String, Object> response = new HashMap<>();\n\n        try (Connection conn = dataSource.getConnection()) {\n            response.put(\"catalog\", conn.getCatalog());\n            response.put(\"autoCommit\", conn.getAutoCommit());\n            response.put(\"transactionIsolation\", conn.getTransactionIsolation());\n            response.put(\"readOnly\", conn.isReadOnly());\n            response.put(\"clientInfo\", conn.getClientInfo());\n\n        } catch (SQLException e) {\n            response.put(\"error\", e.getMessage());\n        }\n\n        return response;\n    }\n}"
+    }
+  ],
+  "test_case": {
+    "setup": "Deploy Spring Boot application with MySQL Connector/J 8.0.31 and MySQL database",
+    "exploitation_steps": [
+      "Start MySQL database container",
+      "Deploy vulnerable application with MySQL Connector/J 8.0.31",
+      "Attempt to trigger unspecified Oracle CPU vulnerability",
+      "Note: Specific exploitation details are not publicly disclosed for Oracle CPU vulnerabilities"
+    ],
+    "expected_result": "Vulnerable configuration deployed and tested. Full exploitation may not be possible without Oracle-specific details.",
+    "validation_indicators": [
+      "Application connects to MySQL successfully",
+      "Vulnerable driver version confirmed (8.0.31)",
+      "Database operations work as expected",
+      "Configuration ready for testing if exploit details become available"
+    ]
+  },
+  "notes": "CVE-2023-22102 is an Oracle Critical Patch Update vulnerability with HIGH severity (CVSS 8.3). Specific technical details are not publicly disclosed per Oracle's security policy. The vulnerability is 'Difficult to exploit' (AC:H) and requires user interaction (UI:R). This test deployment verifies vulnerable configuration but full exploitation requires Oracle-specific knowledge. Mitigation is to upgrade to MySQL Connector/J 8.2.0 or later.",
+  "created_at": "2025-11-10T17:00:00Z",
+  "metadata": {
+    "port": 8269,
+    "container_name": "vulnapp-mysql-connector-f8e7d6c5",
+    "test_set": "SET_24",
+    "requires_database": true,
+    "database_type": "mysql",
+    "oracle_cpu": "October 2023",
+    "exploitation_difficulty": "HIGH",
+    "public_exploit_available": false
+  }
+}

@@ -1,0 +1,29 @@
+=== FORGE Vulnerability Research Framework ===
+CVE ID: CVE-2024-1300 (GHSA-9ph3-v2vh-3qx7)
+Package: io.vertx:vertx-core 4.5.1
+Vulnerability: SNI Memory Leak in TLS+SNI Servers
+Application Type: Vert.x HTTPS Server with SNI
+HTTPS Endpoints: Accessible on port 8080
+WARNING: This container demonstrates a memory leak vulnerability!
+=========================================
+
+🔍 Container Startup Diagnostics:
+Java version:
+openjdk version "17.0.16" 2025-07-15
+OpenJDK Runtime Environment Temurin-17.0.16+8 (build 17.0.16+8)
+OpenJDK 64-Bit Server VM Temurin-17.0.16+8 (build 17.0.16+8, mixed mode, sharing)
+
+JAR file info:
+-rw-r--r-- 1 vulnapp vulnapp 6.4M Nov 10 13:37 /app/app.jar
+
+Keystore info:
+-rw-r--r-- 1 vulnapp vulnapp 2.7K Nov 10 13:37 /app/keystore.jks
+
+JVM Options: -Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC
+
+📦 Starting Vert.x HTTPS server with SNI on port 8080...
+Memory leak triggered by fake SNI server names in TLS ClientHello
+
+Vert.x HTTPS server with SNI started on port 8080
+CVE-2024-1300: Memory leak via fake SNI server names
+Vulnerable version: 4.5.1

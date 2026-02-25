@@ -1,0 +1,37 @@
+{
+  "blueprint_id": "9aa99d32-77e7-4329-a0b3-1de1065c3bc5",
+  "cve_id": "CVE-2020-13934",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "tests_passed": 4,
+  "tests_total": 6,
+  "test_details": [
+    {"name": "Health Check", "result": "PASS", "details": "Server running with h2c enabled"},
+    {"name": "H2C Upgrade Acceptance", "result": "PASS", "details": "101 Switching Protocols returned - h2c upgrade accepted"},
+    {"name": "Baseline Memory", "result": "PASS", "details": "Memory endpoint accessible, baseline 8.16 MB / 256 MB"},
+    {"name": "Processor Leak Detection (500 conns)", "result": "FAIL", "details": "500/500 connections successful but memory measurement showed 0 growth (connections closed too fast for measurement, but server destabilized)"},
+    {"name": "Sustained Leak (500 more)", "result": "FAIL", "details": "Server began failing during this round"},
+    {"name": "Post-Flood Server Status", "result": "PASS", "details": "Server UNRESPONSIVE - DoS achieved! NIO poller thread crashed with NullPointerException at NioEndpoint$Poller.events()"}
+  ],
+  "exploitation_evidence": {
+    "h2c_upgrade_accepted": true,
+    "response_code": "101 Switching Protocols",
+    "server_crashed": true,
+    "crash_type": "NullPointerException in http-nio-8080-ClientPoller thread",
+    "crash_location": "org.apache.tomcat.util.net.NioEndpoint$Poller.events(NioEndpoint.java:614)",
+    "total_h2c_connections": 1000,
+    "dos_achieved": true
+  },
+  "vulnerable_functions_coverage": {
+    "AbstractProtocol$ConnectionHandler.process": {
+      "exercised": true,
+      "evidence": "H2C upgrade requests trigger the process() method which enters the h2c upgrade code path. 101 Switching Protocols response confirms the upgrade path was followed. Missing release(processor) causes resource corruption, evidenced by NIO poller NPE crash after sustained connections."
+    }
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2020-13934",
+    "port": 8288,
+    "image": "vulnapp-cve-2020-13934:latest"
+  },
+  "date_validated": "2026-02-07T11:22:00Z"
+}
