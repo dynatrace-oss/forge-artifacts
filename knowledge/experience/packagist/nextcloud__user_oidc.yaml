@@ -1,0 +1,89 @@
+package: nextcloud/user_oidc
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - nextcloud/user_oidc
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - open_redirect_direct_login_already_authenticated
+  - open_redirect_oidc_callback_flow_via_session_stored_redirect
+  - multiple_url_format_bypass_testing
+  failed_techniques: []
+  payload_hints:
+  - /info endpoint available for probing
+  - curl commands executed successfully
+  - index.php located via find command
+  - composer.json found on system
+  - env vars accessible via 'env' command
+  - localhost:8080 used for internal requests
+detection:
+  effective_rule_patterns:
+  - "title: Unauthorized Domain Assignment via Improper Access Control - CVE-2024-37312\n\
+    id: 5d80a072-ca99-5ddc-848c-eb86df0e3ee5\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized domain assignment or manipulation attempts exploiting\
+    \ improper access control (CWE-284). An attacker sends a POST request with an\
+    \ externally-controlled domain parameter to a PHP application, potentially enabling\
+    \ SSRF, open redirect, or domain hijacking.\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_domain_post:\n        cs-method: POST\n        cs-body|re:\
+    \ '(?i)domain\\s*=\\s*[a-z0-9\\-]+\\.[a-z]{2,}(\\.[a-z]{2,})?'\n    selection_external_domain:\n\
+    \        cs-body|re: '(?i)domain\\s*=\\s*(?!localhost|127\\.|10\\.|192\\.168\\\
+    .|172\\.(1[6-9]|2[0-9]|3[01])\\.)[a-z0-9\\-\\.]+\\.[a-z]{2,}'\n    condition:\
+    \ selection_domain_post and selection_external_domain\nfalsepositives:\n    -\
+    \ Legitimate domain configuration by authorized administrators\n    - Application-internal\
+    \ domain provisioning workflows\ntags:\n    - attack.initial_access\n    - attack.privilege_escalation\n\
+    \    - attack.t1548\n    - cwe.284\n    - cve.2024-37312"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37312
+    Unauthorized Domain Assignment - CWE-284 Improper Access Control"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/domain\s*=\s*(?!localhost|127\.)[a-z0-9\-]+\.[a-z]{2,}/Pi";
+    classtype:web-application-attack; sid:9087337; rev:1;)
+  - "title: Open Redirect via Login Redirect Parameter - CVE-2024-52512\nid: 8d452b36-4e14-5d34-b6b1-ef39babc9cd1\n\
+    status: experimental\nlevel: medium\ndescription: >\n  Detects open redirect exploitation\
+    \ attempts targeting the login endpoint of\n  applications vulnerable to CVE-2024-52512.\
+    \ Attackers supply an external or\n  protocol-relative URL in the redirect parameter\
+    \ (red=) of the /login route,\n  causing the server to issue a 302 to an attacker-controlled\
+    \ destination.\n  Covers common redirect parameter names and URL schemes used\
+    \ in the wild.\nlogsource:\n    category: webserver\ndetection:\n    selection_endpoint:\n\
+    \        cs-uri-stem|contains: '/login'\n    selection_redirect_param:\n     \
+    \   cs-uri-query|re: '(?i)(red|redirect|next|url|return|returnurl|goto|dest|destination)=\\\
+    s*(https?:\\/\\/|\\/\\/|%2F%2F|%68%74%74%70)'\n    selection_response:\n     \
+    \   sc-status: 302\n    condition: selection_endpoint and selection_redirect_param\n\
+    falsepositives:\n    - Legitimate SSO or OAuth flows that redirect to known external\
+    \ identity providers\n    - Load-balanced environments where the redirect target\
+    \ is a trusted internal host\ntags:\n    - attack.initial_access\n    - attack.t1566\n\
+    \    - cwe.601\n    - cve.2024-52512"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52512
+    Open Redirect via Login Redirect Parameter"; flow:to_server,established; content:"/login";
+    http_uri; pcre:"/[?&](red|redirect|next|url|return|returnurl|goto|dest|destination)=(https?%3A%2F%2F|https?:\/\/|%2F%2F|\/\/)/Ui";
+    classtype:web-application-attack; sid:9060523; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37312
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:53:48.584476'
+- cve_id: CVE-2024-52512
+  level: 2
+  techniques:
+  - open_redirect_direct_login_already_authenticated
+  - open_redirect_oidc_callback_flow_via_session_stored_redirect
+  - multiple_url_format_bypass_testing
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T08:32:21.076830'

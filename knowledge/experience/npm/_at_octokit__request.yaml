@@ -1,0 +1,65 @@
+package: '@octokit/request'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@octokit/request'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  - log_analysis
+  failed_techniques: []
+  payload_hints:
+  - Express server behind @octokit/request may leak tech info via 'x-powered-by' header
+  - Successful GET requests indicate potential info disclosure via HTTP 200 responses
+  - Logs contain exploitation evidence, analyze with 'log_analysis'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25290 ReDoS via Crafted Link Header in @octokit/request\nid:\
+    \ 59cced93-870d-51c6-b132-c46082ee4549\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects potential exploitation of CVE-2025-25290, a ReDoS vulnerability\
+    \ in\n  @octokit/request triggered by a crafted HTTP Link response header. Attackers\n\
+    \  cause the server to process a Link header containing many repeated rel-type\n\
+    \  segments or excessively long URL-like patterns, triggering catastrophic\n \
+    \ backtracking in the library's Link header parsing regex and causing\n  event-loop\
+    \ blocking / denial of service in Node.js applications.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_large_link_header:\n    cs-headers|re: '(?i)link\\\
+    s*:[^\\r\\n]{2000,}'\n  selection_redos_link_pattern:\n    cs-headers|re: '(?i)link\\\
+    s*:(?:[^,]{0,200},\\s*){20,}'\n  selection_repeated_rel_segments:\n    cs-headers|re:\
+    \ '(?i)(?:<[^>]*>\\s*;\\s*rel\\s*=\\s*\"[^\"]*\"\\s*,\\s*){10,}'\n  condition:\
+    \ selection_large_link_header or selection_redos_link_pattern or selection_repeated_rel_segments\n\
+    falsepositives:\n  - Legitimate GitHub API or paginated REST API responses with\
+    \ many Link rel entries\n  - Load testing tools generating large header payloads\n\
+    tags:\n  - attack.availability\n  - attack.t1499.004\n  - cve.2025-25290\n  -\
+    \ cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25290
+    octokit/request ReDoS via Crafted Link Header"; flow:to_server,established; pcre:"/^Link\s*:[^\r\n]{2000,}/Hmi";
+    threshold:type limit,track by_src,count 3,seconds 10; classtype:web-application-attack;
+    sid:9072019; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25290
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:35:34.798659'

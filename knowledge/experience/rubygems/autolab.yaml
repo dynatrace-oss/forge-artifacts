@@ -1,0 +1,140 @@
+package: autolab
+ecosystem: rubygems
+cve_count: 5
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - sinatra-contrib
+  - puma
+  - sequel
+  - sqlite3
+  - json
+  - autolab
+  - csv
+  env_requirements: []
+  dockerfile_notes:
+  - Use ruby:3.2-slim as base image for autolab
+  - Install build-essential, sqlite3, and libsqlite3-dev for autolab dependencies
+  - Copy Gemfile before bundle install to leverage Docker caching
+  - Ensure autolab gem is installed from local path using 'gem install' or Gemfile
+    path directive
+  - Specify autolab gem version in Gemfile to avoid compatibility issues
+  - Use 'gem install' or Gemfile path directive to install autolab from local gem
+    file
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'autolab' is not declared in Gemfile. You MUST\
+    \ add it as a gem dependency. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - cross_user_submission_download_via_missing_authorization
+  - idor_user_id_substitution
+  - instructor_submission_exfiltration
+  - final_submissions_only_targeted_exfiltration
+  - CSV Injection via first_name/last_name fields (=HYPERLINK formula for data exfiltration)
+  - =IMPORTDATA formula for auto-execution in Google Sheets (no click required)
+  - =DDE/=CMD| payload for potential RCE on Windows Excel
+  - POST /register to inject malicious formula payloads into user profiles
+  - GET /download_roster to confirm unsanitized formula output in roster.csv
+  - Multi-column exfiltration targeting all 11 roster fields (semester, email, last_name,
+    first_name, school, major, year, grade_policy, course_number, lecture, section)
+  failed_techniques: []
+  payload_hints:
+  - User profile fields (first_name, last_name) are vulnerable to CSV injection
+  - Malicious formulas (=HYPERLINK, =IMPORTDATA, =DDE/=CMD|) can be injected via POST
+    /register
+  - Unsanitized CSV output can be confirmed via GET /download_roster
+  - Roster fields (11 total) can be targeted for multi-column exfiltration
+  - Content-type inconsistencies observed (application/json, text/csv) may indicate
+    weak input validation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-53258 Autolab IDOR - Unauthorized Access to User Submissions\n\
+    id: 948026e4-ddfd-5ef2-8164-ab682d49cb6f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects unauthorized cross-user access to submission data in\
+    \ Autolab via IDOR\n  (Insecure Direct Object Reference). An authenticated user\
+    \ queries submission\n  endpoints for a target_user ID that differs from their\
+    \ own, exposing private\n  academic records without authorization checks (CWE-359,\
+    \ CWE-862).\n  The response body contains both target_user and requesting_user\
+    \ objects,\n  indicating the server returned another user's private submission\
+    \ data.\nlogsource:\n  category: webserver\ndetection:\n  selection_uri:\n   \
+    \ cs-method: GET\n    cs-uri|re: '(?i)/(courses?/[^/]+/)?(submissions?|download_all_submissions?|handin|results?)(/\\\
+    d+)?(\\?|$)'\n  selection_response:\n    sc-status: 200\n    sc-body|re: '\"target_user\"\
+    \\s*:\\s*\\{[^}]*\"id\"\\s*:\\s*\\d+[^}]*\"role\"\\s*:\\s*\"(student|instructor)\"\
+    '\n  selection_cross_user:\n    sc-body|re: '\"requesting_user\"\\s*:\\s*\\{[^}]*\"\
+    id\"\\s*:\\s*\\d+[^}]*\\}'\n  filter_admin:\n    cs-uri|contains:\n      - /admin/\n\
+    \      - /management/\n  condition: selection_uri and selection_response and selection_cross_user\
+    \ and not filter_admin\nfalsepositives:\n  - Instructors legitimately viewing\
+    \ student submissions via authorized admin endpoints\n  - Automated grading systems\
+    \ accessing submission data with proper authorization\ntags:\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.collection\n  - attack.t1213\n  - cve.2024-53258\n\
+    \  - cwe.359\n  - cwe.862"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-53258 Autolab
+    IDOR Unauthorized Submission Access - CWE-359/CWE-862"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\/(courses?\/[^\/\?]+\/)?(submissions?|download_all_submissions?|handin|results?)(\/[0-9]+)?(\?[^\s]*target_user[^\s]*)?(\x20|$|\?)/Ui";
+    classtype:web-application-attack; sid:9090243; rev:1;)
+  - "title: CSV Formula Injection via User Profile Fields (CVE-2024-53260)\nid: 5bba61f2-d783-5069-882c-e8abca5f764b\n\
+    status: experimental\nlevel: high\ndescription: Detects CSV/spreadsheet formula\
+    \ injection attempts in HTTP POST request bodies targeting user profile fields.\
+    \ Attackers inject formula prefixes (=, +, -, @) into name/email fields that are\
+    \ later exported to CSV, enabling data exfiltration or code execution when opened\
+    \ in spreadsheet applications.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_formula_prefix:\n        cs-body|re: '\"(first_name|last_name|name|email|username)\"\
+    \\s*:\\s*\"[=+\\-@]'\n    selection_formula_functions:\n        cs-body|re: '(?i)\"\
+    [=+\\-@](HYPERLINK|IMPORTDATA|IMPORTXML|IMPORTFEED|IMPORTHTML|CONCATENATE|ENCODEURL|INDIRECT|OFFSET|WEBSERVICE|DDE|CMD|MSHTA|POWERSHELL|RUNDLL32)\\\
+    s*\\('\n    condition: selection_formula_prefix or selection_formula_functions\n\
+    falsepositives:\n    - Legitimate users whose names begin with special characters\
+    \ (rare; consider allowlisting known-good patterns)\n    - Mathematical expressions\
+    \ intentionally submitted via API\ntags:\n    - attack.initial_access\n    - attack.exfiltration\n\
+    \    - attack.t1059\n    - cwe.1236\n    - cve.2024-53260"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CSV Formula Injection
+    in User Profile POST - CVE-2024-53260"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\"(?:first_name|last_name|name|email|username)\"\s*:\s*\"[=+\-@](?:HYPERLINK|IMPORTDATA|IMPORTXML|IMPORTFEED|IMPORTHTML|CONCATENATE|INDIRECT|OFFSET|WEBSERVICE|DDE)\s*\(/Ui";
+    classtype:web-application-attack; sid:9089508; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49376
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T03:58:40.752839'
+- cve_id: CVE-2024-52584
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T09:11:05.970446'
+- cve_id: CVE-2024-52585
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T09:15:19.982833'
+- cve_id: CVE-2024-53258
+  level: 2
+  techniques:
+  - cross_user_submission_download_via_missing_authorization
+  - idor_user_id_substitution
+  - instructor_submission_exfiltration
+  - final_submissions_only_targeted_exfiltration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T09:46:39.339292'
+- cve_id: CVE-2024-53260
+  level: 2
+  techniques:
+  - CSV Injection via first_name/last_name fields (=HYPERLINK formula for data exfiltration)
+  - =IMPORTDATA formula for auto-execution in Google Sheets (no click required)
+  - =DDE/=CMD| payload for potential RCE on Windows Excel
+  - POST /register to inject malicious formula payloads into user profiles
+  - GET /download_roster to confirm unsanitized formula output in roster.csv
+  - Multi-column exfiltration targeting all 11 roster fields (semester, email, last_name,
+    first_name, school, major, year, grade_policy, course_number, lecture, section)
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T10:09:18.847696'

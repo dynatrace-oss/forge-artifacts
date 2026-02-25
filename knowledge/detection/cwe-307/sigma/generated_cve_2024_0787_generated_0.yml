@@ -1,0 +1,34 @@
+title: CVE-2024-0787 phpIPAM Brute Force via X-Forwarded-For Header Bypass
+id: e74f116c-5859-5aa0-b9d8-08c122a292eb
+status: experimental
+level: high
+description: 'Detects brute-force authentication attempts against phpIPAM that bypass
+  IP-based lockout by spoofing the X-Forwarded-For header (CVE-2024-0787, CWE-307).
+  Attackers rotate the X-Forwarded-For value with each request to circumvent account
+  lockout controls, enabling unlimited credential guessing against /login.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+  selection_auth_path:
+    cs-uri|re: (?i)\/login(\.php)?(\?.*)?$
+  selection_xff_present:
+    cs-headers|re: (?i)x-forwarded-for\s*:\s*\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}
+  selection_cred_body:
+    cs-body|re: (?i)"(username|user|login)"\s*:\s*"[^"]{1,64}"\s*,\s*"(password|pass|passwd)"\s*:\s*"[^"]{1,128}"
+  condition: selection_method and selection_auth_path and selection_xff_present and
+    selection_cred_body
+falsepositives:
+- Legitimate users behind load balancers or reverse proxies that set X-Forwarded-For
+- Automated integration tests against staging environments
+tags:
+- attack.credential_access
+- attack.t1110
+- attack.t1110.001
+- cve.2024-0787
+- cwe.307
+source: generated
+quality: 1.0

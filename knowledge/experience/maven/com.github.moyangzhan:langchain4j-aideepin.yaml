@@ -1,0 +1,30 @@
+package: com.github.moyangzhan:langchain4j-aideepin
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'com.github.moyangzhan:langchain4j-aideepin'\
+    \ is not declared in pom.xml/build.gradle. You MUST add it as a dependency. |\
+    \ build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-21604
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T15:24:33.615770'

@@ -1,0 +1,74 @@
+package: tarteaucitron
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - tarteaucitron
+  env_requirements: []
+  dockerfile_notes:
+  - Use compatible Node version, tarteaucitron requires a specific version.
+  - Avoid using --force with npm install, it disables recommended protections.
+  - Check package.json for unused dependencies like tarteaucitron.
+  - Ensure tarteaucitron is properly imported and used in the code.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CSS injection via unsanitized width/height parameters in tarteaucitron.js iframe
+    service
+  - Full-viewport iframe overlay using position:fixed + z-index:2147483647 + width:100%
+    + height:100%
+  - Clickjacking attack via opacity:0 invisible overlay pointing to attacker-controlled
+    URL
+  - Exploitation of /embed and /embed/style endpoints replicating the vulnerable tarteaucitron.services.js
+    pattern
+  failed_techniques: []
+  payload_hints:
+  - Express server likely allows arbitrary headers
+  - Iframe width/height parameters are injectable
+  - /embed and /embed/style endpoints are vulnerable to CSS injection
+  - High z-index values can be used for overlay attacks
+  - Opacity:0 overlays can be used for clickjacking
+detection:
+  effective_rule_patterns:
+  - "title: Clickjacking / UI Redress Attack via Missing or Permissive Framing Headers\
+    \ (CVE-2025-31138)\nid: b8bf28ab-edb9-5ae2-bac5-dbdb288bf9ca\nstatus: experimental\n\
+    level: medium\ndescription: >\n  Detects HTTP responses from Express-based applications\
+    \ that are missing\n  X-Frame-Options or Content-Security-Policy frame-ancestors\
+    \ directives,\n  enabling clickjacking / UI redress attacks as exploited in CVE-2025-31138\n\
+    \  (tarteaucitron.js <= 1.19.0). Responses serving HTML content without\n  framing\
+    \ protections are flagged, especially when served by Express.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_express_html:\n    x-powered-by|contains:\
+    \ 'Express'\n    content-type|contains: 'text/html'\n  filter_has_xfo:\n    x-frame-options|exists:\
+    \ true\n  filter_has_csp_frame:\n    content-security-policy|contains: 'frame-ancestors'\n\
+    \  condition: selection_express_html and not filter_has_xfo and not filter_has_csp_frame\n\
+    falsepositives:\n  - Internal development servers intentionally lacking framing\
+    \ headers\n  - Reverse proxies that strip and re-add security headers downstream\n\
+    tags:\n  - attack.defense_evasion\n  - attack.t1036\n  - attack.t1185\n  - cwe.1021\n\
+    \  - cve.2025-31138"
+  - 'alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31138
+    Clickjacking - HTML Response Missing X-Frame-Options from Express App"; flow:to_client,established;
+    content:"200 OK"; content:"X-Powered-By: Express"; http_header; content:"Content-Type:
+    text/html"; http_header; content:!"X-Frame-Options"; http_header; content:!"frame-ancestors";
+    http_header; classtype:web-application-attack; sid:9056339; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-31138
+  level: 2
+  techniques:
+  - CSS injection via unsanitized width/height parameters in tarteaucitron.js iframe
+    service
+  - Full-viewport iframe overlay using position:fixed + z-index:2147483647 + width:100%
+    + height:100%
+  - Clickjacking attack via opacity:0 invisible overlay pointing to attacker-controlled
+    URL
+  - Exploitation of /embed and /embed/style endpoints replicating the vulnerable tarteaucitron.services.js
+    pattern
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T10:19:04.498039'

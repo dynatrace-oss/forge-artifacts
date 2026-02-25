@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-56361-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56361 LGSL Stored XSS via Payload Parameter (CWE-79)"; flow:to_server,established; content:"payload="; http_client_body; nocase; pcre:"/(?:^|&)payload=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|script|object|embed)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%20on(?:error|load|click|focus|mouseover)%3D|javascript\s*:|javascript%3A|%3Cscript[\s%3E])/Pi"; classtype:web-application-attack; sid:9085936; rev:1; reference:cve,2024-56361; reference:cwe,79;)

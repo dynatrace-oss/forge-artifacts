@@ -1,0 +1,42 @@
+title: CVE-2024-45337 SSH PublicKeyCallback Authorization Bypass - Recon Activity
+id: 798e4e07-16a4-5a1f-91ee-fca2b42ac11f
+status: experimental
+level: high
+description: 'Detects host-level reconnaissance and exploitation tooling activity
+  associated with CVE-2024-45337, a misuse of Go''s ssh.ServerConfig.PublicKeyCallback
+  that allows an attacker to authenticate with an unprivileged key while the server
+  grants privileges based on the last-seen key (which may belong to a privileged user).
+  Indicators include SSH port probing with netcat, paramiko installation/import, and
+  SSH key generation targeting non-standard SSH ports.
+
+  '
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  ssh_port_probe:
+    CommandLine|re: nc\s+(-[a-z]+\s+)*-w\s+\d+.*\s+\d{4,5}\b
+    CommandLine|contains:
+    - '2222'
+  paramiko_install:
+    CommandLine|contains:
+    - paramiko
+  ssh_keygen_tmp:
+    CommandLine|contains:
+    - ssh-keygen
+    - /tmp/
+  python_ssh_exploit:
+    CommandLine|re: python3?\s+-c\s+["\x27].*paramiko.*["\x27]
+  condition: ssh_port_probe or paramiko_install or ssh_keygen_tmp or python_ssh_exploit
+falsepositives:
+- Legitimate SSH administration scripts
+- Authorized penetration testing
+- Developers testing SSH connectivity
+tags:
+- attack.credential_access
+- attack.t1556
+- attack.t1110
+- cve.2024-45337
+- cwe.1108
+source: generated
+quality: 1.0

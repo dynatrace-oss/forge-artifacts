@@ -1,0 +1,75 @@
+package: codeinwp/themeisle-companion
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - codeinwp/themeisle-companion
+  env_requirements: []
+  dockerfile_notes:
+  - PHP 8.2 is required for themeisle-companion.
+  - Install unzip and curl for themeisle-companion dependencies.
+  - Cleaning apt lists after install reduces image size.
+  - Exposing port 8080 is required for themeisle-companion server.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_title_tag_injection
+  - event_handler_injection_onmouseover
+  - autofocus_onfocus_auto_firing_xss
+  - cookie_exfiltration_payload_via_fetch
+  - subtitle_tag_injection
+  failed_techniques: []
+  payload_hints:
+  - /view?id=[id] endpoint is vulnerable to XSS
+  - XSS payloads executed when viewing injected content
+  - curl can be used to verify injected payload presence
+  - injected title/subtitle tags are rendered in h1 tags
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-13183 XSS via HTML Tag Parameter Event Handler Injection (CWE-79)\n\
+    id: d724be98-d0ef-5bb5-9ab6-4b92f20c8958\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-13183, a stored/reflected Cross-Site\
+    \ Scripting\n  vulnerability in a PHP application. Attackers inject HTML event\
+    \ handlers into\n  tag-name parameters (title_tag, subtitle_tag) by appending\
+    \ event handler attributes\n  (onerror, onmouseover, onfocus, etc.) directly to\
+    \ the HTML tag value. The unsanitised\n  tag value is rendered into the HTML response,\
+    \ enabling cookie exfiltration and\n  arbitrary JavaScript execution. Covers raw\
+    \ and URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n \
+    \ selection_tag_event_handler:\n    cs-body|re: '(?i)(title_tag|subtitle_tag)=[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_tag_encoded_event_handler:\n    cs-body|re: '(?i)(title_tag|subtitle_tag)=[^&]*(%20|\\\
+    +)on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(%3D|=)'\n\
+    \  selection_tag_javascript_uri:\n    cs-body|re: '(?i)(title_tag|subtitle_tag)=[^&]*(javascript\\\
+    s*:|javascript%3A)'\n  selection_tag_script_inject:\n    cs-body|re: '(?i)(title_tag|subtitle_tag)=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_tag_cookie_exfil:\n    cs-body|re: '(?i)(title_tag|subtitle_tag)=[^&]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  condition: selection_tag_event_handler or selection_tag_encoded_event_handler\
+    \ or selection_tag_javascript_uri or selection_tag_script_inject or selection_tag_cookie_exfil\n\
+    falsepositives:\n  - Legitimate HTML tag customisation fields in CMS or page-builder\
+    \ applications\n  - Security scanners performing XSS probing against tag parameter\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-13183"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-13183
+    XSS via HTML Tag Parameter Event Handler Injection (CWE-79)"; flow:to_server,established;
+    content:"title_tag="; http_client_body; nocase; pcre:"/(?:title_tag|subtitle_tag)=[^&]*(?:\s+|%20|\+)on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(?:\s*=|%3D)/Pi";
+    classtype:web-application-attack; sid:9049403; rev:1; reference:cve,2024-13183;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-13183
+  level: 2
+  techniques:
+  - stored_xss_via_title_tag_injection
+  - event_handler_injection_onmouseover
+  - autofocus_onfocus_auto_firing_xss
+  - cookie_exfiltration_payload_via_fetch
+  - subtitle_tag_injection
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T15:55:49.714911'

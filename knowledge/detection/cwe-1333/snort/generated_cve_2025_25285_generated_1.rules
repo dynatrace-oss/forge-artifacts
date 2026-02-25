@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-25285-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25285 Express.js ReDoS Oversized Accept Header"; flow:to_server,established; pcre:"/^Accept\s*:[^\r\n]{10000,}/Hmi"; threshold:type limit,track by_src,count 1,seconds 60; classtype:web-application-attack; sid:9064831; rev:1;)

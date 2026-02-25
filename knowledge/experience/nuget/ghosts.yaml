@@ -1,0 +1,76 @@
+package: GHOSTS
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_npc_photo_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - absolute_path_injection
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_net_tcp
+  - arbitrary_file_read_of_app_sqlite_database
+  failed_techniques: []
+  payload_hints:
+  - npc photo endpoint vulnerable to path traversal
+  - absolute path injection allows reading sensitive files
+  - sensitive data exposed via /etc/passwd and /etc/shadow
+  - app config secrets and API keys readable via path traversal
+  - proc filesystem readable, exposing environ, cmdline, and net/tcp
+  - SQLite database files readable via path traversal
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27092 Path Traversal via photoLink JSON Parameter\nid: 28332049-33f6-5fc9-bbe6-9b9c7aaa6239\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-27092,\
+    \ a path traversal vulnerability in a Kestrel/.NET\n  web application. Attackers\
+    \ POST a JSON body with a \"photoLink\" field containing dot-dot\n  traversal\
+    \ sequences (including mixed slash variants such as \"..//' and \"//../../\")\
+    \ to\n  read arbitrary files outside the web root (e.g. /etc/passwd). Successful\
+    \ exploitation\n  returns HTTP 200 with content-type image/jpg and a content-disposition\
+    \ attachment header\n  containing the target file content.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_traversal_photolink:\n    cs-body|re: '\"\
+    photoLink\"\\s*:\\s*\"[^\"]*(\\.\\.[/\\\\]|\\.\\.\\/\\/|\\/\\/\\.\\.|%2e%2e[%2f%5c]|%252e%252e)[^\"\
+    ]*\"'\n  selection_sensitive_target:\n    cs-body|re: '\"photoLink\"\\s*:\\s*\"\
+    [^\"]*(etc/passwd|etc/shadow|etc/hosts|proc/self|\\.env[^a-z\"]|app/config|secrets\\\
+    .(ini|cfg|env|json|yml)|root/|home/[^\"]+/(\\.ssh|\\.bash_history|\\.env))[^\"\
+    ]*\"'\n  selection_suspicious_response:\n    sc-status: 200\n    sc-content-type|contains:\
+    \ image/\n    sc-headers|contains: content-disposition\n    cs-method: POST\n\
+    \  condition: selection_traversal_photolink or selection_sensitive_target or (selection_suspicious_response\
+    \ and selection_traversal_photolink)\nfalsepositives:\n  - Legitimate photo upload\
+    \ endpoints accepting relative paths in controlled environments\n  - Authorized\
+    \ administrative tools using photoLink parameter\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2025-27092"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27092
+    Path Traversal via photoLink JSON Parameter"; flow:to_server,established; content:"POST";
+    http_method; content:"photoLink"; http_client_body; pcre:"/\"photoLink\"\s*:\s*\"[^\"]*(\.\.[\/\\\\]|\.\.\/\/|\/\/\.\.|%2e%2e[%2f%5c]|%252e%252e)[^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9053264; rev:1; reference:cve,2025-27092;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27092
+  level: 2
+  techniques:
+  - path_traversal_via_npc_photo_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - absolute_path_injection
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_net_tcp
+  - arbitrary_file_read_of_app_sqlite_database
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:09:20.211513'

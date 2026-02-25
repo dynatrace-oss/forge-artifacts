@@ -1,0 +1,64 @@
+package: '@workos-inc/authkit-remix'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - '@workos-inc/authkit-remix'
+  env_requirements: []
+  dockerfile_notes:
+  - Use compatible Node version (e.g., Node 20) for @workos-inc/authkit-remix.
+  - Be cautious with 'npm install --force'; it may mask dependency issues.
+  - Verify peer dependencies for @workos-inc/authkit-remix to avoid version conflicts.
+  - Check application code and configuration for potential crash causes.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - trigger_debug_mode_session_refresh_logging
+  - read_logs_endpoint_to_extract_refresh_tokens
+  - post_refresh_session_with_debug_true
+  - get_auth_session_with_debug_true
+  failed_techniques: []
+  payload_hints:
+  - Express server leaks 'x-powered-by' header
+  - Debug mode enables session refresh logging
+  - Logs endpoint exposes refresh tokens
+  - POST refresh session with debug=true succeeds
+  - GET auth session with debug=true succeeds
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-51753 Sensitive Token Exposure in HTTP Request Body (CWE-532)\n\
+    id: 9bc6c090-6233-5585-88e0-5dd99f70478f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP POST requests that transmit sensitive authentication\
+    \ tokens\n  (accessToken, refreshToken, JWT bearer tokens) in plaintext request\
+    \ bodies,\n  potentially exposing them to application logs. Relevant to CVE-2024-51753\n\
+    \  and CWE-532 (Insertion of Sensitive Information into Log File).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_method:\n    cs-method: POST\n\
+    \  selection_token_body:\n    cs-body|re: '(?i)(accessToken|refreshToken|access_token|refresh_token|bearerToken|bearer_token|id_token|auth_token)\\\
+    s*[\":=]\\s*[\"\\x27]?[A-Za-z0-9\\-_\\.]{20,}'\n  selection_debug_flag:\n    cs-body|contains:\
+    \ '\"debug\"'\n  condition: selection_method and (selection_token_body or selection_debug_flag)\n\
+    falsepositives:\n  - Legitimate OAuth2 token refresh endpoints over secured internal\
+    \ channels\n  - Automated provisioning or integration scripts transmitting tokens\
+    \ to trusted APIs\ntags:\n  - attack.credential_access\n  - attack.t1552\n  -\
+    \ attack.t1552.001\n  - cwe.532\n  - cve.2024-51753"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-51753 CWE-532
+    Sensitive Auth Token in HTTP POST Body"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(?:accessToken|refreshToken|access_token|refresh_token|bearerToken|id_token|auth_token)\s*[\":=]\s*["']?[A-Za-z0-9\-_\.]{20,}/Pi";
+    classtype:policy-violation; sid:9006731; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-51753
+  level: 2
+  techniques:
+  - trigger_debug_mode_session_refresh_logging
+  - read_logs_endpoint_to_extract_refresh_tokens
+  - post_refresh_session_with_debug_true
+  - get_auth_session_with_debug_true
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T05:33:55.952098'

@@ -1,0 +1,65 @@
+package: '@octokit/plugin-paginate-rest'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@octokit/core'
+  - '@octokit/plugin-paginate-rest'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  failed_techniques: []
+  payload_hints:
+  - Express server behind @octokit/plugin-paginate-rest leaks 'x-powered-by' header
+  - Repeated GET requests return HTTP 200, indicating potential lack of rate limiting
+  - Successful exploitation using 'exploit_script' with 'timeout' parameter suggests
+    vulnerability to script injection or execution
+  - Application logs available via 'get_app_logs' may contain sensitive information
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25288 ReDoS via Oversized Payload in @octokit/plugin-paginate-rest\n\
+    id: 8cdb4ecf-486b-5eb3-85fc-0ef134f09ac7\nstatus: experimental\nlevel: high\n\
+    description: Detects potential exploitation of CVE-2025-25288, a ReDoS (CWE-1333)\
+    \ vulnerability in @octokit/plugin-paginate-rest served via an Express.js application.\
+    \ Attackers send abnormally large request payloads (30,000+ characters) that trigger\
+    \ catastrophic backtracking in the library's internal regex, causing O(n^2) or\
+    \ worse event-loop blocking and denial of service.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_large_body:\n    cs-bytes|gte: 30000\n    cs-method: 'GET'\n\
+    \  selection_large_query:\n    cs-uri-query|re: '.{5000,}'\n  selection_large_body_post:\n\
+    \    cs-bytes|gte: 30000\n    cs-method: 'POST'\n  selection_redos_repeated_pattern:\n\
+    \    cs-uri-query|re: '(?:[^&=]{200,}&?){10,}'\n  condition: selection_large_body\
+    \ or selection_large_query or selection_large_body_post or selection_redos_repeated_pattern\n\
+    falsepositives:\n  - Legitimate bulk API requests with large payloads\n  - File\
+    \ upload endpoints receiving large binary data\n  - Load testing tools generating\
+    \ large request payloads\ntags:\n  - attack.availability\n  - attack.t1499.004\n\
+    \  - cve.2025-25288\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25288
+    octokit plugin-paginate-rest ReDoS Oversized Payload"; flow:to_server,established;
+    dsize:>10000; pcre:"/(?:[^\x26\x3d]{200,}\x26?){10,}/Pi"; threshold:type limit,track
+    by_src,count 3,seconds 10; classtype:web-application-attack; sid:9073906; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25288
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:31:10.031223'

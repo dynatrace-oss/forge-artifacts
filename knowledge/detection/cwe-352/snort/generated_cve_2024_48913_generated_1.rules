@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-48913-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-48913 CSRF POST Without Token - Financial State-Changing Request"; flow:to_server,established; content:"POST"; http_method; pcre:"/(?:amount|transfer|withdraw|send|pay|recipient)\s*=[^&\r\n]+/Pi"; content:!"csrf_token"; http_client_body; content:!"_token"; http_client_body; content:!"csrfmiddlewaretoken"; http_client_body; content:!"X-CSRF-Token"; http_header; content:!"X-CSRFToken"; http_header; classtype:web-application-attack; sid:9058211; rev:1; reference:cve,2024-48913; reference:cwe,352;)

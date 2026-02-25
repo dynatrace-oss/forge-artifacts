@@ -1,0 +1,37 @@
+title: CVE-2024-21546 PHP Webshell Upload and Code Injection Attempt
+id: 21a00d38-ca4f-5365-a1fb-879be819212d
+status: experimental
+level: critical
+description: Detects exploitation of CVE-2024-21546 - a PHP code injection vulnerability
+  where attackers upload a PHP webshell via a file upload endpoint and subsequently
+  execute arbitrary OS commands. Covers both the upload phase (POST with PHP code
+  in body) and the execution phase (GET/POST to the uploaded shell with command parameters).
+logsource:
+  category: webserver
+detection:
+  selection_upload_php_body:
+    cs-method: POST
+    cs-body|re: (?i)<\?php[\s\S]{0,200}(system|exec|shell_exec|passthru|popen|proc_open|eval|assert|base64_decode\s*\()\s*\(
+  selection_upload_php_filename:
+    cs-method: POST
+    cs-body|re: (?i)filename=["\x27][^\x27"]*\.(php[3-7]?|phtml|phar)
+  selection_shell_cmd_exec:
+    cs-uri-query|re: (?i)(cmd|exec|command|run|shell|c|execute)=[^&]{1,200}[;&|`$]
+  selection_shell_cmd_simple:
+    cs-uri-query|re: (?i)(cmd|exec|command|run|shell|c|execute)=(id|whoami|uname|cat|ls|wget|curl|nc|bash|sh)
+  condition: selection_upload_php_body or selection_upload_php_filename or selection_shell_cmd_exec
+    or selection_shell_cmd_simple
+falsepositives:
+- Legitimate PHP file uploads in authorized development environments
+- Security scanners performing authorized penetration tests
+tags:
+- attack.execution
+- attack.persistence
+- attack.t1505.003
+- attack.t1059.004
+- cve.CVE-2024-21546
+- cwe.94
+references:
+- https://www.cve.org/CVERecord?id=CVE-2024-21546
+source: generated
+quality: 1.0

@@ -1,0 +1,106 @@
+package: cooked
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - persistent_xss_via_post_title
+  - persistent_xss_via_cooked_timer_shortcode_desc_parameter
+  - reflected_xss_via_render_endpoint
+  failed_techniques: []
+  payload_hints:
+  - render endpoint accepts user input without proper sanitization
+  - timer shortcode desc parameter vulnerable to XSS
+  - img tag onerror attribute allows JS execution
+  - cookie exfiltration possible via crafted payload
+  - L2 achieved via reflected XSS and stored XSS vectors
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37308 Stored XSS via Recipe Settings Post Title (CWE-79)\nid:\
+    \ 551bad1c-2eef-5917-9b8f-b78db8ad4ba6\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-37308, a stored Cross-Site Scripting vulnerability\n\
+    \  in a PHP recipe/post plugin. Attackers inject XSS payloads (script tags, event\
+    \ handlers,\n  javascript: URIs) into the _recipe_settings[post_title] POST parameter.\
+    \ The payload is\n  stored and later reflected unsanitised into HTML responses.\
+    \ Patterns cover HTML event\n  handler injection (onerror, onload, etc.), script\
+    \ tag injection, and javascript: URI schemes.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_event_handler_body:\n    cs-body|re: '(?i)_recipe_settings\\\
+    [post_title\\]=[^&]*(%3C|<)[^>]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_script_tag_body:\n    cs-body|re: '(?i)_recipe_settings\\[post_title\\\
+    ]=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_javascript_uri_body:\n    cs-body|re:\
+    \ '(?i)_recipe_settings\\[post_title\\]=[^&]*(%3C|<)[^>]*\\s*(href|src|action)\\\
+    s*=\\s*[\"\\x27]?\\s*javascript\\s*:'\n  selection_generic_xss_body:\n    cs-body|re:\
+    \ '(?i)_recipe_settings\\[[^\\]]+\\]=[^&]*(%3C|<)(script|img|svg|iframe|body|input|link|meta|object|embed)[^>]*(on\\\
+    w+\\s*=|javascript\\s*:)'\n  condition: selection_event_handler_body or selection_script_tag_body\
+    \ or selection_javascript_uri_body or selection_generic_xss_body\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in recipe\
+    \ post titles\n  - Security scanners performing XSS probing\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-37308"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37308
+    Stored XSS via Recipe Post Title Event Handler (CWE-79)"; flow:to_server,established;
+    content:"_recipe_settings"; http_client_body; nocase; pcre:"/_recipe_settings\[[^\]]*post_title[^\]]*\]=[^&]*(%3C|<)[^>]*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|<\s*script[\s>])/Pi";
+    classtype:web-application-attack; sid:9039174; rev:1; reference:cve,2024-37308;
+    reference:cwe,79;)
+  - "title: CVE-2024-41816 XSS via Cooked Pro Shortcode Attribute Injection (CWE-79)\n\
+    id: c67d37f4-d94e-50ee-a6e8-2eae97cc95e9\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-41816, a stored Cross-Site\
+    \ Scripting vulnerability\n  in the Cooked Pro WordPress recipe plugin. Attackers\
+    \ inject XSS payloads into\n  shortcode attributes (e.g., [cooked-timer desc=\"\
+    ...\"]) via the post content field.\n  The plugin fails to sanitise attribute\
+    \ values before rendering them as HTML,\n  allowing event handler injection (onerror,\
+    \ onload, etc.) or script tag injection\n  to execute arbitrary JavaScript in\
+    \ victim browsers.\nlogsource:\n  category: webserver\ndetection:\n  selection_shortcode_event_handler:\n\
+    \    cs-body|re: '(?i)\\[cooked-[a-z]+[^\\]]*\\s+\\w+=\\s*\"[^\"]*(%3C|<)[^\"\
+    ]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_shortcode_script_tag:\n    cs-body|re: '(?i)\\[cooked-[a-z]+[^\\\
+    ]]*\\s+\\w+=\\s*\"[^\"]*(%3C|<)\\s*script[\\s>]'\n  selection_shortcode_javascript_uri:\n\
+    \    cs-body|re: '(?i)\\[cooked-[a-z]+[^\\]]*\\s+\\w+=\\s*\"[^\"]*javascript\\\
+    s*:'\n  selection_shortcode_cookie_exfil:\n    cs-body|re: '(?i)\\[cooked-[a-z]+[^\\\
+    ]]*\\s+\\w+=\\s*\"[^\"]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: selection_shortcode_event_handler\
+    \ or selection_shortcode_script_tag or selection_shortcode_javascript_uri or selection_shortcode_cookie_exfil\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in recipe fields\n  - Security scanners performing XSS probing\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-41816"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-41816
+    Stored XSS via Cooked Pro Shortcode Attribute (CWE-79)"; flow:to_server,established;
+    content:"[cooked-"; http_client_body; nocase; pcre:"/\[cooked-[a-z]+[^\]]*\s+\w+\s*=\s*\"[^\"]*(%3C|<)[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=/Pi";
+    classtype:web-application-attack; sid:9007282; rev:1; reference:cve,2024-41816;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37308
+  level: 2
+  techniques:
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - persistent_xss_via_post_title
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:26:35.894351'
+- cve_id: CVE-2024-41816
+  level: 2
+  techniques:
+  - persistent_xss_via_cooked_timer_shortcode_desc_parameter
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - reflected_xss_via_render_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T17:24:52.936716'

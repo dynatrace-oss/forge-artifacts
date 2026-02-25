@@ -1,0 +1,30 @@
+package: rails_admin
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'rails_admin' is not declared in Gemfile. You\
+    \ MUST add it as a gem dependency. | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\n initialize frontend: Dialog\ndebconf: (TERM is not set,\
+    \ so the dialog frontend is not usable.)\ndebcon"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-39308
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T13:21:48.978421'

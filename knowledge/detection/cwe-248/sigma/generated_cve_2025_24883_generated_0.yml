@@ -1,0 +1,39 @@
+title: CVE-2025-24883 - go-ethereum Invalid/Off-Curve Public Key Submission
+id: 4c7b2a75-3ecc-5514-aa72-0fa9eac4803e
+status: experimental
+level: high
+description: 'Detects HTTP requests submitting invalid or off-curve elliptic curve
+  public keys to go-ethereum-backed endpoints (e.g. /unmarshal-pubkey, /handshake).
+  CVE-2025-24883 allows UnmarshalPubkey to accept all-zero or off-curve points without
+  raising an error, potentially leading to nil pointer dereferences or cryptographic
+  weaknesses. Triggers on JSON bodies containing all-zero or boundary-value EC coordinates.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains:
+    - /unmarshal-pubkey
+    - /handshake
+    - /pubkey
+    - /ecdh
+    - /eckey
+  selection_zero_key:
+    cs-body|re: '"(?:x|y)"\s*:\s*"0+"'
+  selection_boundary_key:
+    cs-body|re: '"(?:x|y)"\s*:\s*"1{1,3}"'
+  selection_prime_boundary:
+    cs-body|re: '"(?:x|y)"\s*:\s*"1157920892373161954[0-9]+'
+  condition: selection_endpoint and (selection_zero_key or selection_boundary_key
+    or selection_prime_boundary)
+falsepositives:
+- Legitimate cryptographic handshake testing with known-zero keys
+- Internal health-check endpoints using placeholder key values
+tags:
+- attack.initial_access
+- attack.t1190
+- cve.2025-24883
+- cwe.248
+source: generated
+quality: 1.0

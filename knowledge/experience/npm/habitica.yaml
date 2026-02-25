@@ -1,0 +1,77 @@
+package: habitica
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - dompurify
+  - express
+  - jsdom
+  - habitica
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 as base image for habitica
+  - Force npm install may be required due to dependency issues
+  - Unused dependencies like 'habitica' should be removed from package.json
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_javascript_uri
+  - javascript_uri_href_injection
+  - localstorage_exfiltration_payload
+  - http_probing
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-53272 Reflected XSS via Dynatrace Agent Header Injection in Express.js\
+    \ (CWE-79)\nid: a1686494-d255-585d-9415-66ef2bd5d066\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2024-53272, a reflected\
+    \ Cross-Site Scripting vulnerability\n  in an Express.js application instrumented\
+    \ with a Dynatrace agent. The agent injects\n  values into ETag and server-timing\
+    \ response headers that are reflected unsanitised\n  into HTML responses. Attackers\
+    \ craft GET requests whose reflected header content\n  contains XSS payloads (script\
+    \ tags, event handlers, javascript: URIs) executed in\n  victim browsers. Covers\
+    \ raw and URL-encoded variants in URI parameters and request bodies.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_script_tag_uri:\n    cs-uri|re:\
+    \ '(?i)(<script[\\s>]|%3Cscript[\\s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n\
+    \    cs-uri|re: '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_body_script:\n   \
+    \ cs-body|re: '(?i)(<script[\\s>]|<\\/script>|javascript\\s*:)'\n  selection_body_event:\n\
+    \    cs-body|re: '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_cookie_exfil:\n    cs-body|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: >\n    selection_script_tag_uri\
+    \ or selection_event_handler_uri or selection_javascript_uri\n    or selection_query_script_tag\
+    \ or selection_query_event_handler or selection_query_cookie_exfil\n    or selection_body_script\
+    \ or selection_body_event or selection_body_cookie_exfil\nfalsepositives:\n  -\
+    \ Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing against Express.js endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-53272"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53272
+    Reflected XSS via Express.js Dynatrace Agent Header Injection (CWE-79)"; flow:to_server,established;
+    pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9072498; rev:1; reference:cve,2024-53272;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-53272
+  level: 2
+  techniques:
+  - reflected_xss_via_javascript_uri
+  - javascript_uri_href_injection
+  - localstorage_exfiltration_payload
+  - http_probing
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T12:20:08.900760'

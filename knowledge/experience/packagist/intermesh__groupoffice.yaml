@@ -1,0 +1,74 @@
+package: intermesh/groupoffice
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - intermesh/groupoffice
+  env_requirements: []
+  dockerfile_notes:
+  - Set TERM env var when using apt-get in Docker builds to avoid debconf warnings
+  - php:8.2-cli is a suitable base image for GroupOffice
+  - Install sqlite3 and libsqlite3-dev for pdo_sqlite extension
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_user_name_field
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  failed_techniques: []
+  payload_hints:
+  - user name field allows HTML injection
+  - img tag onerror attribute executes JS
+  - fetch API used for cookie exfiltration
+  - localstorage data accessible to JS
+  - sqlite database contains sensitive user data
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25191 Stored XSS via name Parameter in PHP Groupware Application\n\
+    id: 2c6f5e1d-5f11-53bc-865a-f9c60ceb1607\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-25191, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP groupware application (Group-Office). Attackers\
+    \ POST a user/contact record\n  with a 'name' parameter containing unsanitised\
+    \ HTML event handlers (onerror, onload, etc.)\n  on tags such as <img>, <svg>,\
+    \ or <body>, or script tags and javascript: URIs, to execute\n  arbitrary JavaScript\
+    \ in victim browsers. The payload is stored and later reflected\n  unsanitised\
+    \ into text/html responses, enabling cookie exfiltration via document.location\n\
+    \  or fetch(). Covers raw and URL-encoded variants.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_name_event_handler:\n    cs-body|re: '(?i)(^|&)name=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_name_script_tag:\n    cs-body|re: '(?i)(^|&)name=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_name_javascript_uri:\n    cs-body|re: '(?i)(^|&)name=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_name_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)name=[^&]*(document\\.cookie|document\\.location|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_name_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)name=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n  condition:\
+    \ >\n    selection_name_event_handler or selection_name_script_tag or\n    selection_name_javascript_uri\
+    \ or selection_name_cookie_exfil or\n    selection_name_encoded_xss\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in name fields\n\
+    \  - Security scanners performing XSS probing against groupware endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-25191"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25191
+    Stored XSS via name Parameter in PHP Groupware (CWE-79)"; flow:to_server,established;
+    content:"name="; http_client_body; nocase; pcre:"/(?:^|&)name=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|javascript%3A)|(?:^|&)name=[^&]*(?:document\.cookie|document\.location|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9043041; rev:1; reference:cve,2025-25191;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25191
+  level: 2
+  techniques:
+  - stored_xss_via_user_name_field
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T01:18:30.952508'

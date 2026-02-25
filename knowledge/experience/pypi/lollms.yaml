@@ -1,0 +1,273 @@
+package: lollms
+ecosystem: pypi
+cve_count: 5
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - lollms
+  env_requirements: []
+  dockerfile_notes:
+  - Use Python 3.11 or compatible version for lollms
+  - lollms==9.5.1 may require --no-deps due to dependency issues
+  - Specify Flask version (e.g., flask==3.0.3) for compatibility with lollms
+  - lollms==9.3 requires --no-deps to avoid dependency conflicts
+  - Create /app/personal_data, /app/configs, and /app/uploads dirs for lollms data
+  - lollms needs global_paths_cfg.json with 'lollms_personal_path' set
+  - pyyaml is declared but not used in lollms source code
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: markupsafe. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | build"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - etc_passwd_shadow_read
+  - proc_environ_leak
+  - arbitrary_file_write_via_upload_file
+  - app_py_overwrite_with_backdoor
+  - flask_debug_autoreload_rce
+  - CSRF file upload to /upload_avatar without CSRF token
+  - Stored XSS via malicious HTML file upload (malicious_xss.html)
+  - File served as text/html enabling XSS execution in victim browser
+  - Admin profile picture changed to malicious file via unauthenticated cross-origin
+    POST
+  - Filesystem exhaustion DoS demonstration via repeated uploads
+  - path_traversal_via_read_file_endpoint
+  - path_traversal_via_process_folder_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_self_maps
+  - arbitrary_file_write_via_docs_folder_path_traversal
+  - absolute_path_injection
+  failed_techniques: []
+  payload_hints:
+  - Source code disclosure via /app/app.py
+  - SVG onload attribute allows Open Redirect
+  - Unrestricted file type upload - Python scripts accepted
+  - /uploads/ endpoint vulnerable to path traversal via URL-encoded ../
+  - Unrestricted file upload at /upload and /api/discussions/upload enables RCE
+  - image/svg+xml MIME type enables XSS in uploaded SVGs via onload attribute
+  - Credential exfiltration possible from /app/config/secrets.ini and /etc/passwd
+  - Source code disclosure and modification possible via /app/app.py
+  - /upload_avatar lacks CSRF protection, enabling unauthenticated file upload
+  - Stored XSS via malicious HTML file upload to /upload_avatar
+  - Files served as text/html enable XSS execution
+  - Unauthenticated cross-origin POST changes admin profile picture
+  - Repeated uploads to /upload_avatar can cause filesystem exhaustion DoS
+  - Werkzeug/3.1.8 Python server indicates potential framework vulnerabilities
+  - Werkzeug/3.1.8 indicates potential framework exploit paths
+  - Unrestricted file upload at /upload enables RCE
+  - image/svg+xml MIME type enables XSS in SVGs via onload
+  - /upload_avatar lacks CSRF protection, enabling unauthenticated upload
+  - Path traversal via /read_file endpoint with absolute paths
+  - Arbitrary file read of sensitive files like /etc/passwd and /etc/shadow
+detection:
+  effective_rule_patterns:
+  - "title: Unrestricted SVG File Upload Attempt - CVE-2024-5125 (CWE-434)\nid: 4d670a25-a6b9-59b5-9ed6-9c4e334a39ef\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects unrestricted SVG\
+    \ file upload attempts targeting LoLLMS WebUI (CVE-2024-5125).\n  Attackers upload\
+    \ SVG files containing embedded JavaScript (onload handlers, script tags,\n  or\
+    \ XSS payloads) to achieve stored XSS or open redirect via the file upload endpoint.\n\
+    \  Covers the CWE-434 class: any upload of active SVG/XML content to a web application.\n\
+    logsource:\n    category: webserver\ndetection:\n    upload_post:\n        cs-method:\
+    \ 'POST'\n        cs-uri|contains:\n            - '/upload'\n            - '/send_file_to_discussion'\n\
+    \    svg_filename_in_body:\n        cs-body|re: 'filename=[\"\\x27]?[^\\s\"\\\
+    x27>]+\\.svg[\"\\x27]?'\n    svg_content_type_upload:\n        cs-method: 'POST'\n\
+    \        cs-uri|contains:\n            - '/upload'\n            - '/send_file_to_discussion'\n\
+    \        cs-body|contains: '.svg'\n    svg_served_with_active_content:\n     \
+    \   cs-uri|endswith: '.svg'\n        sc-content-type|contains: 'svg'\n    condition:\
+    \ (upload_post and svg_filename_in_body) or (upload_post and svg_content_type_upload)\
+    \ or svg_served_with_active_content\nfalsepositives:\n    - Legitimate SVG uploads\
+    \ in applications that sanitize SVG content server-side\n    - Design tools or\
+    \ CMS platforms with intentional SVG support\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - attack.persistence\n    - attack.t1505\n    - cve.2024-5125\n\
+    \    - cwe.434"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-5125
+    Unrestricted SVG Upload with Active Content (CWE-434)"; flow:to_server,established;
+    content:"POST"; http_method; content:".svg"; http_client_body; pcre:"/filename\s*=\s*[\"']?[^\s\"'>]+\.svg[\"']?/Pi";
+    pcre:"/(<script[\s>]|<svg[^>]+onload\s*=|javascript\s*:|<\?xml[^>]+svg)/Pi"; classtype:web-application-attack;
+    sid:9047213; rev:1;)
+  - "title: CVE-2024-5125 Unrestricted SVG File Upload - LoLLMS WebUI\nid: 4d670a25-a6b9-59b5-9ed6-9c4e334a39ef\n\
+    status: experimental\nlevel: high\ndescription: Detects unrestricted upload of\
+    \ SVG files to LoLLMS WebUI, which can be used for stored XSS via the image/svg+xml\
+    \ content-type. Attackers upload a crafted SVG containing JavaScript, then retrieve\
+    \ it to execute arbitrary scripts in victim browsers.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    upload_request:\n        cs-method: 'POST'\n    \
+    \    cs-uri|re: '(?i)\\.(svg|svgz)(\\?|$)'\n    upload_request2:\n        cs-method:\
+    \ 'POST'\n        cs-uri|contains:\n            - '/upload'\n            - '/file'\n\
+    \            - '/send'\n        cs-headers|contains: 'image/svg'\n    svg_serve:\n\
+    \        cs-method: 'GET'\n        cs-uri|re: '(?i)/uploads?/.*\\.(svg|svgz)(\\\
+    ?|$)'\n    condition: upload_request or upload_request2 or svg_serve\nfalsepositives:\n\
+    \    - Legitimate SVG uploads in applications that explicitly allow and sanitize\
+    \ SVG content\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - attack.persistence\n\
+    \    - attack.t1505\n    - cwe.434\n    - cve.2024-5125"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5125 LoLLMS
+    WebUI Unrestricted SVG Upload Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:".svg"; http_uri; pcre:"/Content-Disposition\s*:[^\r\n]*filename\s*=\s*[^\r\n]*\.svgz?/Pi";
+    classtype:web-application-attack; sid:9047213; rev:1;)
+  - "title: Absolute Path Traversal via user_infos Endpoint - CVE-2024-2548\nid: df39b26a-b3e3-54d8-b53f-42ca66f90f36\n\
+    status: experimental\nlevel: high\ndescription: Detects absolute path traversal\
+    \ attempts against the lollms /user_infos/ endpoint. Attackers embed absolute\
+    \ filesystem paths (e.g. /etc/passwd, /etc/shadow) directly in the URI path segment,\
+    \ bypassing directory restrictions. CVE-2024-2548 (CWE-36).\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_endpoint:\n        cs-uri-stem|contains:\
+    \ '/user_infos/'\n    selection_abs_path:\n        cs-uri-stem|re: '/user_infos/(?:etc|proc|var|usr|home|root|boot|sys|dev|tmp|opt|run)/'\n\
+    \    selection_redirect:\n        sc-status: 308\n        cs-uri-stem|contains:\
+    \ '/user_infos/'\n    condition: selection_endpoint and (selection_abs_path or\
+    \ selection_redirect)\nfalsepositives:\n    - Legitimate usernames that coincidentally\
+    \ match OS directory names (very unlikely)\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1083\n    - cwe.36\n    - cve.2024-2548"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-2548
+    lollms Absolute Path Traversal via user_infos Endpoint"; flow:to_server,established;
+    content:"/user_infos/"; http_uri; pcre:"/\/user_infos\/(?:etc|proc|var|usr|home|root|boot|sys|dev|tmp|opt|run)\//Ui";
+    classtype:web-application-attack; sid:9041243; rev:1;)
+  - "title: Path Traversal Directory Listing via lollms-webui (CVE-2024-2624)\nid:\
+    \ ac5b96c4-9d01-59f1-beb4-06a34b2bd13a\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects path traversal exploitation attempts against lollms-webui file listing\
+    \ endpoints. Attackers supply a crafted path parameter containing dot-dot sequences\
+    \ or absolute paths to enumerate files outside the intended application root (CWE-29).\n\
+    logsource:\n    category: webserver\ndetection:\n    traversal_path_param:\n \
+    \       cs-uri|re: '(?i)[?&]path=([^&]*(\\.\\.[/\\\\]|%2e%2e[/\\\\%]|%252e%252e)|\\\
+    /etc\\/|\\/proc\\/|\\/root\\/|\\/home\\/|\\/var\\/|\\/tmp\\/)'\n    body_traversal:\n\
+    \        cs-body|re: '\"path\"\\s*:\\s*\"([^\"]*(\\.\\.[/\\\\]|%2e%2e)|\\/etc\\\
+    /|\\/proc\\/|\\/root\\/|\\/home\\/|\\/var\\/|\\/tmp\\/)'\n    listing_endpoint:\n\
+    \        cs-uri|contains:\n            - '/list_files'\n            - '/get_files'\n\
+    \            - '/browse'\n            - '/files'\n            - '/dir'\n    condition:\
+    \ traversal_path_param or body_traversal or listing_endpoint\nfalsepositives:\n\
+    \    - Legitimate administrative file browsing within the application root\n \
+    \   - Authorized penetration testing activity\ntags:\n    - attack.initial_access\n\
+    \    - attack.discovery\n    - attack.t1083\n    - cwe.29\n    - cve.2024-2624"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-2624
+    lollms-webui Path Traversal Directory Listing Attempt"; flow:to_server,established;
+    pcre:"/[?&]path=([^&]*(%2e%2e|%252e%252e|\.\.)[\/\\%]|\/etc\/|\/proc\/|\/root\/|\/home\/)/Ui";
+    classtype:web-application-attack; sid:9059469; rev:1;)
+  - "title: CVE-2024-2288 CSRF Avatar Upload Without Token - Potential Stored XSS\n\
+    id: 9ea76575-a966-5c0b-884f-e5411acdb8a9\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects cross-site request forgery (CSRF) exploitation of the\
+    \ avatar upload endpoint.\n  An attacker forges a POST to /upload_avatar without\
+    \ a CSRF token, uploading an HTML\n  file that may contain a stored XSS payload.\
+    \ Matches CWE-352 pattern: state-changing\n  multipart POST lacking any recognized\
+    \ CSRF token field.\nlogsource:\n  category: webserver\ndetection:\n  selection:\n\
+    \    cs-method: \"POST\"\n    cs-uri-stem|contains: \"/upload_avatar\"\n  filter_csrf:\n\
+    \    cs-body|contains:\n      - \"csrf_token\"\n      - \"_token\"\n      - \"\
+    csrfmiddlewaretoken\"\n      - \"X-CSRF-Token\"\n  filter_content_type:\n    cs-headers|contains:\
+    \ \"multipart/form-data\"\n  selection_html_upload:\n    cs-body|re: 'filename\\\
+    s*=\\s*\"[^\"]*\\.html\"'\n  condition: (selection and not filter_csrf) or (selection\
+    \ and selection_html_upload)\nfalsepositives:\n  - API endpoints using token-based\
+    \ auth (Bearer/JWT) instead of CSRF tokens\n  - Legitimate HTML file uploads by\
+    \ authenticated users with proper CSRF protection\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - cwe.352\n  - cve.2024-2288"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-2288 CSRF
+    Avatar Upload - HTML File Upload Without CSRF Token"; flow:to_server,established;
+    content:"POST"; http_method; content:"/upload_avatar"; http_uri; content:"multipart/form-data";
+    http_header; content:!("csrf_token"|"_token"|"csrfmiddlewaretoken"); http_client_body;
+    pcre:"/filename\s*=\s*\"[^\"]*\.html\"/Pi"; classtype:web-application-attack;
+    sid:9029785; rev:1; reference:cve,2024-2288; reference:cwe,352;)
+  - "title: CVE-2024-3322 Path Traversal via Arbitrary File Read and Folder Path Parameters\n\
+    id: 0ff269d1-35c6-59ee-b094-5f6a3a68ccec\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-3322, a path traversal vulnerability\
+    \ in a Python/Werkzeug\n  web application. Attackers supply absolute or traversal\
+    \ paths to API endpoints (e.g. /read_file,\n  /generate_docs) via JSON body parameters\
+    \ such as code_folder_path or docs_folder_path to read\n  arbitrary files including\
+    \ /etc/passwd, /etc/shadow, and /proc/self/environ.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_read_file_endpoint:\n    cs-uri-stem|re: '(?i)/(read_file|readfile|file_read|get_file|download)(/|$)'\n\
+    \  selection_sensitive_path_in_uri:\n    cs-uri|re: '(?i)(\\/etc\\/passwd|\\/etc\\\
+    /shadow|\\/proc\\/self\\/|\\/etc\\/hosts|\\/root\\/|\\/home\\/[^/]+\\.(ssh|bash_history|env))'\n\
+    \  selection_folder_path_traversal:\n    cs-body|re: '(?i)\"(code_folder_path|docs_folder_path|folder_path|base_path|root_path)\"\
+    \\s*:\\s*\"(\\/etc|\\/proc|\\/root|\\/home|\\/var\\/log|\\/tmp\\/\\.\\.|[^\"]*\\\
+    .\\.[/\\\\][^\"]*)\"'\n  selection_sensitive_file_types:\n    cs-body|re: '(?i)\"\
+    file_types\"\\s*:\\s*\"[^\"]*\\.(env|cfg|ini|key|pem|crt|passwd|shadow|conf)[^\"\
+    ]*\"'\n  condition: selection_read_file_endpoint or selection_sensitive_path_in_uri\
+    \ or (selection_folder_path_traversal and selection_sensitive_file_types)\nfalsepositives:\n\
+    \  - Legitimate documentation generation tools with controlled input\n  - Authorized\
+    \ file inspection utilities\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - attack.t1083\n  - cwe.22\n  - cve.2024-3322"
+  - 'alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-3322
+    Path Traversal via Arbitrary File Read Endpoint"; flow:to_server,established;
+    content:"/read_file"; http_uri; pcre:"/\/(read_file|readfile|file_read|get_file|download)/Ui";
+    pcre:"/(\/etc\/passwd|\/etc\/shadow|\/proc\/self|\/etc\/hosts|\/root\/|\.\.[\x2f\x5c])/Pi";
+    classtype:web-application-attack; sid:9038650; rev:1; reference:cve,2024-3322;
+    reference:cwe,22;)
+
+    alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-3322
+    Path Traversal via Folder Path JSON Parameter"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\"(code_folder_path|docs_folder_path|folder_path|base_path)\"\s*:\s*\"(\/etc|\/proc|\/root|\/home|\/var\/log|[^\"]*\.\.[\/\\\\][^\"]*)\"/Pi";
+    classtype:web-application-attack; sid:9038651; rev:1; reference:cve,2024-3322;
+    reference:cwe,22;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-5125
+  level: 2
+  techniques:
+  - Malicious SVG file upload with embedded JavaScript (XSS payload) via /upload endpoint
+  - SVG served with image/svg+xml MIME type enabling browser-side JavaScript execution
+  - Open Redirect via SVG onload attribute (window.location redirect)
+  - Unrestricted file type upload - Python scripts and arbitrary files accepted without
+    validation
+  - SVG upload via /api/discussions/upload endpoint (secondary vulnerable endpoint)
+  - Credential exfiltration SVG payload with XMLHttpRequest/fetch to read /config/secrets.ini
+  - Filename path traversal attempt in upload filenames
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T00:28:47.939737'
+- cve_id: CVE-2024-2548
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T22:08:54.291556'
+- cve_id: CVE-2024-2624
+  level: 2
+  techniques:
+  - path_traversal_switch_personal_path
+  - arbitrary_file_read_via_redirected_personal_path
+  - sensitive_config_exfiltration
+  - etc_passwd_shadow_read
+  - proc_environ_leak
+  - arbitrary_file_write_via_upload_file
+  - app_py_overwrite_with_backdoor
+  - flask_debug_autoreload_rce
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-24T22:26:48.614766'
+- cve_id: CVE-2024-2288
+  level: 2
+  techniques:
+  - CSRF file upload to /upload_avatar without CSRF token
+  - Stored XSS via malicious HTML file upload (malicious_xss.html)
+  - File served as text/html enabling XSS execution in victim browser
+  - Admin profile picture changed to malicious file via unauthenticated cross-origin
+    POST
+  - Filesystem exhaustion DoS demonstration via repeated uploads
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T22:42:44.818233'
+- cve_id: CVE-2024-3322
+  level: 2
+  techniques:
+  - path_traversal_via_read_file_endpoint
+  - path_traversal_via_process_folder_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - arbitrary_file_read_of_proc_self_maps
+  - arbitrary_file_write_via_docs_folder_path_traversal
+  - absolute_path_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T23:00:21.532039'

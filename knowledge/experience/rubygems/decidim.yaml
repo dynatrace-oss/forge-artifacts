@@ -1,0 +1,38 @@
+package: decidim
+ecosystem: rubygems
+cve_count: 2
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'decidim' is not declared in Gemfile. You MUST\
+    \ add it as a gem dependency. | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 6):\n...\nResolving dependencies...\n\ndebconf:\
+    \ unable to initialize frontend: Dialog\ndebc"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-32034
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T22:49:18.791677'
+- cve_id: CVE-2024-41673
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T00:27:22.009974'

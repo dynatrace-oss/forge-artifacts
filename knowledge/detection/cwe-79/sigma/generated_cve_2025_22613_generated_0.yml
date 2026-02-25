@@ -1,0 +1,38 @@
+title: CVE-2025-22613 Stored XSS via descricao Parameter in PHP Application (CWE-79)
+id: 6aef9ccd-28e1-5318-bc83-53e322de03ab
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-22613, a stored Cross-Site Scripting
+  vulnerability in a PHP application. Attackers POST to an endpoint using the ''adicionar_descricao''
+  action with a ''descricao'' parameter containing unsanitised HTML/JavaScript payloads
+  (script tags, event handlers, javascript: URIs, or cookie exfiltration patterns).
+  The payload is stored and later rendered in victim browsers, enabling session hijacking
+  and arbitrary JavaScript execution. Application fingerprinted by PHP/8.x backend.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_action:
+    cs-body|contains: action=adicionar_descricao
+  selection_descricao_script_tag:
+    cs-body|re: (?i)(^|&)descricao=[^&]*(%3C|<)\s*script[\s>]
+  selection_descricao_event_handler:
+    cs-body|re: (?i)(^|&)descricao=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_descricao_javascript_uri:
+    cs-body|re: (?i)(^|&)descricao=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_descricao_cookie_exfil:
+    cs-body|re: (?i)(^|&)descricao=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_action and (selection_descricao_script_tag or selection_descricao_event_handler
+    or selection_descricao_javascript_uri or selection_descricao_cookie_exfil)
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in description fields
+- Security scanners performing XSS probing against PHP application endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2025-22613
+source: generated
+quality: 1.0

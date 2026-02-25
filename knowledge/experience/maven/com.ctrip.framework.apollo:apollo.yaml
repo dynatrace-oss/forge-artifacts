@@ -1,0 +1,72 @@
+package: com.ctrip.framework.apollo:apollo
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Declare 'com.ctrip.framework.apollo:apollo' in pom.xml for vulnerability assessment.
+  - Java 17 is required; use eclipse-temurin:17-jre as the base image.
+  - 'Order Dockerfile commands to optimize caching: COPY pom.xml before RUN mvn dependency:go-offline.'
+  - Ensure mvn dependency:go-offline is used before copying src to optimize Docker
+    cache.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - namespace_permission_bypass_via_syncToNamespaces_body_manipulation
+  - cross_app_unauthorized_write_via_split_authorization_check_url_vs_body
+  - sensitive_credential_exfiltration_from_restricted_namespace
+  - unauthorized_namespace_creation_across_multiple_apps
+  - malicious_spring_boot_config_injection_datasource_logging_security
+  - jndi_log4shell_style_payload_injection_into_config_store
+  - jwt_secret_and_oauth_credential_overwrite
+  - multi_namespace_simultaneous_takeover
+  failed_techniques: []
+  payload_hints:
+  - dtCookie header suggests potential session fixation vulnerability
+  - Successful exploitation via multiple HTTP methods (GET, PUT)
+  - Server responds with HTTP 200 to potentially malicious requests
+detection:
+  effective_rule_patterns:
+  - "title: Unauthorized Namespace Secret Sync via Improper Access Control - CVE-2024-43397\n\
+    id: db3b23ed-8171-5709-bfb3-9b7a01d2a0ed\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized attempts to sync or overwrite secrets into application\n\
+    \  namespaces via a configuration sync API. An attacker with insufficient privileges\n\
+    \  sends a PUT request containing syncToNamespaces and syncItems payloads to inject\n\
+    \  or overwrite sensitive configuration values (e.g., db.password, api.key) across\n\
+    \  environments. Exploits CWE-284 improper access control in CVE-2024-43397.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_sync_put:\n    cs-method:\
+    \ PUT\n    cs-body|contains: syncToNamespaces\n  selection_secret_injection:\n\
+    \    cs-body|re: '(?i)\"syncItems\"\\s*:\\s*\\{[^}]*\"(db\\.|api\\.|secret\\.|password\\\
+    .|token\\.|key\\.)[^\"]*\"'\n  selection_env_targeting:\n    cs-body|re: '(?i)\"\
+    env\"\\s*:\\s*\"(PRO|PROD|production|staging|UAT)\"'\n  condition: selection_sync_put\
+    \ and (selection_secret_injection or selection_env_targeting)\nfalsepositives:\n\
+    \  - Legitimate authorized configuration sync operations by DevOps or platform\
+    \ administrators\n  - Automated CI/CD pipelines performing sanctioned secret propagation\n\
+    tags:\n  - attack.privilege_escalation\n  - attack.t1548\n  - attack.t1565.001\n\
+    \  - cwe.284\n  - cve.2024-43397"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43397
+    Unauthorized Namespace Secret Sync - CWE-284 Improper Access Control"; flow:to_server,established;
+    content:"PUT"; http_method; content:"syncToNamespaces"; http_client_body; pcre:"/\"syncItems\"\s*:\s*\{[^}]*\"(db\.|api\.|secret\.|password\.|token\.|key\.)[^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9013113; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43397
+  level: 2
+  techniques:
+  - namespace_permission_bypass_via_syncToNamespaces_body_manipulation
+  - cross_app_unauthorized_write_via_split_authorization_check_url_vs_body
+  - sensitive_credential_exfiltration_from_restricted_namespace
+  - unauthorized_namespace_creation_across_multiple_apps
+  - malicious_spring_boot_config_injection_datasource_logging_security
+  - jndi_log4shell_style_payload_injection_into_config_store
+  - jwt_secret_and_oauth_credential_overwrite
+  - multi_namespace_simultaneous_takeover
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T20:04:10.294200'

@@ -1,0 +1,16 @@
+cwe_id: CWE-502
+cwe_name: Deserialization of Untrusted Data
+detection_strategy: 'Tier 1 (Web): Match serialization headers and magic bytes
+
+  Tier 2 (Host): Detect process spawning from deserialization
+
+  Tier 4 (Application): Detect known deserialization gadget patterns
+
+  '
+tier_coverage:
+- web
+- host
+- application
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 12

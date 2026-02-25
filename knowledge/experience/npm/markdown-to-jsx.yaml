@@ -1,0 +1,70 @@
+package: markdown-to-jsx
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - markdown-to-jsx
+  - react
+  - react-dom
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_src_parameter
+  - iframe_src_javascript_uri_injection
+  - img_src_javascript_uri_injection
+  - cookie_exfiltration_payload
+  failed_techniques: []
+  payload_hints:
+  - Express server indicates potential lack of security headers
+  - Successful XSS via src parameter suggests inadequate input validation
+  - JavaScript URI injection in iframe/img src attributes indicates poor sanitization
+  - Cookie exfiltration payload succeeded, indicating sensitive data exposure risk
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-21535 XSS via JavaScript URI in Markdown JSON Field (CWE-79)\n\
+    id: b4ad3cb4-ee7d-5e49-ac4e-0f7632813c0b\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-21535, a Cross-Site Scripting\
+    \ vulnerability in an\n  Express.js Markdown rendering application. Attackers\
+    \ POST a JSON body with an \"md\"\n  field containing HTML tags (iframe, frame,\
+    \ embed, img, svg, a) whose src/href/data\n  attributes use javascript: URI schemes,\
+    \ or inject event handlers / script tags, to\n  execute arbitrary JavaScript.\
+    \ Payloads commonly exfiltrate document.cookie or session\n  tokens via fetch()\
+    \ or XMLHttpRequest. Covers raw and URL-encoded variants.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_md_javascript_uri:\n    cs-body|re: '(?i)\"\
+    md\"\\s*:\\s*\"[^\"]*(<iframe|<frame|<embed|<object|<img|<svg|<a)[^\"]*\\s+(src|href|data|action)\\\
+    s*=\\s*[\"\\x27]?\\s*javascript\\s*:'\n  selection_md_script_tag:\n    cs-body|re:\
+    \ '(?i)\"md\"\\s*:\\s*\"[^\"]*(<script[\\s>]|<\\/script>)'\n  selection_md_event_handler:\n\
+    \    cs-body|re: '(?i)\"md\"\\s*:\\s*\"[^\"]*(<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_md_cookie_exfil:\n    cs-body|re: '(?i)\"md\"\\s*:\\s*\"[^\"\
+    ]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  condition: selection_md_javascript_uri or selection_md_script_tag\
+    \ or selection_md_event_handler or selection_md_cookie_exfil\nfalsepositives:\n\
+    \  - Legitimate Markdown editors submitting HTML-containing content with javascript:\
+    \ links\n  - Security scanners performing XSS probing against Markdown endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cve.2024-21535"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-21535
+    XSS via JavaScript URI in Markdown JSON md Field (CWE-79)"; flow:to_server,established;
+    content:"\"md\""; http_client_body; nocase; pcre:"/\"md\"\s*:\s*\"[^\"]*((<(iframe|frame|embed|object|img|svg|a)[^\"]*\s+(src|href|data|action)\s*=\s*[\"']?\s*javascript\s*:|<script[\s>]|<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|fetch\s*\x28|XMLHttpRequest)/Pi";
+    classtype:web-application-attack; sid:9081662; rev:1; reference:cve,2024-21535;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-21535
+  level: 2
+  techniques:
+  - reflected_xss_via_src_parameter
+  - iframe_src_javascript_uri_injection
+  - img_src_javascript_uri_injection
+  - cookie_exfiltration_payload
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:52:13.655716'

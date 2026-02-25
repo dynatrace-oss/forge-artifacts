@@ -1,0 +1,62 @@
+package: nano-id
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.75-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - base62 nano-id uses only 32 unique symbols, not 62
+  - base58 nano-id uses only 16 unique symbols, not 58
+  - MASK=61 (0b00111101) for base62 restricts reachable indices
+  - MASK=57 (0b00111001) for base58 restricts reachable indices
+  - nano-id tokens show 30.5-bit entropy reduction
+  - 4-char and 6-char token prefixes are brute-forceable due to reduced keyspace
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-36400 nano-id Insufficient Entropy Token Analysis Probe\nid:\
+    \ 428952dc-a217-50ce-ba37-cf0d039f29c0\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-36400 (CWE-331 Insufficient Entropy) in\
+    \ nano-id token generators.\n  Attackers probe an /analyze endpoint to confirm\
+    \ reduced symbol entropy, then enumerate generated IDs\n  to brute-force session\
+    \ tokens. Targets tiny-http (Rust) services exposing token generation APIs.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_analyze:\n    cs-uri-stem|contains:\
+    \ '/analyze'\n    cs-method: 'GET'\n  selection_token_api:\n    cs-uri-stem|re:\
+    \ '(?i)/(token|id|session|generate|nano)'\n    cs-method: 'GET'\n  selection_response_entropy:\n\
+    \    cs-uri-stem|contains:\n      - '/analyze'\n      - '/token'\n      - '/id'\n\
+    \    sc-status: 200\n    sc-bytes|lt: 400\n  filter_legitimate:\n    cs-uri-stem|contains:\
+    \ '/analytics'\n  condition: (selection_analyze or selection_token_api) and not\
+    \ filter_legitimate\nfalsepositives:\n  - Legitimate health-check or monitoring\
+    \ probes against token endpoints\n  - Internal entropy analysis tooling\ntags:\n\
+    \  - attack.credential_access\n  - attack.t1110.001\n  - cve.2024-36400\n  - cwe.331"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-36400 nano-id
+    Insufficient Entropy Probe - Analyze Endpoint"; flow:to_server,established; content:"GET";
+    http_method; content:"/analyze"; http_uri; pcre:"/\/(analyze|token|id|session|generate|nano)/Ui";
+    classtype:web-application-attack; sid:9088325; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-36400
+  level: 1
+  techniques:
+  - Entropy fingerprinting - confirmed base62 uses only 32/62 symbols and base58 uses
+    only 16/58 symbols
+  - MASK vulnerability analysis - MASK=61 (0b00111101) for base62 and MASK=57 (0b00111001)
+    for base58 causes bit masking to restrict reachable indices
+  - Token collection and empirical alphabet verification - collected 500+ tokens confirming
+    reduced character sets
+  - Actual brute-force demonstration - successfully brute-forced 4-char and 6-char
+    token prefixes from real server-generated tokens
+  - Session token entropy analysis - confirmed 30.5-bit entropy reduction making keyspace
+    1.56e+09x smaller
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T21:29:33.300038'

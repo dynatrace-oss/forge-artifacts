@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-39316-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39316 Rack ReDoS Oversized Accept Header"; flow:to_server,established; pcre:"/^Accept-(?:Encoding|Language)\s*:[^\r\n]{5000,}/Hmi"; threshold:type limit,track by_src,count 1,seconds 60; classtype:web-application-attack; sid:9008596; rev:1;)

@@ -1,0 +1,61 @@
+package: joelbutcher/socialstream
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - laravel/framework
+  - laravel/socialite
+  - joelbutcher/socialstream
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - oauth_auto_linking_csrf
+  - silent_account_hijacking
+  - credential_exfiltration
+  - admin_account_takeover
+  failed_techniques: []
+  payload_hints:
+  - POST requests to vulnerable endpoints result in HTTP 302 redirects.
+  - Exploit scripts can successfully execute on the target system.
+  - Sensitive files can be read using specific paths.
+  - Localhost or internal services are potentially exposed to exploitation.
+detection:
+  effective_rule_patterns:
+  - "title: OAuth Account Auto-Linking Authentication Bypass - CVE-2024-56329\nid:\
+    \ 5ac08ede-f897-5087-b24c-2656e6b81407\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2024-56329, an authentication bypass via silent\
+    \ OAuth account auto-linking. An attacker triggers a CSRF-driven OAuth provider\
+    \ link to a victim active session, enabling account takeover without credentials\
+    \ (CWE-287).\nlogsource:\n    category: webserver\ndetection:\n    oauth_link_body:\n\
+    \        cs-uri|re: '(?i)/(oauth|auth|connect|link|callback|social)[/?]?'\n  \
+    \      sc-body|contains: '\"status\":\"linked\"'\n    oauth_callback_code:\n \
+    \       cs-uri|re: '(?i)/(oauth|auth|connect|link|callback)[/?].*[?&]code=[A-Za-z0-9_\\\
+    -]{8,}'\n        sc-status:\n            - 200\n            - 302\n    condition:\
+    \ oauth_link_body or oauth_callback_code\nfalsepositives:\n    - Legitimate users\
+    \ linking OAuth providers to their accounts\n    - Normal OAuth authorization\
+    \ code flows with proper CSRF state validation\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1078\n    - attack.t1556\n    - cwe.287\n    - cve.CVE-2024-56329"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56329
+    OAuth Account Auto-Link Auth Bypass Attempt"; flow:to_server,established; content:"/";
+    http_uri; pcre:"/\/(oauth|auth|connect|link|callback|social)([\/\?]|$)/Ui"; pcre:"/[?&]code=[A-Za-z0-9_\-]{8,}/Ui";
+    classtype:web-application-attack; sid:9085976; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56329
+  level: 3
+  techniques:
+  - oauth_auto_linking_csrf
+  - silent_account_hijacking
+  - credential_exfiltration
+  - admin_account_takeover
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:33:26.276921'

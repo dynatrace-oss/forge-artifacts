@@ -1,0 +1,105 @@
+package: mlflow
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - mlflow
+  - pandas
+  - numpy
+  - requests
+  env_requirements: []
+  dockerfile_notes:
+  - Remove unused dependencies like requests and numpy from requirements.txt to avoid
+    fabrication and reduce image size.
+  - Ensure mlflow's dependencies are compatible with Python 3.11.
+  - Pin python version to 3.11 to match base image.
+  - Reorder Dockerfile to COPY . . after pip install to leverage caching.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_content_disposition_header
+  - absolute_path_file_write_via_mlflow_load_endpoint
+  - sensitive_file_overwrite
+  - path_traversal_switch_personal_path
+  - arbitrary_file_read_via_redirected_personal_path
+  - sensitive_config_exfiltration
+  - etc_passwd_shadow_read
+  - proc_environ_leak
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential Python server
+  - MLflow's load endpoint allows absolute path file writes
+  - Content-Disposition header vulnerable to path traversal
+  - Sensitive files can be overwritten via exploitation
+  - Werkzeug server leaks Python environment details
+  - /etc/passwd and /etc/shadow readable via path traversal
+  - proc/environ readable, potentially exposing sensitive config
+detection:
+  effective_rule_patterns:
+  - "title: Relative Path Traversal via Filename Parameter - CVE-2024-0520\nid: 66604e85-9b9b-5478-b556-9bb159285d6c\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects relative path traversal\
+    \ (CWE-23) exploitation attempts against CVE-2024-0520.\n  Attackers supply absolute\
+    \ or traversal paths in a JSON \"filename\" or \"content_disposition\"\n  field\
+    \ to write attacker-controlled content to arbitrary locations outside the intended\n\
+    \  upload directory (e.g. /app/config/, /etc/, /tmp/).\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  traversal_filename:\n    cs-uri-stem|contains:\n  \
+    \    - '/upload'\n      - '/download'\n      - '/dataset'\n      - '/file'\n \
+    \   cs-body|re: '\"filename\"\\s*:\\s*\"(/[^\"]*\\.\\.|/etc/|/app/config/|/tmp/|/var/|/root/|/home/)'\n\
+    \  content_disposition_traversal:\n    cs-body|re: 'content.disposition[^\"]*filename\\\
+    s*=\\s*\"(/[^\"]*\\.\\.|/etc/|/app/config/|/tmp/|/var/|/root/)'\n  condition:\
+    \ traversal_filename or content_disposition_traversal\nfalsepositives:\n  - Legitimate\
+    \ file upload APIs that accept absolute paths in controlled environments\n  -\
+    \ Internal tooling that uses absolute filenames in JSON payloads\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1083\n  - attack.t1552.001\n  - cwe.23\n  - cve.CVE-2024-0520"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-0520
+    Relative Path Traversal via JSON Filename Field (CWE-23)"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"filename\"\s*:\s*\"(\/\.\.|\/(etc|app|tmp|var|root|home|proc|sys|boot|opt|srv)\/)(?!upload|download|public)/Pi";
+    classtype:web-application-attack; sid:9012793; rev:1;)
+  - "title: Path Traversal via Artifact Location or Source Parameter (CVE-2024-2928)\n\
+    id: 4a1e3c5a-35e8-59b1-b75f-2adfcbb174f8\nstatus: experimental\nlevel: high\n\
+    description: Detects path traversal exploitation attempts against MLflow-style\
+    \ experiment/run APIs. Attackers supply crafted artifact_location or source fields\
+    \ containing dot-dot sequences or file:// URI schemes to read files outside the\
+    \ application root (CWE-29).\nlogsource:\n    category: webserver\ndetection:\n\
+    \    traversal_artifact:\n        cs-body|re: '\"artifact_location\"\\s*:\\s*\"\
+    [^\"]*(\\.\\.[/\\\\]|%2e%2e[/\\\\%]|file://)'\n    traversal_source:\n       \
+    \ cs-body|re: '\"source\"\\s*:\\s*\"(file://|[^\"]*(\\.\\.[/\\\\]|%2e%2e)[^\"\
+    ]*)\"'\n    sensitive_path:\n        cs-body|re: '\"(artifact_location|source)\"\
+    \\s*:\\s*\"[^\"]*(\\/etc\\/|\\/proc\\/|\\/root\\/|\\/home\\/|\\/var\\/|\\/tmp\\\
+    /)'\n    condition: traversal_artifact or traversal_source or sensitive_path\n\
+    falsepositives:\n    - Legitimate artifact locations using file:// URIs within\
+    \ the application root\n    - Authorized penetration testing activity\ntags:\n\
+    \    - attack.initial_access\n    - attack.discovery\n    - attack.t1083\n   \
+    \ - cwe.29\n    - cve.2024-2928"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-2928
+    MLflow Path Traversal via artifact_location or source Field"; flow:to_server,established;
+    pcre:"/\"(artifact_location|source)\"\s*:\s*\"[^\"]*(%.2e%2e|\.\.)[\/\\\\%]/Pi";
+    classtype:web-application-attack; sid:9020560; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-0520
+  level: 2
+  techniques:
+  - path_traversal_via_content_disposition_header
+  - absolute_path_file_write_via_mlflow_load_endpoint
+  - sensitive_file_overwrite
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T22:38:37.922722'
+- cve_id: CVE-2024-2928
+  level: 2
+  techniques:
+  - path_traversal_switch_personal_path
+  - arbitrary_file_read_via_redirected_personal_path
+  - sensitive_config_exfiltration
+  - etc_passwd_shadow_read
+  - proc_environ_leak
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T22:55:47.016477'

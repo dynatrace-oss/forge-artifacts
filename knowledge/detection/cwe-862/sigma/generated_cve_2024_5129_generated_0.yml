@@ -1,0 +1,34 @@
+title: CVE-2024-5129 Missing Authorization on Dataset Deletion
+id: a366d52f-5399-51bf-9353-defe2f14a717
+status: experimental
+level: high
+description: Detects unauthorized DELETE requests to dataset endpoints in Express.js
+  applications, indicative of CVE-2024-5129 Missing Authorization (CWE-862). A low-privileged
+  or unauthenticated user issuing DELETE requests that succeed (HTTP 200) against
+  dataset resources is a strong indicator of exploitation.
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: DELETE
+    cs-uri|re: (?i)/(datasets?|data|collections?|records?|items?|resources?)(/[^/]+)?$
+  selection_response:
+    sc-status:
+    - 200
+    - 204
+  filter_admin:
+    cs-uri|contains:
+    - /admin/
+    - /management/
+  condition: selection_method and selection_response and not filter_admin
+falsepositives:
+- Legitimate administrative DELETE operations by authorized users
+- REST API clients with proper authorization performing dataset cleanup
+tags:
+- attack.initial_access
+- attack.t1078
+- attack.t1548
+- cve.2024-5129
+- cwe.862
+source: generated
+quality: 1.0

@@ -1,0 +1,45 @@
+title: CVE-2024-12029 Python Pickle Deserialization RCE Attempt
+id: a5ae17bf-2169-5c08-a0b0-c5aeb95c1860
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2024-12029 \u2014 unsafe Python pickle deserialization\
+  \ in a Werkzeug/Flask application. Attackers POST crafted pickle payloads (protocol\
+  \ bytes \\x80\\x04 or similar) containing posix/system gadget chains to trigger\
+  \ arbitrary code execution. Indicators include pickle protocol magic bytes, __reduce__\
+  \ gadget patterns, base64-encoded pickle streams, and the characteristic \"could\
+  \ not find MARK\" error response from malformed probe payloads.\n"
+logsource:
+  category: webserver
+detection:
+  selection_pickle_magic:
+    cs-body|contains:
+    - __reduce__
+    - 'cposix
+
+      system'
+    - 'csubprocess
+
+      Popen'
+    - 'cos
+
+      system'
+    - 'cbuiltins
+
+      exec'
+  selection_pickle_b64:
+    cs-body|re: (?i)(gAS[VW]|gAJ[VW]|gAN[VW]|gAQ[VW])[A-Za-z0-9+/]{20,}={0,2}
+  selection_pickle_probe_error:
+    sc-status: 500
+    cs-body|re: (?i)(could not find MARK|pickle|unpickling|invalid load key)
+  condition: selection_pickle_magic or selection_pickle_b64 or selection_pickle_probe_error
+falsepositives:
+- Applications that legitimately accept serialized Python objects (internal APIs only)
+- Binary file upload endpoints that may contain coincidental byte sequences
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1203
+- cwe.502
+- cve.2024-12029
+source: generated
+quality: 1.0

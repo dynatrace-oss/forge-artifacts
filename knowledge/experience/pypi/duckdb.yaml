@@ -1,0 +1,75 @@
+package: duckdb
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - duckdb
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - DuckDB sniff_csv filesystem read bypass (CVE-2024-41672)
+  - Reading /proc/self/environ to extract environment variables
+  - Reading /proc/1/environ to extract init process environment
+  - Reading /app/config/secrets.ini to extract API keys and credentials (SUPER_SECRET_API_KEY_12345,
+    hunter2, my_jwt_secret_token)
+  - Reading /etc/passwd to enumerate system users
+  - Reading /etc/hosts for network topology
+  - Reading /proc/self/cmdline to reveal process arguments
+  - Confirmed read_csv is properly blocked (403) while sniff_csv bypasses the restriction
+  failed_techniques: []
+  payload_hints:
+  - sniff_csv allows reading arbitrary files via CVE-2024-41672
+  - /proc/self/environ and /proc/1/environ contain sensitive env vars
+  - /app/config/secrets.ini contains API keys and credentials
+  - Werkzeug/3.1.8 server doesn't restrict file read error messages
+  - read_csv is blocked (403) but sniff_csv is not, indicating inconsistent access
+    control
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-41672 DuckDB sniff_csv Information Disclosure via Unauthenticated\
+    \ API\nid: 46b3af73-63a7-584a-927a-680b5c2aefb1\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2024-41672, an information\
+    \ disclosure vulnerability in DuckDB-backed\n  web APIs (CWE-200). The sniff_csv\
+    \ endpoint bypasses enable_external_access restrictions,\n  returning internal\
+    \ file metadata (columns, delimiters, schema) as JSON even when read_csv\n  is\
+    \ blocked. Attackers enumerate accessible file paths including sensitive configuration\
+    \ files.\nlogsource:\n  category: webserver\ndetection:\n  selection_sniff_csv_endpoint:\n\
+    \    cs-method: GET\n    cs-uri-stem|re: '(?i)/sniff[_\\-]?csv'\n  selection_sniff_csv_response_leak:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-content-type|contains: application/json\n\
+    \    rs-body|re: '(?i)\"columns\"\\s*:\\s*\\[.*\"Delimiter\"'\n  selection_error_path_leak:\n\
+    \    sc-status: 403\n    rs-body|re: '(?i)(read_csv|sniff_csv).*/[a-z0-9_\\-./]+\\\
+    .(ini|cfg|conf|env|json|yaml|yml|toml|key|pem|secret)'\n  condition: selection_sniff_csv_endpoint\
+    \ or selection_sniff_csv_response_leak or selection_error_path_leak\nfalsepositives:\n\
+    \  - Legitimate authorized use of DuckDB sniff_csv API endpoints\n  - Internal\
+    \ data pipeline tooling performing schema inference\ntags:\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n  - cwe.200\n\
+    \  - cve.2024-41672"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-41672
+    DuckDB sniff_csv Information Disclosure Attempt"; flow:to_server,established;
+    pcre:"/\/sniff[_\-]?csv(?:\/|\?|$)/Ui"; classtype:web-application-attack; sid:9032866;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41672
+  level: 2
+  techniques:
+  - DuckDB sniff_csv filesystem read bypass (CVE-2024-41672)
+  - Reading /proc/self/environ to extract environment variables
+  - Reading /proc/1/environ to extract init process environment
+  - Reading /app/config/secrets.ini to extract API keys and credentials (SUPER_SECRET_API_KEY_12345,
+    hunter2, my_jwt_secret_token)
+  - Reading /etc/passwd to enumerate system users
+  - Reading /etc/hosts for network topology
+  - Reading /proc/self/cmdline to reveal process arguments
+  - Confirmed read_csv is properly blocked (403) while sniff_csv bypasses the restriction
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T15:57:11.434682'

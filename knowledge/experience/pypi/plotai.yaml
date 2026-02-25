@@ -1,0 +1,68 @@
+package: plotai
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - plotai
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_code_execution_via_exec_in_plot_endpoint
+  - rce_confirmation_via_id_command
+  - sensitive_file_exfiltration_via_open_read
+  - etc_passwd_read_via_python_exec
+  - credential_exfiltration_from_secrets_ini
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 indicates potential debug mode or dev server
+  - plot endpoint accepts POST requests with executable code
+  - Successful RCE confirmed via 'id' command execution
+  - etc/passwd readable via Python exec() in plot endpoint
+  - secrets.ini contains sensitive credentials
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-1497 Python Code Injection via Code Parameter\nid: 39ac73c5-259d-5a5c-908b-629a455d19bd\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2025-1497, a CWE-77 command injection vulnerability\n  where attacker-controlled\
+    \ Python code is submitted via a JSON \"code\" parameter.\n  The injected code\
+    \ uses os.popen(), os.system(), subprocess, or open() to execute\n  OS commands\
+    \ or read sensitive files, achieving RCE or local file disclosure.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_os_exec:\n    cs-body|re: '\"\
+    code\"\\s*:\\s*\"[^\"]*os\\.(popen|system|execv|execve|execvp|spawnl|spawnle)\\\
+    s*\\('\n  selection_subprocess:\n    cs-body|re: '\"code\"\\s*:\\s*\"[^\"]*subprocess\\\
+    .(call|run|Popen|check_output)\\s*\\('\n  selection_sensitive_read:\n    cs-body|re:\
+    \ '\"code\"\\s*:\\s*\"[^\"]*(open\\s*\\(\\s*[\\'\"]\\/etc\\/|open\\s*\\(\\s*[\\\
+    '\"]\\/proc\\/|open\\s*\\(\\s*[\\'\"]\\/app\\/|open\\s*\\(\\s*[\\'\"]\\/root\\\
+    /)'\n  selection_shell_meta:\n    cs-body|re: '\"code\"\\s*:\\s*\"[^\"]*[;&|`$()]\\\
+    s*(id|whoami|uname|cat|ls|wget|curl|bash|sh|nc|python|perl|ruby)\\b'\n  condition:\
+    \ selection_os_exec or selection_subprocess or selection_sensitive_read or selection_shell_meta\n\
+    falsepositives:\n  - Legitimate sandboxed code execution endpoints with proper\
+    \ authorization\n  - Automated testing frameworks running against the application\n\
+    tags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1059.006\n  - cwe.77\n\
+    \  - cve.2025-1497"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-1497
+    CWE-77 Python Code Injection via code Parameter"; flow:to_server,established;
+    content:"\"code\""; http_client_body; pcre:"/\"code\"\s*:\s*\"[^\"]*(?:os\.(?:popen|system|execv|execve|spawnl)|subprocess\.(?:call|run|Popen|check_output)|__import__\s*\(\s*['\"]os['\"]|eval\s*\(|exec\s*\()/Pi";
+    classtype:web-application-attack; sid:9092695; rev:1; reference:cve,2025-1497;
+    reference:cwe,77;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-1497
+  level: 2
+  techniques:
+  - arbitrary_code_execution_via_exec_in_plot_endpoint
+  - rce_confirmation_via_id_command
+  - sensitive_file_exfiltration_via_open_read
+  - etc_passwd_read_via_python_exec
+  - credential_exfiltration_from_secrets_ini
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T01:40:11.556640'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-53260-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CSV Formula Injection in User Profile POST - CVE-2024-53260"; flow:to_server,established; content:"POST"; http_method; pcre:"/\"(?:first_name|last_name|name|email|username)\"\s*:\s*\"[=+\-@](?:HYPERLINK|IMPORTDATA|IMPORTXML|IMPORTFEED|IMPORTHTML|CONCATENATE|INDIRECT|OFFSET|WEBSERVICE|DDE)\s*\(/Ui"; classtype:web-application-attack; sid:9089508; rev:1;)

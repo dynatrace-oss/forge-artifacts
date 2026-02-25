@@ -1,0 +1,38 @@
+title: CVE-2025-46337 SQL Injection via insert_id Endpoint
+id: 767dec10-4c3d-580e-a8a4-6a8297d70565
+status: experimental
+level: high
+description: 'Detects SQL injection exploitation of CVE-2025-46337 via the /insert_id
+  endpoint. The vulnerable application constructs a PostgreSQL sequence query directly
+  from user-supplied ''field'' or ''table'' parameters (SELECT last_value FROM <table>_<field>_seq),
+  enabling UNION-based injection to exfiltrate credentials from pg_shadow or enumerate
+  schema objects via pg_catalog / information_schema.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains: /insert_id
+  selection_sqli_union:
+    cs-uri-query|re: (?i)(UNION(\+|%20)+(ALL(\+|%20)+)?SELECT)
+  selection_sqli_pg_objects:
+    cs-uri-query|re: (?i)(pg_shadow|pg_catalog|pg_tables|information_schema|sqlite_master)
+  selection_sqli_comment:
+    cs-uri-query|re: (?i)(%27|')(%20|\+)*(--|%23|#|/\*)
+  selection_sqli_param_keywords:
+    cs-uri-query|re: (?i)(field|table)=[^&]*(%20|\+)*(UNION|SELECT|FROM|WHERE|ORDER|GROUP|HAVING|SLEEP|BENCHMARK|WAITFOR)
+  condition: selection_endpoint and (selection_sqli_union or selection_sqli_pg_objects
+    or selection_sqli_comment or selection_sqli_param_keywords)
+falsepositives:
+- Legitimate database administration tools querying sequence metadata
+- Automated schema inspection tools
+tags:
+- attack.initial_access
+- attack.t1190
+- cwe.89
+- cve.2025-46337
+references:
+- https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-46337
+source: generated
+quality: 1.0

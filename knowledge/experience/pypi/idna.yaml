@@ -1,0 +1,57 @@
+package: idna
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - idna
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - idna_encode_quadratic_complexity_poc
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server reveals Python backend
+  - HTTP 400 on malformed POST requests
+  - GET requests return HTTP 200
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-3651 IDNA Quadratic Complexity DoS Attempt\nid: 7e67d5f6-fff9-5377-ab39-aad13ac111df\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects HTTP requests containing\
+    \ Unicode zero-width characters (e.g., U+200C ZWNJ)\n  embedded in hostname/label\
+    \ fields, indicative of a quadratic-complexity DoS attack\n  against the Python\
+    \ idna library (CVE-2024-3651). Attackers submit crafted labels\n  with large\
+    \ numbers of zero-width non-joiner characters to exhaust CPU resources.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_zwnj:\n        cs-body|re:\
+    \ '\\u200[bcd]|\\u200[bcd].*\\u200[bcd].*\\u200[bcd]'\n    selection_large_body:\n\
+    \        cs-bytes|gt: 4096\n        cs-method: 'POST'\n    selection_slow_response:\n\
+    \        time-taken|gt: 2000\n        sc-status:\n            - 400\n        \
+    \    - 500\n            - 503\n    condition: selection_zwnj or (selection_large_body\
+    \ and selection_slow_response)\nfalsepositives:\n    - Legitimate internationalized\
+    \ domain name processing with ZWNJ characters\n    - Applications that intentionally\
+    \ process large Unicode hostname inputs\ntags:\n    - attack.impact\n    - attack.t1499.002\n\
+    \    - cwe.400\n    - cve.2024-3651"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-3651 IDNA
+    Quadratic Complexity DoS - Unicode ZWNJ Flood in HTTP Body"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(?:\\u200[bcd]|\xe2\x80\x8[bcd]){3,}/Pi";
+    classtype:attempted-dos; sid:9073642; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-3651
+  level: 2
+  techniques:
+  - idna_encode_quadratic_complexity_poc
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:11:01.552098'

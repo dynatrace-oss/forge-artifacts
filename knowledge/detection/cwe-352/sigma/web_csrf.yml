@@ -1,0 +1,27 @@
+title: Potential CSRF - State-Changing Request Without Token
+id: forge-cwe352-web-001
+status: experimental
+level: low
+description: Detects state-changing requests that may lack CSRF tokens
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-method:
+      - "POST"
+      - "PUT"
+      - "DELETE"
+      - "PATCH"
+  filter_token:
+    cs-body|contains:
+      - "csrf_token"
+      - "_token"
+      - "csrfmiddlewaretoken"
+      - "X-CSRF-Token"
+  condition: selection and not filter_token
+falsepositives:
+  - API endpoints that use alternative authentication
+  - AJAX requests with custom headers
+tags:
+  - attack.initial_access
+  - cwe.352

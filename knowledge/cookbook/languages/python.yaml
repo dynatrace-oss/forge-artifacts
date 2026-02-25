@@ -1,0 +1,106 @@
+language: python
+cwe_category: ''
+tips:
+- id: python-001
+  phase: generation
+  tip: 'Use Flask for simple CVE reproductions. Bind to 0.0.0.0:8080 with app.run(host=''0.0.0.0'',
+    port=8080). Never use the default port 5000.
+
+    '
+  confirmed: 4
+- id: python-002
+  phase: generation
+  tip: 'Pin all dependencies exactly in requirements.txt. Use pip install --no-cache-dir
+    -r requirements.txt in the Dockerfile.
+
+    '
+  confirmed: 3
+- id: auto-003
+  phase: generation
+  tip: Ensure all dependencies declared in the manifest are actually imported and
+    used in the source code to avoid fabrication detection.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: Validate the application code before containerizing it; a non-200 health check
+    response often indicates a code issue, especially with dependencies.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: Declare all Python dependencies in requirements.txt or pyproject.toml and ensure
+    they are used in the application code.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: Increase the timeout for Docker builds or optimize the Dockerfile to prevent
+    command timeouts during the build process.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: Verify that all dependencies in requirements.txt are actually used in the application
+    code to prevent fabrication detection during the build process.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: Check the compatibility of imported libraries with the Python version in use
+    to prevent ImportErrors.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: Remove unused dependencies from requirements.txt or pyproject.toml to prevent
+    fabrication detection and improve build reliability.
+  confirmed: 1
+- id: auto-010
+  phase: generation
+  tip: Consolidate duplicate fabrication detection checks into a single check for
+    better efficiency.
+  confirmed: 1
+- id: auto-011
+  phase: generation
+  tip: Set DEBIAN_FRONTEND=noninteractive in the Dockerfile to prevent interactive
+    frontend failures during Docker build, especially when installing packages.
+  confirmed: 1
+- id: auto-012
+  phase: generation
+  tip: Remove unused dependencies from requirements.txt to prevent fabrication detection
+    and improve build reliability.
+  confirmed: 1
+- id: auto-013
+  phase: generation
+  tip: When encountering dependency conflicts, loosen the version range or remove
+    version specifications to allow pip to resolve the dependencies.
+  confirmed: 1
+- id: auto-014
+  phase: generation
+  tip: When a health check fails, inspect the container logs for application code
+    issues, focusing on database initialization and dependency errors.
+  confirmed: 1
+- id: auto-015
+  phase: generation
+  tip: Validate database initialization code and SQL queries for syntax errors before
+    containerizing the application.
+  confirmed: 1
+- id: auto-016
+  phase: generation
+  tip: Remove duplicate fabrication detection checks to improve efficiency.
+  confirmed: 1
+- id: auto-017
+  phase: generation
+  tip: Ensure the imported library name matches the package name declared in the manifest,
+    e.g., 'python-xz' should be imported as 'python_xz' if that's how it's declared.
+  confirmed: 1
+- id: auto-018
+  phase: generation
+  tip: When building Python applications in Docker, set DEBIAN_FRONTEND=noninteractive
+    to prevent debconf frontend errors.
+  confirmed: 1
+- id: auto-019
+  phase: generation
+  tip: Ensure that all required Python packages are declared in either requirements.txt
+    or pyproject.toml and are correctly imported in the application code.
+  confirmed: 1
+- id: auto-020
+  phase: generation
+  tip: Declare all required vulnerable packages in requirements.txt or pyproject.toml
+    and ensure they are imported and used in the application code.
+  confirmed: 1

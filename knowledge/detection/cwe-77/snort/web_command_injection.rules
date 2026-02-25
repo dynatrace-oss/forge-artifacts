@@ -1,0 +1,1 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-77 Command Injection - metacharacters"; flow:to_server,established; content:"/"; http_uri; pcre:"/[;&|`\$]\s*\w+/"; classtype:web-application-attack; sid:9000090; rev:1; reference:cwe,77;)

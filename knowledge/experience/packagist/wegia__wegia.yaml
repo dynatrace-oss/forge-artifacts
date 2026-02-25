@@ -1,0 +1,561 @@
+package: wegia/wegia
+ecosystem: packagist
+cve_count: 18
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - wegia/wegia
+  env_requirements: []
+  dockerfile_notes:
+  - Optimize Dockerfile COPY instructions to improve caching
+  - Create /app/data directory before running seed.php
+  - Verify php:8.2-cli base image is used for compatibility
+  - Create /app/data before running seed.php to avoid directory issues
+  - Verify php:8.2-cli is used for compatibility with wegia/wegia
+  - Use docker-php-ext-install for pdo and pdo_sqlite extensions
+  - Verify php:8.2-cli base image is used for compatibility with wegia/wegia
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts during apt-get
+    install
+  - Use apt-get update -q to suppress apt-get output
+  - Remove /var/lib/apt/lists/* after apt-get install to reduce image size
+  - No composer.lock file; ensure dependency versions are compatible with PHP 8.2
+  - COPY . . should be after running seed.php to avoid unnecessary cache invalidation
+  - No composer.lock; ensure dependency versions are compatible with PHP 8.2
+  - COPY . . should be after composer install to improve caching
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts
+  - COPY . . should be before running seed.php to include necessary files
+  - Reorder Dockerfile to minimize cache invalidation after COPY . .
+  - Pin wegia/wegia version to ensure compatibility with PHP 8.2
+  - 'Reorder Dockerfile: COPY composer.json before composer require, then COPY . .
+    after composer install'
+  - Use --ignore-platform-reqs with caution, verify compatibility with PHP 8.2
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\neb.debian.org/debian trixie/main amd64 libcurl3t64-gnutls\
+    \ amd64 8.14.1-2+deb13u2 [383 kB]\nGet:5 http:"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 100):\n...\nSTEP 7/12: COPY composer.json\
+    \ .\n--> 177dbca35623\nSTEP 8/12: RUN composer con"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nchecking for ranlib... ranlib\n\
+    checking for strip... strip\nchecking if cc suppo"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - localstorage_exfiltration_payload
+  - cookie_exfiltration_payload_via_fetch
+  - autofocus_onfocus_auto_firing_xss
+  - msg_c_parameter_script_tag_injection
+  - stored_xss_via_tipo_parameter
+  - stored_xss_via_nome_parameter
+  - stored_xss_via_descricao_parameter
+  - sqli_post_parameter_injection
+  - error_based_sqli_confirmation
+  - sqlite_subquery_injection_in_values_clause
+  - schema_enumeration_via_sqlite_master
+  - credential_dump_from_pessoa_table
+  - config_secrets_exfiltration
+  - md5_hash_cracking
+  - stored_xss_via_socio_nome_parameter
+  - javascript_context_injection_via_status_parameter
+  failed_techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  payload_hints:
+  - Cookie exfiltration via Fetch API
+  - Endpoints leak data via GET requests
+  - SQL injection possible via POST parameters
+  - SQLite database in use, vulnerable to schema enumeration
+  - Credential dumping successful from pessoa table
+  - Config secrets exfiltrated via SQL injection
+  - MD5 hashes used and cracked, potentially for passwords
+  - Sensitive data leakage via GET requests observed
+  - SQL injection works via SQLite subquery in VALUES clause
+  - dao/adicionar_tipo_atendido.php vulnerable to command injection via POST
+  - SQLite database schema enumerable via SQL injection
+  - Sensitive data exposed via GET requests to various endpoints
+  - MD5 hashes used for passwords, potentially crackable
+  - POST parameter 'tipo' injectable in dao/adicionar_tipo_atendido.php
+  - nome parameter vulnerable to stored XSS in socio object
+  - script tag injection works via msg_c parameter
+  - img onerror injection successful
+  - SQLite database schema enumerable
+  - MD5 hashes used for passwords
+  - dao/adicionar_tipo_atendido.php vulnerable to command injection via tipo parameter
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-23036 WeGIA Reflected XSS via msg_e/msg_c Parameters (CWE-79)\n\
+    id: 7f3a1b2c-4d5e-6f7a-8b9c-0d1e2f3a4b5c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-23036, a reflected Cross-Site\
+    \ Scripting vulnerability\n  in WeGIA (PHP/8.x). Attackers inject XSS payloads\
+    \ into the 'msg_e' or 'msg_c' GET\n  parameters of /pre_cadastro_funcionario.php,\
+    \ which are reflected unsanitised into\n  the HTML response. Patterns cover script\
+    \ tag injection, JavaScript URI schemes,\n  HTML event handler attributes, and\
+    \ cookie/credential exfiltration payloads.\n  Covers raw and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains:\
+    \ /pre_cadastro_funcionario.php\n  selection_msg_script_tag:\n    cs-uri-query|re:\
+    \ '(?i)(^|&)(msg_e|msg_c)=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_msg_event_handler:\n\
+    \    cs-uri-query|re: '(?i)(^|&)(msg_e|msg_c)=[^&]*(%3C|<)[^&]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_msg_javascript_uri:\n    cs-uri-query|re: '(?i)(^|&)(msg_e|msg_c)=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_msg_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(^|&)(msg_e|msg_c)=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_msg_encoded_xss:\n\
+    \    cs-uri-query|re: '(?i)(^|&)(msg_e|msg_c)=[^&]*(%3Cscript|%3C[^%]*%20on\\\
+    w+%3D)'\n  condition: selection_endpoint and (selection_msg_script_tag or selection_msg_event_handler\
+    \ or selection_msg_javascript_uri or selection_msg_cookie_exfil or selection_msg_encoded_xss)\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in WeGIA message fields\n  - Security scanners performing XSS probing against\
+    \ WeGIA endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2025-23036"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23036
+    WeGIA Reflected XSS via msg_e/msg_c Parameter (CWE-79)"; flow:to_server,established;
+    content:"/pre_cadastro_funcionario.php"; http_uri; nocase; pcre:"/[?&](msg_e|msg_c)=[^&]*((%3C|<)\s*script[\s>]|(%3C|<)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|%3Cscript)/Ui";
+    classtype:web-application-attack; sid:9024040; rev:1; reference:cve,2025-23036;
+    reference:cwe,79;)
+  - "title: CVE-2025-23035 WeGIA Stored XSS via tipo Parameter (CWE-79)\nid: a23ebd06-49ae-5b6e-a81b-632d51473bd1\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-23035,\
+    \ a stored Cross-Site Scripting vulnerability\n  in WeGIA (PHP). Attackers inject\
+    \ XSS payloads into the 'tipo' POST parameter of the\n  /adicionar_tipo_quadro_horario\
+    \ endpoint. The unsanitised value is stored and later\n  rendered in victim browsers,\
+    \ enabling cookie exfiltration and arbitrary JavaScript\n  execution. Covers script\
+    \ tag injection, HTML event handlers, javascript: URIs, and\n  URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains:\
+    \ /adicionar_tipo_quadro_horario\n  selection_tipo_script_tag:\n    cs-body|re:\
+    \ '(?i)(^|&)tipo=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_tipo_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)tipo=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_tipo_javascript_uri:\n    cs-body|re: '(?i)(^|&)tipo=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_tipo_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)tipo=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_tipo_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)tipo=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n  condition:\
+    \ >\n    selection_endpoint and (\n      selection_tipo_script_tag or\n      selection_tipo_event_handler\
+    \ or\n      selection_tipo_javascript_uri or\n      selection_tipo_cookie_exfil\
+    \ or\n      selection_tipo_encoded_xss\n    )\nfalsepositives:\n  - Legitimate\
+    \ HTML content submitted via rich-text or code editors in WeGIA tipo fields\n\
+    \  - Security scanners performing XSS probing against WeGIA endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-23035"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23035
+    WeGIA Stored XSS via tipo Parameter (CWE-79)"; flow:to_server,established; content:"/adicionar_tipo_quadro_horario";
+    http_uri; nocase; content:"tipo="; http_client_body; nocase; pcre:"/(?:^|&)tipo=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)tipo=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9076270; rev:1; reference:cve,2025-23035;
+    reference:cwe,79;)
+  - "title: CVE-2025-23034 WeGIA Reflected XSS via msg_e Parameter (CWE-79)\nid: 7a3c1f82-9d4e-5b6a-8c2d-0e1f3a4b5c6d\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-23034,\
+    \ a reflected Cross-Site Scripting vulnerability\n  in WeGIA (PHP/8.x). Attackers\
+    \ inject XSS payloads into the 'msg_e' GET parameter\n  which is reflected unsanitised\
+    \ into the HTML response. Patterns cover script tag\n  injection, JavaScript URI\
+    \ schemes, HTML event handler attributes, and cookie/credential\n  exfiltration\
+    \ payloads. Covers raw and URL-encoded variants.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_msg_e_script_tag:\n    cs-uri-query|re: '(?i)(^|&)msg_e=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_msg_e_event_handler:\n    cs-uri-query|re: '(?i)(^|&)msg_e=[^&]*(%3C|<)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_msg_e_javascript_uri:\n    cs-uri-query|re: '(?i)(^|&)msg_e=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_msg_e_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(^|&)msg_e=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_msg_e_encoded_xss:\n\
+    \    cs-uri-query|re: '(?i)(^|&)msg_e=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n\
+    \  condition: selection_msg_e_script_tag or selection_msg_e_event_handler or selection_msg_e_javascript_uri\
+    \ or selection_msg_e_cookie_exfil or selection_msg_e_encoded_xss\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in WeGIA\
+    \ message fields\n  - Security scanners performing XSS probing against WeGIA endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cve.2025-23034"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23034
+    WeGIA Reflected XSS via msg_e Parameter (CWE-79)"; flow:to_server,established;
+    content:"msg_e="; http_uri; nocase; pcre:"/[?&]msg_e=[^&]*((%3C|<)\s*script[\s>]|(%3C|<)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Ui";
+    classtype:web-application-attack; sid:9006068; rev:1; reference:cve,2025-23034;
+    reference:cwe,79;)
+  - "title: CVE-2025-23031 WeGIA Stored XSS via nome Parameter (CWE-79)\nid: 4a7c2e91-8b3d-5f6a-9d1e-0c2b4a5f7e83\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-23031,\
+    \ a stored Cross-Site Scripting vulnerability\n  in WeGIA (PHP/8.x). Attackers\
+    \ inject XSS payloads into the 'nome' POST parameter\n  of personal information\
+    \ endpoints. The unsanitised value is stored and later rendered\n  in victim browsers,\
+    \ enabling cookie exfiltration and arbitrary JavaScript execution.\n  Patterns\
+    \ cover script tag injection, HTML event handlers (onerror, onload, etc.),\n \
+    \ javascript: URIs, and cookie/credential exfiltration payloads. Covers raw and\n\
+    \  URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n  selection_nome_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)nome=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_nome_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)nome=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_nome_javascript_uri:\n    cs-body|re: '(?i)(^|&)nome=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_nome_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)nome=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_nome_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)nome=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n  condition:\
+    \ >\n    selection_nome_script_tag or selection_nome_event_handler or\n    selection_nome_javascript_uri\
+    \ or selection_nome_cookie_exfil or\n    selection_nome_encoded_xss\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors in name fields\n\
+    \  - Security scanners performing XSS probing against WeGIA endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-23031"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23031
+    WeGIA Stored XSS via nome Parameter (CWE-79)"; flow:to_server,established; content:"nome=";
+    http_client_body; nocase; pcre:"/(?:^|&)nome=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)nome=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9091591; rev:1; reference:cve,2025-23031;
+    reference:cwe,79;)
+  - "title: CVE-2025-23030 WeGIA Reflected XSS via GET Parameter (CWE-79)\nid: 23f63aa2-5bdc-553c-93bf-e478dea1e851\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-23030,\
+    \ a reflected Cross-Site Scripting vulnerability\n  in WeGIA (PHP/8.x). Attackers\
+    \ inject XSS payloads into GET request parameters that\n  are reflected unsanitised\
+    \ into HTML responses. Confirmed exploitation delivers\n  <script>alert(document.cookie)</script>\
+    \ unescaped in the response body. Patterns\n  cover script tag injection, JavaScript\
+    \ URI schemes, HTML event handler attributes,\n  and cookie/credential exfiltration\
+    \ payloads in both raw and URL-encoded form.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_script_tag_uri:\n    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n    cs-uri|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: >\n    selection_script_tag_uri\
+    \ or selection_event_handler_uri or selection_javascript_uri\n    or selection_query_script_tag\
+    \ or selection_query_event_handler or selection_query_cookie_exfil\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing against WeGIA endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-23030"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23030
+    WeGIA Reflected XSS via GET Parameter (CWE-79)"; flow:to_server,established; http_method;
+    content:"GET"; pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript[\s%3E]|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9009135; rev:1; reference:cve,2025-23030;
+    reference:cwe,79;)
+  - "title: CVE-2025-23038 WeGIA Stored XSS via descricao Parameter (CWE-79)\nid:\
+    \ c3108051-1ac1-5a6c-bc60-ec3cb3e877bb\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2025-23038, a stored Cross-Site Scripting vulnerability\n\
+    \  in WeGIA (PHP/8.x). Attackers POST to an endpoint using the 'tipo_adicionar'\
+    \ action\n  with a 'descricao' parameter containing unsanitised HTML/JavaScript\
+    \ payloads\n  (script tags, event handlers, javascript: URIs, or cookie exfiltration\
+    \ patterns).\n  The payload is stored and later rendered in victim browsers, enabling\
+    \ session\n  hijacking and arbitrary JavaScript execution.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_action:\n    cs-body|contains: 'action=tipo_adicionar'\n\
+    \  selection_descricao_script_tag:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_descricao_event_handler:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_descricao_javascript_uri:\n    cs-body|re: '(?i)(^|&)descricao=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_descricao_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)descricao=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_descricao_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)descricao=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n\
+    \  condition: selection_action and (selection_descricao_script_tag or selection_descricao_event_handler\
+    \ or selection_descricao_javascript_uri or selection_descricao_cookie_exfil or\
+    \ selection_descricao_encoded_xss)\nfalsepositives:\n  - Legitimate HTML content\
+    \ submitted via rich-text or code editors in WeGIA descricao fields\n  - Security\
+    \ scanners performing XSS probing against WeGIA endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-23038"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23038
+    WeGIA Stored XSS via descricao Parameter (CWE-79)"; flow:to_server,established;
+    content:"action=tipo_adicionar"; http_client_body; nocase; content:"descricao=";
+    http_client_body; nocase; pcre:"/(?:^|&)descricao=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)descricao=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9014295; rev:1; reference:cve,2025-23038;
+    reference:cwe,79;)
+  - "title: CVE-2025-23218 SQL Injection via especie Parameter (Stacked Query / Data\
+    \ Exfiltration)\nid: 4f4a6d66-9425-574c-85ac-6f8b897bd147\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects SQL injection exploitation of CVE-2025-23218\
+    \ via the 'especie' POST parameter.\n  The vulnerable application fails to sanitize\
+    \ the especie field before constructing SQL\n  queries, allowing stacked-query\
+    \ injection to exfiltrate user credentials (nome, email,\n  senha, cpf) from the\
+    \ pessoa table using INSERT ... SELECT group_concat().\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_sqli_probe:\n    cs-body|re: '(?i)especie=[^&]*[\\\
+    x27%27]'\n  selection_sqli_stacked:\n    cs-body|re: '(?i)especie=[^&]*[\\x27%27]\\\
+    s*\\)\\s*;'\n  selection_sqli_keywords:\n    cs-body|re: '(?i)(INSERT\\s+INTO|SELECT\\\
+    s+group_concat|FROM\\s+pessoa|nome\\s*\\|\\|.*email\\s*\\|\\|.*senha|UNION\\s+(ALL\\\
+    s+)?SELECT|information_schema|sqlite_master)'\n  selection_sqli_comment:\n   \
+    \ cs-body|re: '(?i)(--\\s*$|%23|#\\s*$|/\\*)'\n  condition: selection_sqli_stacked\
+    \ or (selection_sqli_probe and selection_sqli_comment) or (selection_sqli_probe\
+    \ and selection_sqli_keywords)\nfalsepositives:\n  - Legitimate application input\
+    \ containing SQL-like keywords (extremely unlikely in this context)\ntags:\n \
+    \ - attack.initial_access\n  - attack.t1190\n  - cwe.89\n  - cve.2025-23218\n\
+    references:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-23218"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-23218 SQL
+    Injection Stacked Query via especie Parameter"; flow:to_server,established; content:"especie=";
+    http_client_body; pcre:"/especie=[^&]*(?:\x27|%27)\s*(?:\)|%29)\s*(?:;|%3B)\s*(?:INSERT|SELECT|UPDATE|DELETE|DROP|UNION|EXEC)/Pi";
+    classtype:web-application-attack; sid:9001065; rev:1; reference:cve,2025-23218;
+    reference:cwe,89;)
+  - "title: CVE-2025-23219 SQL Injection via cor Parameter (INSERT Injection / Data\
+    \ Exfiltration)\nid: b1193be6-8e7a-5724-bebc-bb158b7aa866\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects SQL injection exploitation of CVE-2025-23219\
+    \ via the 'cor' POST parameter.\n  The vulnerable application fails to sanitize\
+    \ the cor field before constructing an\n  INSERT INTO pet_cor(descricao) SQL query,\
+    \ allowing stacked-query or error-based\n  injection to enumerate and exfiltrate\
+    \ data. Initial probes trigger HTTP 500 errors\n  with SQLSTATE[HY000] messages;\
+    \ successful exploitation uses stacked queries or\n  subselects to read sensitive\
+    \ data.\nlogsource:\n  category: webserver\ndetection:\n  selection_sqli_probe:\n\
+    \    cs-body|re: (?i)cor=[^&]*[\\x27%27]\n  selection_sqli_stacked:\n    cs-body|re:\
+    \ (?i)cor=[^&]*[\\x27%27]\\s*[\\)%29]?\\s*[;%3B]\n  selection_sqli_keywords:\n\
+    \    cs-body|re: (?i)(INSERT\\s+INTO|SELECT\\s+group_concat|UNION\\s+(ALL\\s+)?SELECT|information_schema|sqlite_master|FROM\\\
+    s+\\w+|SLEEP\\s*\\(|BENCHMARK\\s*\\()\n  selection_sqli_comment:\n    cs-body|re:\
+    \ (?i)(--[\\s%20]|%23|#[\\s%20]|/\\*)\n  condition: selection_sqli_stacked or\
+    \ (selection_sqli_probe and selection_sqli_comment) or (selection_sqli_probe and\
+    \ selection_sqli_keywords)\nfalsepositives:\n  - Legitimate application input\
+    \ containing SQL-like keywords (extremely unlikely in this context)\ntags:\n \
+    \ - attack.initial_access\n  - attack.t1190\n  - cwe.89\n  - cve.2025-23219\n\
+    references:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-23219"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-23219 SQL
+    Injection via cor Parameter INSERT Injection"; flow:to_server,established; content:"cor=";
+    http_client_body; pcre:"/cor=[^&]*(?:\x27|%27)\s*(?:\)|%29)?\s*(?:;|%3B|\s+(?:UNION|SELECT|INSERT|UPDATE|DELETE|DROP|SLEEP|BENCHMARK))/Pi";
+    classtype:web-application-attack; sid:9036034; rev:1; reference:cve,2025-23219;
+    reference:cwe,89;)
+  - "title: CVE-2025-27418 Stored XSS via tipo Parameter in PHP Application (CWE-79)\n\
+    id: 0998670d-a1bb-5e9d-8b48-6b946e3a2e2c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-27418, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP application (WeGIA or similar). Attackers\
+    \ POST to the /dao/adicionar_tipo_atendido.php\n  endpoint with a 'tipo' parameter\
+    \ containing unsanitised HTML/JavaScript payloads\n  (script tags, event handlers,\
+    \ javascript: URIs, or cookie exfiltration patterns).\n  The payload is stored\
+    \ and later rendered in victim browsers, enabling session hijacking\n  and arbitrary\
+    \ JavaScript execution. Covers raw and URL-encoded variants.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|contains: /dao/adicionar_tipo_atendido.php\n\
+    \  selection_tipo_script_tag:\n    cs-body|re: (?i)(^|&)tipo=[^&]*(%3C|<)\\s*script[\\\
+    s>]\n  selection_tipo_event_handler:\n    cs-body|re: (?i)(^|&)tipo=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=\n  selection_tipo_javascript_uri:\n    cs-body|re: (?i)(^|&)tipo=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)\n  selection_tipo_cookie_exfil:\n\
+    \    cs-body|re: (?i)(^|&)tipo=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()\n  selection_tipo_encoded_xss:\n\
+    \    cs-body|re: (?i)(^|&)tipo=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)\n  condition:\
+    \ selection_endpoint and (selection_tipo_script_tag or selection_tipo_event_handler\
+    \ or selection_tipo_javascript_uri or selection_tipo_cookie_exfil or selection_tipo_encoded_xss)\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in WeGIA tipo fields\n  - Security scanners performing XSS probing against WeGIA\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2025-27418"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27418
+    Stored XSS via tipo Parameter in PHP App (CWE-79)"; flow:to_server,established;
+    content:"/dao/adicionar_tipo_atendido.php"; http_uri; nocase; content:"tipo=";
+    http_client_body; nocase; pcre:"/(?:^|&)tipo=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)tipo=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9073191; rev:1; reference:cve,2025-27418;
+    reference:cwe,79;)
+  - "title: CVE-2025-27499 WeGIA Stored XSS via socio_nome Parameter (CWE-79)\nid:\
+    \ 0b0b713a-4d04-54d1-a69e-3ab1d7b94479\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2025-27499, a stored Cross-Site Scripting vulnerability\n\
+    \  in WeGIA (PHP/8.x). Attackers POST to a member/socio management endpoint with\
+    \ a\n  'socio_nome' parameter containing unsanitised HTML/JavaScript payloads\
+    \ (script tags,\n  event handlers, javascript: URIs, or cookie exfiltration patterns).\
+    \ The payload is\n  stored and later rendered in victim browsers via /editar_socio,\
+    \ enabling session\n  hijacking and arbitrary JavaScript execution. Covers raw\
+    \ and URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n \
+    \ selection_socio_nome_script_tag:\n    cs-body|re: '(?i)(^|&)socio_nome=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_socio_nome_event_handler:\n    cs-body|re: '(?i)(^|&)socio_nome=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_socio_nome_javascript_uri:\n    cs-body|re: '(?i)(^|&)socio_nome=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_socio_nome_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)socio_nome=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_socio_nome_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)socio_nome=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n\
+    \  condition: >\n    selection_socio_nome_script_tag or selection_socio_nome_event_handler\
+    \ or\n    selection_socio_nome_javascript_uri or selection_socio_nome_cookie_exfil\
+    \ or\n    selection_socio_nome_encoded_xss\nfalsepositives:\n  - Legitimate HTML\
+    \ content submitted via rich-text or code editors in member name fields\n  - Security\
+    \ scanners performing XSS probing against WeGIA endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-27499"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27499
+    WeGIA Stored XSS via socio_nome Parameter (CWE-79)"; flow:to_server,established;
+    content:"socio_nome="; http_client_body; nocase; pcre:"/(?:^|&)socio_nome=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)socio_nome=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9062841; rev:1; reference:cve,2025-27499;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-22132
+  level: 2
+  techniques:
+  - unrestricted_file_type_upload
+  - stored_xss_via_html_upload
+  - null_byte_injection_attempt
+  - svg_xss_upload
+  - phtml_webshell_upload
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T15:30:15.191965'
+- cve_id: CVE-2025-22619
+  level: 2
+  techniques:
+  - http_probing
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T16:05:05.101130'
+- cve_id: CVE-2025-22617
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - localstorage_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T16:10:54.522520'
+- cve_id: CVE-2025-22616
+  level: 0
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T16:17:42.868370'
+- cve_id: CVE-2025-22614
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T16:23:58.045981'
+- cve_id: CVE-2025-23036
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - autofocus_onfocus_auto_firing_xss
+  - msg_c_parameter_script_tag_injection
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T16:51:09.131627'
+- cve_id: CVE-2025-23035
+  level: 2
+  techniques:
+  - script_tag_injection
+  - stored_xss_via_tipo_parameter
+  - img_onerror_event_handler_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T16:56:13.580042'
+- cve_id: CVE-2025-23034
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  - msg_c_parameter_script_tag_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:03:31.770373'
+- cve_id: CVE-2025-23033
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T17:11:01.704620'
+- cve_id: CVE-2025-23031
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - stored_xss_via_nome_parameter
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T17:17:39.379567'
+- cve_id: CVE-2025-23030
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T17:22:50.752454'
+- cve_id: CVE-2025-23038
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - localstorage_exfiltration_payload
+  - stored_xss_via_descricao_parameter
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T17:28:28.475469'
+- cve_id: CVE-2025-23218
+  level: 2
+  techniques:
+  - sqli_post_parameter_injection
+  - error_based_sqli_confirmation
+  - sqlite_subquery_injection_in_values_clause
+  - schema_enumeration_via_sqlite_master
+  - credential_dump_from_pessoa_table
+  - config_secrets_exfiltration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T18:03:29.156667'
+- cve_id: CVE-2025-23219
+  level: 2
+  techniques:
+  - sqli_post_parameter_injection
+  - error_based_sqli_confirmation
+  - sqlite_subquery_injection_in_values_clause
+  - schema_enumeration_via_sqlite_master
+  - credential_dump_from_pessoa_table
+  - config_secrets_exfiltration
+  - md5_hash_cracking
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T18:10:16.300275'
+- cve_id: CVE-2025-27133
+  level: 0
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:33:35.570001'
+- cve_id: CVE-2025-27418
+  level: 1
+  techniques:
+  - http_probing
+  - command_execution
+  - exploit_script
+  - file_read
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T00:23:12.303086'
+- cve_id: CVE-2025-27420
+  level: 0
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T00:30:23.682322'
+- cve_id: CVE-2025-27499
+  level: 2
+  techniques:
+  - script_tag_injection
+  - stored_xss_via_socio_nome_parameter
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - javascript_context_injection_via_status_parameter
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T00:53:38.030020'

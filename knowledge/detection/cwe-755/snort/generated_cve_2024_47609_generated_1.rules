@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-47609-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET 50051 (msg:"CVE-2024-47609 Tonic gRPC DoS - Invalid HTTP2 Frame or Malformed TLS on gRPC Port"; flow:to_server,established; pcre:"/^(\x16\x03[\x00-\x04][\x00-\xff]{2}\x01|PRI \* HTTP\/2\.0\r\n\r\nSM\r\n\r\n[\x00-\xff]{3}[\x04][\x00-\xff])/"; classtype:attempted-dos; sid:9089488; rev:1;)

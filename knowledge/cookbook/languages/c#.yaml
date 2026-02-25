@@ -1,0 +1,8 @@
+language: C#
+cwe_category: ''
+tips:
+- id: auto-001
+  phase: health
+  tip: Verify that the health check endpoint is correctly configured to check the
+    vulnerable endpoint's availability.
+  confirmed: 1

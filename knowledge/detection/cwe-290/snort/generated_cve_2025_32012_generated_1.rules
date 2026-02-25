@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32012-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-32012 IP Spoofing Auth Bypass via Forged LAN Header"; flow:to_server,established; pcre:"/^(X-Forwarded-For|X-Real-IP|X-Client-IP|True-Client-IP|CF-Connecting-IP)\s*:\s*(127\.0\.0\.1|::1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3})/Hmi"; classtype:web-application-attack; sid:9076817; rev:1;)

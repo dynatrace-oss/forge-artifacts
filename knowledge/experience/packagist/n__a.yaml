@@ -1,0 +1,70 @@
+package: N/A
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - html_attribute_value_breakout
+  failed_techniques: []
+  payload_hints:
+  - Server responds with HTTP 200 to GET requests, indicating potential info leak
+    or misconfiguration.
+  - Multiple injection techniques succeeded, suggesting inadequate input validation.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46729 phpDVDProfiler Reflected XSS via GET Parameter (CWE-79)\n\
+    id: bb8017e3-d9b1-5d2f-83ec-2cba2049a809\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46729, a reflected Cross-Site\
+    \ Scripting vulnerability\n  in phpDVDProfiler (PHP/8.2). Attackers inject XSS\
+    \ payloads (script tags, HTML event\n  handlers such as onerror/onload, javascript:\
+    \ URIs) into GET request parameters that\n  are reflected unsanitised into the\
+    \ HTML response. The application is identified by\n  the phpDVDProfiler title\
+    \ and PHP/8.2 backend. Covers raw and URL-encoded variants.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_script_tag_uri:\n    cs-uri|re: '(?i)(<script[\\\
+    s>]|%3Cscript[\\s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n\
+    \    cs-uri|re: '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: selection_script_tag_uri\
+    \ or selection_event_handler_uri or selection_javascript_uri or selection_query_script_tag\
+    \ or selection_query_event_handler or selection_query_cookie_exfil\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing against phpDVDProfiler endpoints\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-46729"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46729
+    phpDVDProfiler Reflected XSS via GET Parameter (CWE-79)"; flow:to_server,established;
+    http_method; content:"GET"; pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript[\s%3E]|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9012550; rev:1; reference:cve,2025-46729;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46729
+  level: 2
+  techniques:
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - html_attribute_value_breakout
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T16:45:43.035189'

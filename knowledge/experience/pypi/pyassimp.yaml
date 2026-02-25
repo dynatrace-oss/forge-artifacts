@@ -1,0 +1,67 @@
+package: pyassimp
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - pyassimp
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential debug mode
+  - curl to /health endpoint can be used to check server status
+  - pyassimp.load() can be exploited with crafted MDL files
+  - Server disconnects without response when handling certain requests
+  - Command execution possible via python3 -c import
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-3016 Quake MDL Resource Exhaustion DoS via Crafted Skin Dimensions\n\
+    id: 12a82a77-0b3e-5e65-91fb-ea239ad64a49\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-3016, a resource exhaustion\
+    \ (CWE-400) and improper\n  resource shutdown (CWE-404) vulnerability in a 3D\
+    \ model parsing endpoint. Attackers\n  submit GET requests to a /parse_crafted\
+    \ endpoint with abnormally large width or height\n  query parameters, causing\
+    \ the server to allocate an unbounded skin texture buffer\n  (width * height bytes)\
+    \ from a crafted Quake MDL (IDPO) file header, exhausting\n  server memory/CPU\
+    \ and causing a crash (server disconnects without response).\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_large_dimensions:\n    cs-method: GET\n \
+    \   cs-uri|contains: /parse_crafted\n    cs-uri|re: '[?&](width|height)=\\d{4,}'\n\
+    \  selection_extreme_dimensions:\n    cs-method: GET\n    cs-uri|re: '[?&](width|height)=(?:[1-9]\\\
+    d{4,}|[2-9]\\d{3,})'\n  selection_upload_mdl:\n    cs-method: POST\n    cs-uri|re:\
+    \ '(?i)(parse|upload|model|mdl|mesh|3d)'\n    cs-headers|contains: 'application/octet-stream'\n\
+    \  selection_server_crash:\n    sc-status: 0\n    cs-uri|re: '(?i)(parse|model|mdl|mesh|3d)'\n\
+    \  condition: selection_large_dimensions or selection_extreme_dimensions or selection_upload_mdl\
+    \ or selection_server_crash\nfalsepositives:\n  - Legitimate 3D model processing\
+    \ endpoints accepting large texture dimensions\n  - Automated rendering pipelines\
+    \ with high-resolution assets\ntags:\n  - attack.impact\n  - attack.t1499\n  -\
+    \ attack.t1499.002\n  - cwe.400\n  - cwe.404\n  - cve.2025-3016"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-3016 Quake
+    MDL Resource Exhaustion via Oversized Skin Dimensions"; flow:to_server,established;
+    content:"GET"; http_method; content:"/parse_crafted"; http_uri; pcre:"/[?&](width|height)=\d{4,}/Ui";
+    classtype:attempted-dos; reference:cve,2025-3016; reference:cwe,400; sid:9007981;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-3016
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:29:30.846973'

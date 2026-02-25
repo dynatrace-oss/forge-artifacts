@@ -1,0 +1,77 @@
+package: actiontext
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - actiontext
+  - nokogiri
+  - rails-html-sanitizer
+  - loofah
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Reflected XSS via ActionText ContentAttachment unsanitized HTML injection
+  - img onerror event handler injection
+  - script tag injection
+  - SVG onload injection
+  - 'iframe javascript: URI injection'
+  - 'anchor href javascript: URI injection'
+  - Cookie exfiltration payload via fetch()
+  - CSRF token theft payload
+  - API endpoint exploitation via /api/render
+  - POST endpoint exploitation via /render
+  failed_techniques: []
+  payload_hints:
+  - Exploit /api/render and /render endpoints for potential XSS
+  - Content-type header varies with request, check for inconsistencies
+  - Successful exploitation observed with HTTP 200 responses
+  - CSRF token theft possible via XSS payloads
+  - Cookie exfiltration achievable via fetch() in XSS payloads
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-32464 ActionText ContentAttachment XSS Attempt\nid: e1c6aefb-a9fb-5757-97f6-fe942580c277\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects stored/reflected\
+    \ XSS exploitation of CVE-2024-32464 in Rails ActionText.\n  Attackers embed HTML\
+    \ event handlers or script content inside the content attribute\n  of action-text-attachment\
+    \ tags, which is rendered unescaped in the browser.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_attachment_tag:\n    cs-body|contains: \"action-text-attachment\"\
+    \n  selection_xss_patterns:\n    cs-body|re: \"(?i)(on(error|load|click|focus|mouseover|input|change|submit)\\\
+    \\s*=|<script[\\\\s>]|javascript\\\\s*:)\"\n  selection_uri_xss:\n    cs-uri-query|re:\
+    \ \"(?i)(on(error|load|click|focus|mouseover)\\\\s*=|<script[\\\\s>]|javascript\\\
+    \\s*:)\"\n  condition: (selection_attachment_tag and selection_xss_patterns) or\
+    \ selection_uri_xss\nfalsepositives:\n  - Rich text editors submitting legitimate\
+    \ HTML content with event handlers\n  - Security scanners and WAF testing tools\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cwe.80\n  - cve.2024-32464"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-32464
+    Rails ActionText XSS - Event Handler in Attachment Content"; flow:to_server,established;
+    content:"action-text-attachment"; http_client_body; nocase; pcre:"/on(error|load|click|focus|mouseover|input|change|submit)\s*=/Pi";
+    classtype:web-application-attack; sid:9098677; rev:1; reference:cve,2024-32464;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-32464
+  level: 2
+  techniques:
+  - Reflected XSS via ActionText ContentAttachment unsanitized HTML injection
+  - img onerror event handler injection
+  - script tag injection
+  - SVG onload injection
+  - 'iframe javascript: URI injection'
+  - 'anchor href javascript: URI injection'
+  - Cookie exfiltration payload via fetch()
+  - CSRF token theft payload
+  - API endpoint exploitation via /api/render
+  - POST endpoint exploitation via /render
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T21:36:49.839571'

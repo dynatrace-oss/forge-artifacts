@@ -1,0 +1,49 @@
+title: CVE-2025-27090 SSRF via Unauthorized Reverse Tunnel Creation
+id: 17d6b432-b208-52e8-818f-7b6273a3a2f7
+status: experimental
+level: high
+description: 'Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2025-27090
+  in Sliver C2 Teamserver. An attacker triggers reverse tunnel creation without operator
+  authorization, causing the server to connect to attacker-controlled internal loopback
+  addresses and arbitrary internal ports. Successful exploitation is indicated by
+  HTTP 200 responses containing SSRF connection results to loopback or private-range
+  hosts.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_tunnel_endpoint:
+    cs-uri|re: (?i)/(tunnel|session|implant|operator|rpc|grpc|connect|reverse)[s]?(/|$)
+  selection_internal_ip_query:
+    cs-uri-query|re: (?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)
+  selection_private_range_query:
+    cs-uri-query|re: (?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)
+  selection_metadata_query:
+    cs-uri-query|re: (?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)
+  selection_dangerous_scheme_query:
+    cs-uri-query|re: (?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://
+  selection_internal_ip_body:
+    cs-body|re: '"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)"?\s*[=:]\s*"?https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254)'
+  selection_private_range_body:
+    cs-body|re: '"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)"?\s*[=:]\s*"?https?://(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)'
+  selection_dangerous_scheme_body:
+    cs-body|re: '"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)"?\s*[=:]\s*"?(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'
+  selection_loopback_port_body:
+    cs-body|re: (127\.0\.0\.1|localhost|0\.0\.0\.0|::1):\d{2,5}
+  condition: 'selection_tunnel_endpoint or selection_internal_ip_query or selection_private_range_query
+    or selection_metadata_query or selection_dangerous_scheme_query or selection_internal_ip_body
+    or selection_private_range_body or selection_dangerous_scheme_body or selection_loopback_port_body
+
+    '
+falsepositives:
+- Legitimate internal tunnel management by authorized operators
+- Developer testing environments with loopback addresses
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2025-27090
+- cwe.918
+source: generated
+quality: 1.0

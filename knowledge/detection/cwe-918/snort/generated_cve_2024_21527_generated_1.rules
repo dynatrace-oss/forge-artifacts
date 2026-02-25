@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-21527-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-21527 SSRF - Protocol-Relative URL Bypass to Internal Host"; flow:to_server,established; content:"url="; http_client_body; nocase; pcre:"/url=\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)/Pi"; classtype:web-application-attack; sid:9069228; rev:1; reference:cve,2024-21527; reference:cwe,918;)

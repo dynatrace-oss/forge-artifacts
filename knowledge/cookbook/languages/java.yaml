@@ -1,0 +1,76 @@
+language: java
+cwe_category: ''
+tips:
+- id: java-001
+  phase: generation
+  tip: 'Spring Boot apps need @SpringBootApplication on the main class and SpringApplication.run()
+    in main(). Without these, the app won''t start and health checks will fail.
+
+    '
+  confirmed: 4
+- id: java-002
+  phase: generation
+  tip: 'Place source files in src/main/java/com/example/ following Maven standard
+    layout. The pom.xml must include spring-boot-maven-plugin for fat JAR packaging.
+
+    '
+  confirmed: 4
+- id: java-003
+  phase: generation
+  tip: 'For deserialization CVEs (CWE-502), use the actual vulnerable library (e.g.,
+    Jackson, XStream, SnakeYAML) at the affected version. Create an endpoint that
+    deserializes user-controlled input.
+
+    '
+  confirmed: 3
+- id: java-004
+  phase: generation
+  tip: 'Use server.port=8080 in application.properties. Spring Boot defaults to 8080
+    but explicit config avoids surprises.
+
+    '
+  confirmed: 3
+- id: java-005
+  phase: generation
+  tip: For Java Maven multi-stage Docker builds, use 'mvn dependency:go-offline -B'
+    before copying source code to cache dependencies effectively, and consider adding
+    '--no-cache-dir' with 'apt-get' or similar package managers to avoid cache issues.
+  confirmed: 1
+- id: auto-001
+  phase: generation
+  tip: For Java applications, ensure that all required dependencies are declared in
+    pom.xml (for Maven) or build.gradle (for Gradle) to avoid missing vulnerable package
+    errors, and verify that the dependency version is compatible with the project's
+    other dependencies.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: For Java applications using Maven or Gradle, ensure that vulnerable dependencies
+    are correctly declared with both groupId and artifactId.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: For Java applications, avoid duplicate error messages by ensuring that build
+    and deployment processes are idempotent.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: For Java Docker builds using curl to download dependencies, ensure the downloaded
+    files are correctly referenced in subsequent build stages or properly cleaned
+    up.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: For Java applications, deduplicate dependency checks in the build process to
+    avoid duplicate 'MISSING VULNERABLE PACKAGE' errors and improve build efficiency.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: For Java applications, ensure that the build process correctly handles duplicate
+    dependency checks to avoid repeated 'MISSING VULNERABLE PACKAGE' errors.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: For Java applications, ensure that the vulnerable package is correctly declared
+    with both groupId and artifactId in pom.xml or build.gradle.
+  confirmed: 1

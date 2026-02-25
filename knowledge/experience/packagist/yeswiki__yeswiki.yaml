@@ -1,0 +1,371 @@
+package: yeswiki/yeswiki
+ecosystem: packagist
+cve_count: 8
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - yeswiki/yeswiki
+  env_requirements: []
+  dockerfile_notes:
+  - Use php:8.2-cli as base image for YesWiki
+  - Install libonig-dev for ONIG extension
+  - Enable allow-plugins for Composer
+  - Use --ignore-platform-reqs for Composer install
+  - Set COMPOSER_ALLOW_SUPERUSER=1 for Composer
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - recursive_deletion_of_php_core_files_for_full_compromise
+  - url_encoded_directory_traversal_via_squelette_parameter
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_proc_self_environ
+  - application_source_code_disclosure
+  - stored_xss_via_js_block_comment_script_tag_bypass
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  - javascript_uri_href_injection
+  - double_url_encoded_bypass
+  - unauthenticated_archive_creation
+  - archive_download_credential_exfiltration
+  - unauthenticated_archive_listing
+  - unauthenticated_user_enumeration
+  - direct_file_read_wakka_config
+  - dos_via_archive_flooding
+  failed_techniques: []
+  payload_hints:
+  - /proc/self/environ readable, exposing environment variables
+  - application source code disclosure via file read
+  - /app/files/ directory is listable and accessible
+  - img_onerror event handler injectable in YesWiki
+  - svg onload injection works in YesWiki
+  - YesWiki endpoint responds to GET/POST requests
+  - YesWiki responds to GET/POST at multiple endpoints
+  - Path traversal via .. sequences in fmErase endpoint
+  - Arbitrary file read via read_file function
+  - /app/ directory contains index.php, is readable
+  - /app/files/ is listable and accessible
+  - Squelette parameter vulnerable to URL-encoded directory traversal
+  - /proc/self/environ readable, exposing env vars
+  - Application source code disclosure via file read
+  - img_onerror event handler injectable
+  - svg onload injection works
+  - /proc/self/environ readable
+  - squelette param vulnerable to URL-encoded dir traversal
+  - arbitrary file read via read_file function
+  - path traversal via .. in fmErase endpoint
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-51478 - PHP Application Information Disclosure via Error Leakage\n\
+    id: 542b92e6-c765-572f-90ff-65c06a9b25a4\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects HTTP responses from PHP applications that expose internal\
+    \ file paths and\n  stack traces via unhandled PHP warnings or fatal errors. This\
+    \ pattern is associated\n  with CVE-2024-51478 (CWE-327), where a broken cryptographic\
+    \ or authentication\n  initialization failure causes PHP to emit verbose error\
+    \ output disclosing server\n  internals. Attackers can use this information to\
+    \ map application structure and\n  identify further attack vectors.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_php_error:\n        cs-response-body|re:\
+    \ '(?i)<b>(Warning|Fatal error|Notice|Parse error)<\\/b>\\s*:'\n    selection_path_leak:\n\
+    \        cs-response-body|re: '(?i)(require_once|include_once|require|include)\\\
+    s*\\([^)]*\\.(php|inc)\\)'\n    selection_internal_path:\n        cs-response-body|re:\
+    \ '(?i)in\\s+<b>\\/[a-z0-9_\\-\\/]+\\.(php|inc)<\\/b>\\s+on line'\n    condition:\
+    \ selection_php_error and (selection_path_leak or selection_internal_path)\nfalsepositives:\n\
+    \    - Development or staging environments with display_errors enabled\n    -\
+    \ Intentional debug endpoints\ntags:\n    - attack.reconnaissance\n    - attack.initial_access\n\
+    \    - cwe.327\n    - cve.2024-51478"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-51478 PHP
+    Error Information Disclosure - Internal Path Leak"; flow:to_client,established;
+    content:"<b>Warning</b>"; http_server_body; content:"in <b>/"; http_server_body;
+    pcre:"/in\s+<b>\/[a-z0-9_\-\/]+\.php<\/b>\s+on line\s+\d+/i"; classtype:web-application-attack;
+    sid:9086340; rev:1;)
+  - "title: CVE-2025-24017 YesWiki Tag Search Reflected XSS Attempt (CWE-79)\nid:\
+    \ 0792a203-89f5-55bc-a6d5-d3ef4a27021a\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2025-24017, a reflected/DOM-based Cross-Site\
+    \ Scripting\n  vulnerability in YesWiki (PHP). Attackers inject XSS payloads into\
+    \ the tag search\n  parameter which is reflected verbatim into the HTML response\
+    \ without sanitisation.\n  Patterns cover script tag injection, HTML event handlers\
+    \ (onerror, onload, etc.),\n  javascript: URI schemes, and cookie/credential exfiltration\
+    \ payloads submitted via\n  GET requests to the YesWiki tag search endpoint. Covers\
+    \ raw and URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_tag_script_tag:\n    cs-uri-query|re: '(?i)(^|&)tag=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_tag_event_handler:\n    cs-uri-query|re: '(?i)(^|&)tag=[^&]*(%3C|<)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_tag_javascript_uri:\n    cs-uri-query|re: '(?i)(^|&)tag=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_tag_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(^|&)tag=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_tag_encoded_xss:\n\
+    \    cs-uri-query|re: '(?i)(^|&)tag=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n \
+    \ selection_generic_script_uri:\n    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|<\\/script>|%3C%2Fscript)'\n  selection_generic_event_handler_uri:\n    cs-uri|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_generic_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  condition: >\n    selection_tag_script_tag or selection_tag_event_handler or\n\
+    \    selection_tag_javascript_uri or selection_tag_cookie_exfil or\n    selection_tag_encoded_xss\
+    \ or selection_generic_script_uri or\n    selection_generic_event_handler_uri\
+    \ or selection_generic_javascript_uri\nfalsepositives:\n  - Legitimate HTML content\
+    \ submitted via rich-text or code editors in tag search fields\n  - Security scanners\
+    \ performing XSS probing against YesWiki endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-24017"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24017
+    YesWiki Tag Search Reflected XSS Attempt (CWE-79)"; flow:to_server,established;
+    pcre:"/[?&]tag=[^&]*(%3C|<)(script[\s>]|[^&>]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|[?&]tag=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|%3Cscript)/Ui";
+    classtype:web-application-attack; sid:9018516; rev:1; reference:cve,2025-24017;
+    reference:cwe,79;)
+  - "title: CVE-2025-24019 Path Traversal in PHP Wiki File Endpoint\nid: a3f72c91-8b4d-4e2a-bc17-d9e5f0c84a31\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-24019,\
+    \ a path traversal vulnerability in a PHP-based\n  wiki application. Attackers\
+    \ supply dot-dot traversal sequences or absolute paths via\n  file download/access\
+    \ endpoints to read arbitrary files such as /app/config/secrets.ini,\n  /tmp/wiki_session_data.txt,\
+    \ /etc/passwd, or other sensitive files outside the web root.\n  The application\
+    \ exposes file paths in JSON API responses (e.g. /app/files/...) which\n  can\
+    \ be manipulated to traverse the directory structure.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_traversal_uri:\n    cs-uri|re: '(\\.\\.[\\\
+    /\\\\]|%2e%2e[%2f%5c]|%252e%252e|\\.\\. %2f|\\.\\. %5c)'\n  selection_sensitive_path_uri:\n\
+    \    cs-uri|re: '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/etc\\/hosts|\\/proc\\\
+    /self\\/|\\/app\\/config\\/|secrets\\.ini|wiki_session|\\/root\\/|\\/home\\/[^/]+\\\
+    /(\\.env|\\.ssh|\\.bash_history)|\\.env[^a-z])'\n  selection_traversal_body:\n\
+    \    cs-body|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_path_body:\n\
+    \    cs-body|re: '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/proc\\/self\\/|\\/app\\\
+    /config\\/|secrets\\.ini|wiki_session_data|\\/root\\/|\\.env[^a-z\"])'\n  condition:\
+    \ selection_traversal_uri or selection_sensitive_path_uri or selection_traversal_body\
+    \ or selection_sensitive_path_body\nfalsepositives:\n  - Legitimate wiki file\
+    \ management operations with controlled path inputs\n  - Authorized administrative\
+    \ access to application configuration files\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2025-24019"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24019
+    PHP Wiki Path Traversal Arbitrary File Read"; flow:to_server,established; pcre:"/(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui";
+    pcre:"/(\/ etc\/passwd|\/etc\/shadow|\/app\/config\/|secrets\.ini|wiki_session|\/proc\/self\/|\/root\/|\.env[^a-z\/])/Ui";
+    classtype:web-application-attack; sid:9076030; rev:1; reference:cve,2025-24019;
+    reference:cwe,22;)
+  - "title: CVE-2025-31131 YesWiki Path Traversal via Template Parameter\nid: 17b48cae-1530-5515-9ee3-50658a9a2318\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-31131,\
+    \ a path traversal vulnerability in YesWiki\n  (PHP-based wiki). Attackers supply\
+    \ dot-dot traversal sequences in the template/theme\n  parameter of GET requests\
+    \ to read arbitrary files such as /etc/passwd, /etc/shadow,\n  /proc/self/environ,\
+    \ or application config files (e.g. config/secrets.ini).\n  Successful exploitation\
+    \ returns HTTP 200 with an HTML comment leaking the resolved\n  template path\
+    \ and the raw file content.\nlogsource:\n  category: webserver\ndetection:\n \
+    \ selection_traversal_uri:\n    cs-uri|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n\
+    \  selection_template_param:\n    cs-uri|re: '(?i)[?&](template|theme|tpl|page|wiki|action|tag)=[^&]*(\\\
+    .\\.[\\\\/ ]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_target:\n    cs-uri|re:\
+    \ '(?i)[?&](template|theme|tpl|page|wiki|action|tag)=[^&]*(etc\\/passwd|etc\\\
+    /shadow|proc\\/self|config\\/secrets|\\.env[^a-z]|wp-config|\\.ini|\\.cfg|\\.key|\\\
+    .pem)'\n  selection_yeswiki_response:\n    sc-body|re: '<!--\\s*YesWiki\\s+Template:\\\
+    s*[^>]*(\\.\\.[\\\\/ ]|\\/etc\\/|\\/proc\\/|config\\/secrets)'\n  condition: selection_traversal_uri\
+    \ or selection_template_param or selection_sensitive_target or selection_yeswiki_response\n\
+    falsepositives:\n  - Legitimate YesWiki template references using relative paths\
+    \ in controlled environments\n  - Authorized administrative access to wiki configuration\
+    \ files\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1083\n\
+    \  - cwe.22\n  - cve.2025-31131"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31131
+    YesWiki Path Traversal via Template Parameter"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/[?&](template|theme|tpl|page|wiki|action|tag)=[^& \r\n]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui";
+    classtype:web-application-attack; sid:9037500; rev:1; reference:cve,2025-31131;
+    reference:cwe,22;)
+  - "title: CVE-2025-46346 Stored XSS via JSON Comment Field in PHP Application\n\
+    id: c922f8c5-2e8e-5cac-b6de-c3236017ef45\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-46346, a stored XSS vulnerability\
+    \ in a PHP/8.2 application. Attackers POST a JSON body with a comment field containing\
+    \ script tags, event handlers, javascript: URIs, or cookie exfiltration payloads\
+    \ that are stored and later rendered unescaped in HTML responses.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_comment_script_tag:\n    cs-body|re:\
+    \ '(?i)\"comment\"\\s*:\\s*\"[^\"]*(<script[\\s>]|<\\/script>|javascript\\s*:)'\n\
+    \  selection_comment_event_handler:\n    cs-body|re: '(?i)\"comment\"\\s*:\\s*\"\
+    [^\"]*(<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_comment_cookie_exfil:\n    cs-body|re: '(?i)\"comment\"\\s*:\\\
+    s*\"[^\"]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  selection_comment_svg_xss:\n    cs-body|re: '(?i)\"comment\"\
+    \\s*:\\s*\"[^\"]*(<svg|<img|<iframe|<body|<input)[^\"]*\\s+on(error|load|click|focus|mouseover)\\\
+    s*='\n  selection_comment_encoded_xss:\n    cs-body|re: '(?i)\"comment\"\\s*:\\\
+    s*\"[^\"]*(%3Cscript|%3C[^%]*%20on\\w+%3D|javascript%3A)'\n  condition: selection_comment_script_tag\
+    \ or selection_comment_event_handler or selection_comment_cookie_exfil or selection_comment_svg_xss\
+    \ or selection_comment_encoded_xss\nfalsepositives:\n  - Legitimate HTML content\
+    \ in rich-text comment fields\n  - Security scanners probing PHP comment endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cve.2025-46346"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46346
+    Stored XSS via JSON Comment Field in PHP App (CWE-79)"; flow:to_server,established;
+    content:"\"comment\""; http_client_body; nocase; pcre:"/\"comment\"\s*:\s*\"[^\"]*((<script[\s>]|<\/script>|javascript\s*:)|(<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)|(%3Cscript|%3C[^%]*%20on\w+%3D|javascript%3A))/Pi";
+    http_client_body; classtype:web-application-attack; sid:9028403; rev:1; reference:cve,2025-46346;
+    reference:cwe,79;)
+  - "title: CVE-2025-46347 YesWiki Arbitrary PHP File Write via CSS Preset API\nid:\
+    \ 0d746fbc-f184-5774-9b8f-7ed881661467\nstatus: experimental\nlevel: critical\n\
+    description: Detects exploitation of CVE-2025-46347, an arbitrary file write vulnerability\
+    \ in YesWiki's CSS Preset Manager. Attackers POST PHP code embedded in CSS color\
+    \ parameters (e.g., primary-color) to /api/templates/custom-presets/<filename>.php,\
+    \ writing a PHP webshell to the server. Covers both direct path and query-string\
+    \ routing variants.\nlogsource:\n    category: webserver\ndetection:\n    selection_php_upload_path:\n\
+    \        cs-method: POST\n        cs-uri|re: '(?i)/api/templates/custom-presets/[^/]+\\\
+    .php'\n    selection_php_in_body:\n        cs-method: POST\n        cs-uri|contains:\
+    \ '/api/templates/custom-presets/'\n        cs-body|re: '(?i)<\\?php\\s+|\\bsystem\\\
+    s*\\(|\\bexec\\s*\\(|\\bpassthru\\s*\\(|\\bshell_exec\\s*\\(|\\bpopen\\s*\\(|\\\
+    bproc_open\\s*\\(|\\beval\\s*\\('\n    selection_query_string_bypass:\n      \
+    \  cs-method: POST\n        cs-uri|re: '(?i)[?&]api/templates/custom-presets/[^&]+\\\
+    .php'\n    selection_php_tag_in_color_param:\n        cs-method: POST\n      \
+    \  cs-uri|contains: '/api/templates/custom-presets/'\n        cs-body|re: '(?i)(primary-color|secondary-color|neutral-color)[^=]*=\\\
+    s*[^&]*<\\?php'\n    condition: selection_php_upload_path or selection_php_in_body\
+    \ or selection_query_string_bypass or selection_php_tag_in_color_param\nfalsepositives:\n\
+    \    - Legitimate CSS preset uploads with unusual color values (extremely unlikely\
+    \ to contain PHP tags)\n    - Security scanners probing the YesWiki API\ntags:\n\
+    \    - attack.initial_access\n    - attack.persistence\n    - attack.t1505.003\n\
+    \    - attack.t1190\n    - cve.2025-46347\n    - cwe.116\n    - cwe.434"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46347
+    YesWiki PHP Webshell Write via CSS Preset API"; flow:to_server,established; content:"POST";
+    http_method; content:"/api/templates/custom-presets/"; http_uri; pcre:"/\/api\/templates\/custom-presets\/[^\/]+\.php/Ui";
+    pcre:"/(?:<\?php\b|<\?=|\bsystem\s*\x28|\bexec\s*\x28|\bpassthru\s*\x28|\bshell_exec\s*\x28|\beval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9071948; rev:1; reference:cve,2025-46347;
+    reference:cwe,116;)
+  - "title: CVE-2025-46350 Reflected XSS via GET Parameter in PHP Application (CWE-79)\n\
+    id: 6b222dd7-e5f9-5450-b82a-876afe815c6f\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46350, a reflected Cross-Site\
+    \ Scripting vulnerability\n  in a PHP/8.2 application. Attackers inject XSS payloads\
+    \ (script tags, HTML event handlers,\n  javascript: URIs) into GET request parameters\
+    \ that are reflected unsanitised into HTML\n  responses. The application is identified\
+    \ by the PHP/8.2 backend. Covers raw and\n  URL-encoded variants.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_script_tag_uri:\n    cs-uri|re:\
+    \ '(?i)(<script[\\s>]|%3Cscript[\\s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n\
+    \    cs-uri|re: '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: selection_script_tag_uri\
+    \ or selection_event_handler_uri or selection_javascript_uri or selection_query_script_tag\
+    \ or selection_query_event_handler or selection_query_cookie_exfil\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing against PHP endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-46350"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46350
+    Reflected XSS via GET Parameter in PHP Application (CWE-79)"; flow:to_server,established;
+    http_method; content:"GET"; pcre:"/(< script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript[\s%3E]|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9086482; rev:1; reference:cve,2025-46350;
+    reference:cwe,79;)
+  - "title: CVE-2025-46348 YesWiki Unauthenticated Archive Creation and Download\n\
+    id: 9213494e-393a-545c-9c27-1286ad7be6d8\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46348, an unauthenticated archive\
+    \ creation and download\n  vulnerability in YesWiki (CWE-287/CWE-862). An unauthenticated\
+    \ attacker POSTs to the\n  archive action endpoint to trigger backup creation,\
+    \ then GETs the resulting ZIP archive\n  containing sensitive configuration files\
+    \ (wakka.config.php, users.txt with password hashes).\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_trigger:\n    cs-method: POST\n    cs-body|re:\
+    \ '(?i)action=\\w*[Aa]rchive\\w*'\n    cs-body|contains:\n      - 'savefiles'\n\
+    \      - 'savedatabase'\n  selection_download:\n    cs-method: GET\n    cs-uri|re:\
+    \ '(?i)\\.(zip|tar\\.gz|tgz|bak)(\\?|$)'\n    sc-status: 200\n    sc-content-type|contains:\
+    \ 'application/zip'\n  selection_no_auth:\n    cs-method: POST\n    cs-uri|re:\
+    \ '(?i)[?&]action=(archive|backup|export|dump)\\b'\n    cs-cookie|re: '(?i)^(\\\
+    s*|-)$'\n  condition: selection_trigger or selection_download or selection_no_auth\n\
+    falsepositives:\n  - Legitimate administrators creating and downloading backups\
+    \ via the web UI\n  - Scheduled backup jobs with valid session cookies\ntags:\n\
+    \  - attack.initial_access\n  - attack.credential_access\n  - attack.t1078\n \
+    \ - attack.t1552\n  - cwe.287\n  - cwe.862\n  - cve.CVE-2025-46348"
+  - 'alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46348
+    YesWiki Unauthenticated Archive Trigger Attempt"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/[?&]action=(archive|backup|export|dump)\b/Ui";
+    pcre:"/\b(savefiles|savedatabase|callAsync)\b/Pi"; classtype:web-application-attack;
+    sid:9075052; rev:1;)
+
+    alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-46348
+    YesWiki Unauthenticated Archive Download - Sensitive Config Exfiltration"; flow:to_client,established;
+    content:"application/zip"; http_header; content:"attachment"; http_header; pcre:"/Content-Disposition\s*:[^\r\n]*filename\s*=\s*\"?\d{4}-\d{2}-\d{2}[^\"]*_archive\.zip/Hi";
+    classtype:web-application-attack; sid:9075053; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-51478
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:01:23.087427'
+- cve_id: CVE-2025-24017
+  level: 2
+  techniques:
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - reflected_xss_via_get_parameter
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:27:21.490752'
+- cve_id: CVE-2025-24019
+  level: 2
+  techniques:
+  - authenticated_arbitrary_file_deletion_via_path_traversal_in_fmErase
+  - relative_path_traversal_with_dotdot_sequences
+  - targeted_deletion_of_config_and_credential_files
+  - recursive_deletion_of_php_core_files_for_full_compromise
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:33:12.518992'
+- cve_id: CVE-2025-31131
+  level: 2
+  techniques:
+  - url_encoded_directory_traversal_via_squelette_parameter
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_proc_self_environ
+  - application_source_code_disclosure
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:36:38.691910'
+- cve_id: CVE-2025-46346
+  level: 2
+  techniques:
+  - stored_xss_via_js_block_comment_script_tag_bypass
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T13:19:37.765424'
+- cve_id: CVE-2025-46347
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T13:25:50.807471'
+- cve_id: CVE-2025-46350
+  level: 2
+  techniques:
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - javascript_uri_href_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - double_url_encoded_bypass
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T13:37:53.556563'
+- cve_id: CVE-2025-46348
+  level: 2
+  techniques:
+  - unauthenticated_archive_creation
+  - archive_download_credential_exfiltration
+  - unauthenticated_archive_listing
+  - unauthenticated_user_enumeration
+  - direct_file_read_wakka_config
+  - dos_via_archive_flooding
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T13:44:46.990614'

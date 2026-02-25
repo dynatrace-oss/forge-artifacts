@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31131-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31131 YesWiki Path Traversal via Template Parameter"; flow:to_server,established; content:"GET"; http_method; pcre:"/[?&](template|theme|tpl|page|wiki|action|tag)=[^& \r\n]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui"; classtype:web-application-attack; sid:9037500; rev:1; reference:cve,2025-31131; reference:cwe,22;)

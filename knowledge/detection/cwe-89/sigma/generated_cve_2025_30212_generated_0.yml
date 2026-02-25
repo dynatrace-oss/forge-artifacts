@@ -1,0 +1,44 @@
+title: CVE-2025-30212 SQL Injection via Frappe ORM Field/Filter Parameters
+id: cf989938-7a15-5657-bc3d-56ca62c3cecb
+status: experimental
+level: high
+description: 'Detects UNION-based SQL injection exploitation of CVE-2025-30212 targeting
+  Frappe framework ORM endpoints. Attackers inject UNION SELECT payloads into field
+  or filter parameters to enumerate schema (tabUser, tabDocument) and exfiltrate credentials
+  (password_hash, api_key). The server may disclose raw SQL in error responses. Exploitation
+  reaches L2 (data exfiltration) via GET requests to list/query endpoints.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_union_select:
+    cs-uri-query|re: (?i)(UNION(\s|%20|\+)+(ALL(\s|%20|\+)+)?SELECT)
+  selection_frappe_tables:
+    cs-uri-query|re: (?i)(tabUser|tabDocument|tabRole|tabSessions|tabDefaultValue)
+  selection_sqli_probe:
+    cs-uri-query|re: (?i)(WHERE\s+1\s*=\s*[12]|1\s*=\s*2\s*UNION|ORDER\s+BY\s+\d+)
+  selection_sqli_comment:
+    cs-uri-query|re: (?i)(%27|')(\s|%20)*(--|%23|#|/\*)
+  selection_sqli_fields:
+    cs-uri-query|re: (?i)(password_hash|api_key|api_secret|password|secret_token)
+  selection_body_union:
+    cs-body|re: (?i)(UNION(\s|%20|\+)+(ALL(\s|%20|\+)+)?SELECT)
+  selection_body_frappe:
+    cs-body|re: (?i)(tabUser|tabDocument|tabRole|password_hash|api_key|api_secret)
+  condition: selection_union_select or (selection_sqli_probe and selection_frappe_tables)
+    or selection_sqli_fields or selection_body_union or (selection_body_frappe and
+    selection_sqli_comment)
+falsepositives:
+- Legitimate Frappe ORM queries containing UNION in application logic
+- Database administration tools
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1552
+- cwe.89
+- cve.2025-30212
+references:
+- https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-30212
+source: generated
+quality: 1.0

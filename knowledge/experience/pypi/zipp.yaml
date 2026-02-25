@@ -1,0 +1,58 @@
+package: zipp
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - zipp
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - crafted_zip_infinite_loop_dos
+  - concurrent_request_worker_exhaustion
+  - timing_analysis_quadratic_confirmation
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server reveals Python backend
+  - Repeated script timeouts indicate resource exhaustion
+  - HTTP 500 errors suggest inadequate error handling
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-5569 Malformed ZIP Upload Causing Infinite Loop DoS (zipp)\n\
+    id: 2a151977-4439-5e4d-afa2-12dd398805c7\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP file upload requests containing a ZIP archive with\
+    \ double-slash\n  path entries (e.g. '//dir/file.txt'), which trigger an infinite\
+    \ loop in the\n  Python zipp library (CWE-400 - Uncontrolled Resource Consumption).\n\
+    \  Exploitation causes worker exhaustion and server unavailability (CVE-2024-5569).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_upload:\n    cs-method:\
+    \ POST\n    cs-uri|re: '(?i)(upload|file|import|extract|zip|archive)'\n    c-status:\n\
+    \      - 500\n  selection_body_malformed_zip:\n    cs-body|re: '\\/\\/[^/\\s]'\n\
+    \  selection_content_type:\n    cs-headers|contains:\n      - 'multipart/form-data'\n\
+    \      - 'application/zip'\n      - 'application/octet-stream'\n      - 'application/x-zip'\n\
+    \  condition: (selection_upload and selection_content_type) or selection_body_malformed_zip\n\
+    falsepositives:\n  - Legitimate ZIP files with UNC-style paths (rare in web upload\
+    \ contexts)\n  - Network share paths submitted via web forms\ntags:\n  - attack.impact\n\
+    \  - attack.t1499\n  - attack.t1499.002\n  - cwe.400\n  - cve.2024-5569"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5569 Malformed
+    ZIP Double-Slash Entry Upload DoS Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(?:upload|file|import|extract|zip|archive)/Ui"; content:"multipart/form-data";
+    http_header; pcre:"/PK[\x03\x04](?:[^\x00]{26,}?)\/\/[^\x00\/\s]/P"; classtype:attempted-dos;
+    sid:9038251; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-5569
+  level: 2
+  techniques:
+  - crafted_zip_infinite_loop_dos
+  - concurrent_request_worker_exhaustion
+  - timing_analysis_quadratic_confirmation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:46:08.595369'

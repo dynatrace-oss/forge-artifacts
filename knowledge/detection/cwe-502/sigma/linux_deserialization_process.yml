@@ -1,0 +1,26 @@
+title: Process Spawned via Deserialization
+id: forge-cwe502-host-001
+status: experimental
+level: critical
+description: Detects process execution triggered by deserialization payloads
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection:
+    ParentCommandLine|contains:
+      - "ObjectInputStream"
+      - "pickle.loads"
+      - "yaml.load"
+      - "readObject"
+    Image|endswith:
+      - "/sh"
+      - "/bash"
+      - "/cmd"
+  condition: selection
+falsepositives:
+  - Legitimate application deserialization
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.502

@@ -1,0 +1,41 @@
+title: CVE-2024-56510 XSS Sanitizer Bypass via HTML Comment in Event Handler (CWE-79)
+id: 91ff9593-5ea1-57d2-885b-65631099d2d0
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-56510, a Cross-Site Scripting vulnerability
+  in an Express.js application where the HTML sanitizer is bypassed by injecting an
+  HTML comment (<!---->) between an HTML tag attribute and an event handler (e.g.,
+  <img src=x <!---->onerror=...>). The comment node causes the sanitizer to fail to
+  recognise the event handler, leaving it unescaped in the rendered output. Covers
+  img/svg/body/input tags with interleaved HTML comments before onerror/onload/onfocus
+  and similar handlers, as well as cookie exfiltration payloads. Targets Express.js
+  applications (x-powered-by: Express).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_comment_event_handler_bypass:
+    cs-body|re: (?i)<(img|svg|body|input|video|audio|iframe|object|embed|source|track)[^>]*<!--[^>]*-->[^>]*\s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste)\s*=
+  selection_uri_comment_bypass:
+    cs-uri-query|re: (?i)<(img|svg|body|input|video|audio|iframe|object|embed)[^>]*<!--[^>]*-->[^>]*\s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_encoded_comment_bypass:
+    cs-body|re: (?i)(%3C(img|svg|body|input|iframe)[^%>]*(%3C!--|<!--)[^%>]*(-->|%2D%2D%3E)[^%>]*on(error|load|click|focus|mouseover)%3D)
+  selection_comment_script_bypass:
+    cs-body|re: (?i)<!--[^>]*-->\s*<script[\s>]
+  selection_comment_with_exfil:
+    cs-body|re: (?i)<!--[^>]*-->[^>]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_comment_event_handler_bypass or selection_uri_comment_bypass
+    or selection_encoded_comment_bypass or selection_comment_script_bypass or selection_comment_with_exfil
+falsepositives:
+- Legitimate HTML content containing HTML comments adjacent to event handlers in rich-text
+  editors
+- Security scanners performing XSS sanitizer bypass probing
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-56510
+source: generated
+quality: 1.0

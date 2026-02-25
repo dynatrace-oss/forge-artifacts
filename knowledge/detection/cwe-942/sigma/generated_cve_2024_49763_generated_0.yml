@@ -1,0 +1,33 @@
+title: Permissive CORS Policy with Credentials - CVE-2024-49763
+id: 4c002ae1-a01f-578a-9564-3a0b09e61f4a
+status: experimental
+level: high
+description: 'Detects responses from a Kestrel/.NET server that reflect an arbitrary
+  attacker-controlled Origin in Access-Control-Allow-Origin while also setting Access-Control-Allow-Credentials:
+  true. This combination constitutes a permissive CORS misconfiguration (CWE-942)
+  exploitable via cross-site requests to steal authenticated data.
+
+  '
+logsource:
+  category: webserver
+detection:
+  cors_preflight_or_request:
+    cs-method|contains:
+    - OPTIONS
+    - GET
+    - POST
+  cors_wildcard_origin:
+    sc-header-access-control-allow-origin|re: ^https?://(?!.*\.(internal|corp|local|company\.com))[^/]+\.[^/]+
+  cors_credentials_true:
+    sc-header-access-control-allow-credentials: 'true'
+  condition: cors_preflight_or_request and cors_wildcard_origin and cors_credentials_true
+falsepositives:
+- Intentionally public APIs that allow cross-origin requests with credentials
+- CDN or proxy configurations that legitimately reflect origins
+tags:
+- attack.initial_access
+- attack.t1190
+- cwe.942
+- cve.2024-49763
+source: generated
+quality: 1.0

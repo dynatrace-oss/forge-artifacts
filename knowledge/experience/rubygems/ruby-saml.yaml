@@ -1,0 +1,128 @@
+package: ruby-saml
+ecosystem: rubygems
+cve_count: 3
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - ruby-saml
+  - nokogiri
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - SAML Signature Wrapping (XSW) Attack
+  - XPath Selector Exploitation (CVE-2024-45409)
+  - Forged SAML Assertion with admin@example.com NameID
+  - Legitimate signed SAML document obtained from /saml/get_signed_response endpoint
+  - XSW payload construction embedding original signed assertion within forged assertion
+  - zip_bomb_compressed_saml_message_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - single_zip_bomb_saml_response_trigger
+  failed_techniques: []
+  payload_hints:
+  - /saml/get_signed_response provides signed SAML documents
+  - admin@example.com NameID is effective in forged assertions
+  - Package returns application/json for certain GET requests
+  - Package returns application/json for GET requests
+  - Zip bomb compressed SAML message causes DoS
+  - Timing analysis reveals quadratic confirmation vulnerability
+  - Concurrent requests exhaust worker resources
+  - Single zip bomb SAML response triggers denial of service
+  - Exploit scripts timeout frequently, indicating potential for optimization
+  - Searching for 'message_max_bytesize' reveals potential config override
+  - ruby-saml gem contains saml_message.rb with potential validation logic
+  - /saml/valid_response endpoint vulnerable to forged SAML assertions
+  - ruby-saml uses xml_security.rb, potentially vulnerable to XXE
+  - Path traversal possible via crafted SAML request
+  - admin@example.com NameID effective in forged assertions
+  - Package leaks internal paths via error messages
+  - XSW payloads successful with embedded signed assertions
+  - Potential config override via 'message_max_bytesize'
+detection:
+  effective_rule_patterns:
+  - "title: SAML XML Signature Wrapping (XSW) Attack - CVE-2024-45409\nid: 0b941279-8c6d-5071-aae8-89885f85208e\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SAML XML Signature\
+    \ Wrapping (XSW) attacks targeting the SAML Assertion Consumer\n  Service (ACS)\
+    \ endpoint. CVE-2024-45409 affects ruby-saml and allows an attacker to submit\n\
+    \  a crafted SAMLResponse containing a wrapped or duplicated assertion whose ID\
+    \ differs from\n  the cryptographically signed assertion, bypassing signature\
+    \ verification (CWE-347).\n  Indicators include oversized SAMLResponse POST bodies\
+    \ to /saml/acs and decoded XML\n  containing multiple Assertion elements or mismatched\
+    \ IDs.\nlogsource:\n    category: webserver\ndetection:\n    selection_acs_post:\n\
+    \        cs-method: 'POST'\n        cs-uri-stem|contains: '/saml/acs'\n    selection_large_saml_body:\n\
+    \        cs-body|re: '(?i)SAMLResponse=[A-Za-z0-9+\\/=]{2000,}'\n    selection_xsw_decoded_indicators:\n\
+    \        cs-body|re: '(?i)SAMLResponse=.*(%3C|<)(saml|samlp).*Assertion.*ID=.*Assertion.*ID='\n\
+    \    condition: selection_acs_post and (selection_large_saml_body or selection_xsw_decoded_indicators)\n\
+    falsepositives:\n    - Legitimate SAML SSO logins with large assertions (tune\
+    \ threshold on SAMLResponse length)\n    - Federation scenarios with multiple\
+    \ attributes producing large payloads\ntags:\n    - attack.initial_access\n  \
+    \  - attack.credential_access\n    - attack.t1606.002\n    - cve.2024-45409\n\
+    \    - cwe.347"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT SAML XML
+    Signature Wrapping Attack CVE-2024-45409 XSW"; flow:to_server,established; content:"POST";
+    http_method; content:"/saml/acs"; http_uri; content:"SAMLResponse="; http_client_body;
+    pcre:"/SAMLResponse=[A-Za-z0-9+\x2f=]{2000,}/Pi"; classtype:web-application-attack;
+    sid:9060048; rev:1;)
+  - "title: CVE-2025-25293 SAML ZIP Bomb Resource Exhaustion DoS Attempt\nid: 7f5c0405-d5d9-59d2-8dce-6544e7328755\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-25293,\
+    \ a resource exhaustion vulnerability in ruby-saml\n  where an attacker submits\
+    \ a compressed (deflated/gzip) SAMLResponse whose expanded XML\n  body far exceeds\
+    \ the server's configured message_max_bytesize limit. The size check is\n  applied\
+    \ to the compressed payload rather than the decompressed content, allowing a small\n\
+    \  POST body to expand into hundreds of megabytes of XML and exhaust server memory/CPU\
+    \ (CWE-400).\nlogsource:\n  category: webserver\ndetection:\n  selection_saml_endpoint:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)(saml|sso|auth|login|sp|idp|acs|consume|callback)'\n\
+    \  selection_saml_response:\n    cs-body|contains: 'SAMLResponse='\n  selection_compressed_body:\n\
+    \    cs-headers|re: '(?i)Content-Type:\\s*(application/x-www-form-urlencoded|multipart/form-data)'\n\
+    \  selection_large_decoded_size:\n    cs-body|re: '(?i)SAMLResponse=[A-Za-z0-9+/]{500,}={0,2}'\n\
+    \  condition: selection_saml_response and (selection_saml_endpoint or selection_compressed_body)\
+    \ and selection_large_decoded_size\nfalsepositives:\n  - Legitimate SAML SSO flows\
+    \ with large assertion payloads (e.g. many attributes)\n  - IdP-initiated SSO\
+    \ with verbose attribute statements\ntags:\n  - attack.impact\n  - attack.t1499\n\
+    \  - attack.t1499.002\n  - cwe.400\n  - cve.2025-25293"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-25293 SAML
+    ZIP Bomb Resource Exhaustion DoS Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:"SAMLResponse="; http_client_body; pcre:"/SAMLResponse=[A-Za-z0-9+\x2f]{500,}={0,2}/Pi";
+    pcre:"/(?:saml|sso|auth|login|acs|consume|callback)/Ui"; classtype:attempted-dos;
+    reference:cve,2025-25293; sid:9025293; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45409
+  level: 2
+  techniques:
+  - SAML Signature Wrapping (XSW) Attack
+  - XPath Selector Exploitation (CVE-2024-45409)
+  - Forged SAML Assertion with admin@example.com NameID
+  - Legitimate signed SAML document obtained from /saml/get_signed_response endpoint
+  - XSW payload construction embedding original signed assertion within forged assertion
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T22:21:58.798487'
+- cve_id: CVE-2025-25293
+  level: 2
+  techniques:
+  - zip_bomb_compressed_saml_message_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - single_zip_bomb_saml_response_trigger
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T02:19:08.660108'
+- cve_id: CVE-2025-25292
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T02:25:10.566578'

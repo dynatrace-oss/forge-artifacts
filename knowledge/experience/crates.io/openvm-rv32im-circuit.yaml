@@ -1,0 +1,30 @@
+package: openvm-rv32im-circuit
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n\ndebconf: delaying package configuration,\
+    \ since apt-utils is not installed\ne"
+  - "MISSING VULNERABLE PACKAGE \u2014 'openvm-rv32im-circuit' is not declared in\
+    \ Cargo.toml. You MUST add it as a dependency. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-46723
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T15:00:18.127863'

@@ -1,0 +1,27 @@
+title: CVE-2025-29927 Next.js Middleware Authorization Bypass via x-middleware-subrequest
+id: 42ed0c7a-f3a5-5910-b552-cae4f2c2aa7f
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-29927, a Next.js middleware bypass
+  vulnerability. Attackers inject the internal x-middleware-subrequest header to skip
+  middleware execution (including authentication/authorization checks), gaining unauthorized
+  access to protected routes that would normally redirect to /login.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-headers|contains: x-middleware-subrequest
+  condition: selection
+falsepositives:
+- Internal Next.js infrastructure making legitimate subrequest calls (should not originate
+  from external IPs)
+tags:
+- attack.initial_access
+- attack.defense_evasion
+- attack.T1190
+- cve.CVE-2025-29927
+- cwe.285
+source: generated
+quality: 1.0

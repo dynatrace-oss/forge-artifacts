@@ -1,0 +1,84 @@
+package: llamafactory
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - llamafactory
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - os_command_injection_via_output_dir_semicolon
+  - shell_comment_hash_trailing_args_bypass
+  - get_endpoint_injection
+  - post_endpoint_injection
+  - file_read_etc_shadow
+  - file_read_etc_passwd
+  - credential_exfiltration_secrets_ini
+  - source_code_exfiltration
+  - ssh_authorized_keys_persistence
+  - cron_backdoor_installation
+  - arbitrary_file_write
+  - backdoor_script_execution
+  - environment_variable_exfiltration
+  - process_enumeration
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52803 LlamaFactory Training API Command Injection (CWE-79/CWE-78)\n\
+    id: 765abc0e-58c1-548b-b9e3-afe04750fa9f\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects exploitation of CVE-2024-52803, a command injection\
+    \ vulnerability in the\n  LlamaFactory training API (Werkzeug/Python). Attackers\
+    \ inject shell metacharacters\n  (semicolons, pipes, redirects, comment markers)\
+    \ into training parameters such as\n  model_name_or_path or output_dir that are\
+    \ passed unsanitised to a shell command.\n  The response body echoes the constructed\
+    \ command string, enabling OS command execution\n  as root. Covers GET and POST\
+    \ requests to LlamaFactory training/run endpoints.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_shell_metachar_uri:\n    cs-uri-query|re: '(?i)(model_name_or_path|output_dir|dataset|template|finetuning_type)[^&]*[;|`&$><!]'\n\
+    \  selection_shell_metachar_body:\n    cs-body|re: '(?i)(model_name_or_path|output_dir|dataset|template|finetuning_type)[^&\"\
+    ]*[;|`&$><!]'\n  selection_cmd_injection_recon:\n    cs-uri-query|re: '(?i)(;|\\\
+    ||`|>)\\s*(id|whoami|uname|cat\\s+/etc|ls\\s+/|wget|curl|nc|bash|sh|python|perl)\\\
+    b'\n  selection_cmd_injection_body:\n    cs-body|re: '(?i)(;|\\||`|>)\\s*(id|whoami|uname|cat\\\
+    s+/etc|ls\\s+/|wget|curl|nc|bash|sh|python|perl)\\b'\n  selection_comment_bypass:\n\
+    \    cs-uri-query|re: '(?i)(model_name_or_path|output_dir)[^&]*#\\s*--'\n  selection_comment_bypass_body:\n\
+    \    cs-body|re: '(?i)(model_name_or_path|output_dir)[^&\"]*#\\s*--'\n  condition:\
+    \ selection_shell_metachar_uri or selection_shell_metachar_body or selection_cmd_injection_recon\
+    \ or selection_cmd_injection_body or selection_comment_bypass or selection_comment_bypass_body\n\
+    falsepositives:\n  - Legitimate LlamaFactory training jobs with unusual model\
+    \ paths\n  - Security scanners probing ML training API endpoints\ntags:\n  - attack.execution\n\
+    \  - attack.t1059.004\n  - attack.t1190\n  - cwe.79\n  - cwe.78\n  - cve.2024-52803"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52803
+    LlamaFactory Training API Command Injection via Shell Metacharacters (CWE-78)";
+    flow:to_server,established; pcre:"/[?&](model_name_or_path|output_dir|dataset|template|finetuning_type)=[^&]*[;|`>!]([^&]*(id|whoami|uname|cat|wget|curl|nc|bash|sh|python)|[^&]*#\s*--)/Ui";
+    classtype:web-application-attack; sid:9043592; rev:1; reference:cve,2024-52803;
+    reference:cwe,79; reference:cwe,78;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52803
+  level: 2
+  techniques:
+  - os_command_injection_via_output_dir_semicolon
+  - shell_comment_hash_trailing_args_bypass
+  - get_endpoint_injection
+  - post_endpoint_injection
+  - file_read_etc_shadow
+  - file_read_etc_passwd
+  - credential_exfiltration_secrets_ini
+  - source_code_exfiltration
+  - ssh_authorized_keys_persistence
+  - cron_backdoor_installation
+  - arbitrary_file_write
+  - backdoor_script_execution
+  - environment_variable_exfiltration
+  - process_enumeration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T09:26:17.308049'

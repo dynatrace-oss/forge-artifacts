@@ -1,0 +1,72 @@
+package: vnote
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - file:/// URI arbitrary file read via /open-link endpoint (CWE-73 - no scheme validation)
+  - file:/// URI arbitrary executable execution via /open-link endpoint (e.g., file:///bin/id
+    executed as root)
+  - Arbitrary OS command execution via /execute endpoint (shell=True, no sanitization)
+  - Credential exfiltration from /app/config/secrets.ini (api_key, db_password, admin_token)
+  - 'System file read: /etc/passwd, /etc/shadow'
+  - Directory listing via file:/// URI
+  failed_techniques: []
+  payload_hints:
+  - /open-link endpoint vulnerable to file:/// URI
+  - /execute endpoint executes OS commands with shell=True
+  - Sensitive credentials in /app/config/secrets.ini
+  - Werkzeug/3.1.8 Python server indicates potential Python-based app
+  - Arbitrary executable execution possible as root via /open-link
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39904 - External File Path Control via file:// URI (CWE-73)\n\
+    id: ef0b717a-368a-5f64-9670-ac0844474466\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CWE-73 (External Control of File Name\
+    \ or Path) where an attacker\n  supplies a file:// URI or path traversal sequence\
+    \ to an action-based API endpoint to read\n  arbitrary files or execute commands.\
+    \ Observed in CVE-2024-39904 (VNote).\nlogsource:\n    category: webserver\ndetection:\n\
+    \    file_uri_read:\n        cs-uri|re: '(?i)[?&](path|file|filename|filepath|url|src|source|target|resource)=file%3A%2F%2F'\n\
+    \        cs-uri|contains: 'action=read'\n    file_uri_raw:\n        cs-uri|re:\
+    \ '(?i)[?&](path|file|filename|filepath|url|src|source|target|resource)=file://'\n\
+    \    path_traversal_read:\n        cs-uri|re: '(?i)[?&](path|file|filename|filepath)=(%2F|/)(\\\
+    .\\.| %2E%2E).*(etc|shadow|passwd|proc|windows|boot|secrets|config|credentials)'\n\
+    \    execute_action:\n        cs-uri|contains: 'action=execute'\n    condition:\
+    \ file_uri_read or file_uri_raw or path_traversal_read or execute_action\nfalsepositives:\n\
+    \    - Legitimate internal tooling that uses file:// URIs for local resource access\n\
+    \    - Authorized administrative endpoints with execute actions\ntags:\n    -\
+    \ attack.initial_access\n    - attack.credential_access\n    - attack.execution\n\
+    \    - cwe.73\n    - cve.2024-39904"
+  - 'alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39904
+    CWE-73 File URI Path Control - file:// Scheme in Parameter"; flow:to_server,established;
+    pcre:"/[?&](path|file|filename|filepath|url|src|source|target|resource)=(file%3A%2F%2F|file:\/\/)/Ui";
+    classtype:web-application-attack; sid:9060019; rev:1;)
+
+    alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39904
+    CWE-73 Arbitrary Command Execution via action=execute"; flow:to_server,established;
+    content:"action=execute"; http_uri; pcre:"/[?&]path=(%2F|\/)(bin|usr|etc|tmp|var|proc)/Ui";
+    classtype:web-application-attack; sid:9060020; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39904
+  level: 3
+  techniques:
+  - file:/// URI arbitrary file read via /open-link endpoint (CWE-73 - no scheme validation)
+  - file:/// URI arbitrary executable execution via /open-link endpoint (e.g., file:///bin/id
+    executed as root)
+  - Arbitrary OS command execution via /execute endpoint (shell=True, no sanitization)
+  - Credential exfiltration from /app/config/secrets.ini (api_key, db_password, admin_token)
+  - 'System file read: /etc/passwd, /etc/shadow'
+  - Directory listing via file:/// URI
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T13:57:05.131072'

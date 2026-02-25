@@ -1,0 +1,73 @@
+package: privategpt
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - privategpt
+  env_requirements: []
+  dockerfile_notes:
+  - Pin privategpt version to ensure consistency
+  - Use '--no-deps' with caution to avoid dependency issues
+  - List privategpt in requirements.txt or pyproject.toml for clarity
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - eval_injection_via_sagemaker_response_str
+  - arbitrary_command_execution_as_root_in_container
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - shadow_file_read
+  - environment_variable_dumping
+  - file_write_to_container_filesystem
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 indicates potential debug mode or insecure configuration.
+  - SageMaker response string is vulnerable to eval injection.
+  - Container runs as root, allowing arbitrary command execution.
+  - Sensitive data stored in 'app/config/secrets.ini'.
+  - Shadow file readable, potentially exposing sensitive auth data.
+  - Environment variables contain sensitive information.
+  - Container filesystem writable, enabling potential persistence.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-4343 Python Code Injection via response_str Parameter\nid: da3f0014-6eed-5fc3-ac21-a45f1598ad97\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects Python code injection\
+    \ attempts targeting CVE-2024-4343 where an attacker\n  supplies a crafted response_str\
+    \ JSON field containing Python __import__ or exec\n  constructs that are evaluated\
+    \ server-side. Targets the class of unsafe\n  deserialization / eval injection,\
+    \ not a specific payload.\nlogsource:\n  category: webserver\ndetection:\n  selection_import_exec:\n\
+    \    cs-body|re: '(?i)__import__\\s*\\(\\s*[''\"](os|subprocess|sys)[''\"']'\n\
+    \  selection_popen_system:\n    cs-body|re: '(?i)(os\\.popen|os\\.system|os\\\
+    .execv|subprocess\\.Popen|subprocess\\.call)\\s*\\('\n  selection_eval_exec:\n\
+    \    cs-body|re: '(?i)(eval|exec)\\s*\\(\\s*(__import__|compile|open|os\\.|sys\\\
+    .)'\n  selection_response_str_inject:\n    cs-body|contains: 'response_str'\n\
+    \    cs-body|re: '(?i)(__import__|eval\\s*\\(|exec\\s*\\(|os\\.popen|subprocess)'\n\
+    \  condition: selection_import_exec or selection_popen_system or selection_eval_exec\
+    \ or selection_response_str_inject\nfalsepositives:\n  - Legitimate Python code\
+    \ review or documentation APIs that accept code snippets\n  - Security scanning\
+    \ tools testing for code injection\ntags:\n  - attack.execution\n  - attack.t1059.006\n\
+    \  - attack.t1190\n  - cve.CVE-2024-4343\n  - cwe.78"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-4343 Python
+    Code Injection via response_str - __import__ os Execution"; flow:to_server,established;
+    content:"response_str"; http_client_body; nocase; pcre:"/__import__\s*\(\s*['\"]os['\"]\s*\)\s*\.\s*(popen|system|execv|getoutput)\s*\(/Pi";
+    classtype:web-application-attack; sid:9011156; rev:1; reference:cve,2024-4343;
+    reference:cwe,78;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-4343
+  level: 3
+  techniques:
+  - eval_injection_via_sagemaker_response_str
+  - arbitrary_command_execution_as_root_in_container
+  - sensitive_file_exfiltration_app_config_secrets_ini
+  - shadow_file_read
+  - environment_variable_dumping
+  - file_write_to_container_filesystem
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T07:10:53.322115'

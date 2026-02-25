@@ -1,0 +1,240 @@
+package: cvat-sdk
+ecosystem: pypi
+cve_count: 5
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - boto3
+  - botocore
+  - requests
+  - cvat-sdk
+  env_requirements: []
+  dockerfile_notes:
+  - Use Python 3.11 for cvat-sdk compatibility
+  - Check app.py for potential runtime errors
+  - Verify dependencies in requirements.txt for native extensions
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - internal_port_scanning
+  - direct_file_read_of_app_config_secrets_ini
+  - CSRF via GET request to export endpoint without CSRF token
+  - Session cookie reuse in cross-origin GET requests
+  - Attacker-controlled filename parameter for file overwrite
+  - Data exfiltration via cloud storage export
+  - 'CSRF attack on all 4 vulnerable endpoint types: /api/projects/{id}/dataset, /api/tasks/{id}/dataset,
+    /api/projects/{id}/backup, /api/tasks/{id}/backup'
+  - Cross-origin CSRF with Referer/Origin headers from attacker domain
+  - missing_authorization_webhook_delivery_endpoints
+  - cross_user_webhook_delivery_data_exfiltration
+  - webhook_ping_unauthorized_trigger
+  - webhook_redelivery_unauthorized
+  - stored_xss_via_quality_report_label_name
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - empty_patch_request_authorization_bypass
+  - resource_enumeration_via_patch
+  - storage_association_hijacking
+  - membership_role_enumeration
+  failed_techniques: []
+  payload_hints:
+  - Internal resources are not isolated from the application
+  - Lack of authentication or rate limiting on endpoints
+  - /api/webhooks endpoint lacks proper authorization checks
+  - Unauthorized webhook trigger via ping allowed
+  - Webhook redelivery allowed without authentication
+  - Cross-user data exfiltration via webhook delivery
+  - Werkzeug/3.1.8 indicates potential for Flask/Werkzeug exploits
+  - Stored XSS via quality report label name field
+  - Script tag injection successful in report labels
+  - Img onerror event handler injectable in report labels
+  - Cookie exfiltration payload executed successfully
+  - Lack of input validation on quality report labels
+  - Werkzeug/3.1.8 server header indicates potential for RCE
+  - POST requests create new resources without auth checks
+  - PATCH requests bypass auth checks for resource modification
+  - Werkzeug/3.1.8 server header consistent across auth states
+  - Lack of auth checks on PATCH requests enables resource enumeration
+  - Empty PATCH requests can bypass authorization
+  - Storage associations vulnerable to hijacking via PATCH
+  - Membership role enumeration possible via PATCH requests
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via Cloud Storage / Webhook Endpoint Parameter - CVE-2024-37164\n\
+    id: 4e8dbe28-4b4a-5537-b6a0-4260ab380285\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects Server-Side Request Forgery (SSRF) exploitation targeting\
+    \ CVE-2024-37164\n  in CVAT (Computer Vision Annotation Tool). Attackers supply\
+    \ internal/loopback\n  addresses or cloud-metadata endpoints inside JSON body\
+    \ fields such as\n  \"endpoint_url\" or \"resource\" used by cloud-storage provider\
+    \ integrations.\n  Successful exploitation allows reading internal services and\
+    \ AWS/GCP metadata.\nlogsource:\n  category: webserver\ndetection:\n  selection_internal_ip:\n\
+    \    cs-body|re: '\"endpoint_url\"\\s*:\\s*\"https?://(127\\.0\\.0\\.1|localhost|0\\\
+    .0\\.0\\.0|::1|0x7f000001)'\n  selection_private_range:\n    cs-body|re: '\"endpoint_url\"\
+    \\s*:\\s*\"https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\\
+    .\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_metadata_endpoint:\n    cs-body|re:\
+    \ '\"endpoint_url\"\\s*:\\s*\"https?://(169\\.254\\.169\\.254|metadata\\.google\\\
+    .internal|instance-data|fd00:ec2::254)'\n  selection_dangerous_scheme:\n    cs-body|re:\
+    \ '\"endpoint_url\"\\s*:\\s*\"(file|gopher|dict|ftp|ldap|sftp|tftp|jar)://'\n\
+    \  selection_cloud_provider_body:\n    cs-body|contains:\n      - '\"provider_type\"\
+    '\n      - '\"endpoint_url\"'\n  condition: (selection_internal_ip or selection_private_range\
+    \ or selection_metadata_endpoint or selection_dangerous_scheme) and selection_cloud_provider_body\n\
+    falsepositives:\n  - Legitimate internal service proxying through documented cloud-storage\
+    \ API endpoints\n  - Developer testing environments with internal URLs\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1190\n  - attack.server_side_request_forgery\n\
+    \  - cve.2024-37164\n  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37164 SSRF
+    - Internal/Loopback Address in Cloud Endpoint Parameter"; flow:to_server,established;
+    content:"endpoint_url"; http_client_body; nocase; pcre:"/\"endpoint_url\"\s*:\s*\"https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+|::1)/Pi";
+    classtype:web-application-attack; sid:9034244; rev:1; reference:cve,2024-37164;
+    reference:cwe,918;)
+  - "title: CVE-2024-37306 CSRF on CVAT Export/Backup Endpoint\nid: 1636b2d8-0956-5a6d-a5cc-910489764287\n\
+    status: experimental\nlevel: high\ndescription: Detects Cross-Site Request Forgery\
+    \ (CSRF) exploitation of CVAT export or backup endpoints (CVE-2024-37306). An\
+    \ attacker forges a state-changing request to /api/tasks/.*/dataset or /api/projects/.*/backup\
+    \ on behalf of an authenticated victim, redirecting sensitive annotation data\
+    \ to an attacker-controlled cloud storage. Matches CWE-352: state-changing request\
+    \ to export/backup endpoint lacking a recognized CSRF token or originating from\
+    \ a cross-origin Referer.\nlogsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n\
+    \    cs-method:\n      - POST\n      - GET\n    cs-uri-stem|re: '^/api/(tasks|projects|jobs)/[0-9]+/(dataset|backup|annotations)'\n\
+    \  filter_csrf_token:\n    cs-body|contains:\n      - csrf_token\n      - _token\n\
+    \      - csrfmiddlewaretoken\n      - X-CSRF-Token\n  filter_csrf_header:\n  \
+    \  cs-headers|contains:\n      - X-CSRFToken\n      - X-XSRF-TOKEN\n  selection_cloud_storage:\n\
+    \    cs-uri-query|re: '(?i)(cloud_storage_id|storage_id|target)=[0-9]+'\n  selection_cross_origin:\n\
+    \    cs-headers|re: '(?i)Referer:\\s*https?://(?!.*cvat).*'\n  condition: (selection_endpoint\
+    \ and not filter_csrf_token and not filter_csrf_header) or (selection_endpoint\
+    \ and selection_cloud_storage and selection_cross_origin)\nfalsepositives:\n \
+    \ - Legitimate CVAT API clients using token-based auth (Bearer/JWT) instead of\
+    \ CSRF tokens\n  - Automated export pipelines with proper CSRF handling\n  - Internal\
+    \ tooling that omits Referer headers\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - cwe.352\n  - cve.2024-37306"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37306 CSRF
+    CVAT Export/Backup to External Cloud Storage"; flow:to_server,established; content:"/api/";
+    http_uri; pcre:"/\/api\/(tasks|projects|jobs)\/[0-9]+\/(dataset|backup|annotations)/Ui";
+    pcre:"/(?:cloud_storage_id|storage_id|target)=[0-9]+/Ui"; content:!"X-CSRFToken";
+    http_header; content:!"csrfmiddlewaretoken"; http_client_body; classtype:web-application-attack;
+    sid:9027536; rev:1; reference:cve,2024-37306; reference:cwe,352;)
+  - "title: CVE-2024-45393 Missing Authorization on Webhook Delivery Endpoints\nid:\
+    \ aa5e15f2-158a-5677-8f03-6feb70f3aa14\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects unauthorized GET requests to webhook delivery history endpoints\
+    \ that succeed\n  (HTTP 200) without the requesting user owning any webhooks.\
+    \ Indicative of CVE-2024-45393\n  Missing Authorization (CWE-862) where a low-privileged\
+    \ user can enumerate another\n  user's webhook delivery records via unprotected\
+    \ delivery sub-resources.\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method: GET\n    cs-uri|re: '(?i)/webhooks?/[^/]+/deliveries?(/[^/]+)?(\\\
+    ?|$)'\n  selection_response:\n    sc-status: 200\n    sc-body|re: '\"event\"\\\
+    s*:\\s*\"[^\"]+:[^\"]+\"'\n  filter_admin:\n    cs-uri|contains:\n      - /admin/\n\
+    \      - /management/\n  condition: selection_method and selection_response and\
+    \ not filter_admin\nfalsepositives:\n  - Legitimate webhook owners querying their\
+    \ own delivery history\n  - Administrative monitoring of webhook deliveries\n\
+    tags:\n  - attack.privilege_escalation\n  - attack.t1548\n  - attack.t1078\n \
+    \ - cve.2024-45393\n  - cwe.862"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-45393 Missing
+    Authorization Webhook Delivery Enumeration - CWE-862"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\/webhooks?\/[^\/\?]+\/deliveries?(\/[^\/\?]+)?(\?|$|\x20)/Ui";
+    classtype:web-application-attack; sid:9019461; rev:1;)
+  - "title: CVE-2024-47063 Stored XSS via Label Name Field (CWE-79)\nid: 47542372-b27d-5ccb-8f79-e00189ee8d41\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-47063,\
+    \ a stored Cross-Site Scripting vulnerability\n  in a Werkzeug/Python web application.\
+    \ Attackers inject XSS payloads into the\n  'labels[].name' field of a JSON POST\
+    \ body (e.g., task label submission endpoints).\n  Payloads include script tags\
+    \ performing cookie/localStorage exfiltration via Image\n  beacons, fetch(), or\
+    \ XMLHttpRequest. The unsanitised value is later rendered in\n  HTML responses,\
+    \ enabling session hijacking.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_script_tag:\n    cs-body|re: '(?i)\"name\"\\s*:\\s*\"[^\"]*(<script[\\\
+    s>]|<\\/script>|javascript\\s*:)'\n  selection_event_handler:\n    cs-body|re:\
+    \ '(?i)\"name\"\\s*:\\s*\"[^\"]*(<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_exfil_patterns:\n    cs-body|re: '(?i)\"name\"\\s*:\\s*\"[^\"\
+    ]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  selection_svg_xss:\n    cs-body|re: '(?i)\"name\"\\s*:\\\
+    s*\"[^\"]*(<svg|<img|<iframe|<body)[^\"]*\\s+on(error|load|click|focus|mouseover)\\\
+    s*='\n  condition: selection_script_tag or selection_event_handler or selection_exfil_patterns\
+    \ or selection_svg_xss\nfalsepositives:\n  - Legitimate label names containing\
+    \ HTML in rich-text or code-editor interfaces\n  - Security scanners performing\
+    \ XSS probing against task/label endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-47063"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47063
+    Stored XSS via JSON Label Name Field (CWE-79)"; flow:to_server,established; content:"\"name\"";
+    http_client_body; nocase; pcre:"/\"name\"\s*:\s*\"[^\"]*(< script[\s>]|javascript\s*:|<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest)/Pi";
+    classtype:web-application-attack; sid:9052037; rev:1; reference:cve,2024-47063;
+    reference:cwe,79;)
+  - "title: CVE-2024-47172 CVAT Incorrect Authorization Bypass via API\nid: 335c8197-ead2-552d-8e07-b29d376b9e23\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-47172\
+    \ in CVAT (Computer Vision Annotation Tool), where an attacker bypasses authorization\
+    \ checks (CWE-863) by sending PATCH requests with empty or minimal bodies to restricted\
+    \ API endpoints (projects, tasks, jobs, memberships, organizations) to access\
+    \ or modify resources without proper permission.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_method:\n    cs-method: PATCH\n    cs-uri-stem|re: '(?i)/api/(projects|tasks|jobs|memberships|organizations)/\\\
+    d+'\n  selection_body:\n    cs-body|re: '^\\s*\\{\\s*\\}\\s*$'\n  selection_success:\n\
+    \    sc-status: 200\n  condition: selection_method and selection_body and selection_success\n\
+    falsepositives:\n  - Legitimate CVAT API clients sending empty PATCH requests\
+    \ for no-op updates\n  - Authorized automation scripts interacting with CVAT REST\
+    \ API\ntags:\n  - attack.privilege_escalation\n  - attack.t1078\n  - cwe.863\n\
+    \  - cve.2024-47172"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-47172
+    CVAT Authorization Bypass via Empty PATCH"; flow:to_server,established; content:"PATCH";
+    http_method; pcre:"/\/api\/(projects|tasks|jobs|memberships|organizations)\/[0-9]+/Ui";
+    content:"{"; http_client_body; content:"}"; http_client_body; pcre:"/^\s*\{\s*\}\s*$/P";
+    classtype:web-application-attack; sid:9000696; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37164
+  level: 2
+  techniques:
+  - ssrf_via_probe_endpoint
+  - ssrf_via_s3_endpoint_url
+  - internal_metadata_exfiltration
+  - internal_admin_panel_access
+  - internal_port_scanning
+  - direct_file_read_of_app_config_secrets_ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:31:20.671528'
+- cve_id: CVE-2024-37306
+  level: 2
+  techniques:
+  - CSRF via GET request to export endpoint without CSRF token
+  - Session cookie reuse in cross-origin GET requests
+  - Attacker-controlled filename parameter for file overwrite
+  - Data exfiltration via cloud storage export
+  - 'CSRF attack on all 4 vulnerable endpoint types: /api/projects/{id}/dataset, /api/tasks/{id}/dataset,
+    /api/projects/{id}/backup, /api/tasks/{id}/backup'
+  - Cross-origin CSRF with Referer/Origin headers from attacker domain
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:37:11.377737'
+- cve_id: CVE-2024-45393
+  level: 2
+  techniques:
+  - missing_authorization_webhook_delivery_endpoints
+  - cross_user_webhook_delivery_data_exfiltration
+  - webhook_ping_unauthorized_trigger
+  - webhook_redelivery_unauthorized
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T21:58:50.570837'
+- cve_id: CVE-2024-47063
+  level: 2
+  techniques:
+  - stored_xss_via_quality_report_label_name
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:53:00.410645'
+- cve_id: CVE-2024-47172
+  level: 2
+  techniques:
+  - empty_patch_request_authorization_bypass
+  - resource_enumeration_via_patch
+  - storage_association_hijacking
+  - membership_role_enumeration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T00:00:23.382332'

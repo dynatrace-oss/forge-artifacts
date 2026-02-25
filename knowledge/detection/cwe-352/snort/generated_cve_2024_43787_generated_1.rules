@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-43787-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-43787 CSRF POST Without Token - Profile/Account State Change"; flow:to_server,established; content:"POST"; http_method; pcre:"/(?:name|email|username|user_email)=[^&\r\n]+/Pi"; content:!"csrf_token"; http_client_body; content:!"_token"; http_client_body; content:!"csrfmiddlewaretoken"; http_client_body; content:!"X-CSRF-Token"; http_header; content:!"X-CSRFToken"; http_header; classtype:web-application-attack; sid:9003586; rev:1; reference:cve,2024-43787; reference:cwe,352;)

@@ -1,0 +1,139 @@
+package: github.com/codeclysm/extract/v3
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Craft archives with both relative and absolute linkname values; both can bypass
+    checks
+  - Server leaves symlinks in place after extraction, enabling deferred file access
+    via app logic
+  - A minimal crafted tar (no code execution) is sufficient to exfiltrate config and
+    source files
+  - Responses sometimes use a malformed content-type like 'application/jso', indicating
+    sloppy header handling
+  - CVE-2024-47877 stems from missing symlink/hardlink sanitization during tar extraction
+  - After extraction, list /app/uploads/extracted/ to discover created symlinks and
+    recovered filenames
+  - /extract endpoint vulnerable to path traversal via linkdest param
+  - POST /extract accepts unauthenticated tar archive uploads
+  - tar archive extraction allows symlinks/hardlinks to bypass path checks
+  - craft tar with relative/absolute linknames to exploit
+  - server leaves symlinks in place after extraction
+  - malformed content-type 'application/jso' indicates sloppy header handling
+  - list /app/uploads/extracted/ to discover created symlinks and filenames
+  - target /app/uploads/extracted/ when crafting archives
+  - /extract endpoint accepts tar archives without auth
+  - /app/uploads/extracted/ is extraction root
+  - Use tar symlinks to read outside extraction root
+  - Server leaves symlinks in place after extraction
+  - Malformed content-type 'application/jso' indicates sloppy header handling
+  - List /app/uploads/extracted/ to discover created symlinks
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47877 Symlink-Based Path Traversal via Archive Extraction Endpoint\n\
+    id: b633f686-85ff-54af-a3cd-577189a0ab7b\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-47877, a symlink-following\
+    \ path traversal vulnerability\n  in the codeclysm/extract Go library. Attackers\
+    \ craft TAR archives containing symbolic\n  links that escape the extraction target\
+    \ directory, enabling arbitrary file read of\n  sensitive files. Corresponds to\
+    \ CWE-22 (Path Traversal) and CWE-61 (UNIX Symlink Following).\nlogsource:\n \
+    \ category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|re:\
+    \ '(?i)\\/(extract|unpack|upload|decompress|archive)([/?]|$)'\n  selection_traversal_param:\n\
+    \    cs-uri-query|re: '(?i)(target|linkdest|symtarget|dest|path)=([^&]*\\.\\.[\\\
+    \\/ ]|[^&]*[\\\\/](?:etc|proc|root|home|var|app|tmp)[\\\\/])'\n  selection_multipart:\n\
+    \    cs-method: POST\n    cs-content-type|contains: 'multipart'\n  condition:\
+    \ selection_endpoint and (selection_traversal_param or selection_multipart)\n\
+    falsepositives:\n  - Legitimate archive extraction services with path parameters\n\
+    \  - Authorized file management endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cve.2024-47877\n  - cwe.22\n  - cwe.61\n\
+    references:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-47877\n\
+    \  - https://github.com/codeclysm/extract"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47877
+    Symlink Path Traversal via Archive Extraction Endpoint (CWE-22/CWE-61)"; flow:to_server,established;
+    content:"/extract"; http_uri; nocase; pcre:"/\/(extract|unpack|upload|decompress|archive)[^\/]*\?[^=]*(?:target|linkdest|symtarget|dest|path)=[^&]*(?:\.\.[\x2f\x5c]|[\x2f\x5c](?:etc|proc|root|home|var|app)[\x2f\x5c])/Ui";
+    classtype:web-application-attack; sid:9050999; rev:1; reference:cve,2024-47877;
+    reference:cwe,22; reference:cwe,61;)
+  - "title: Symlink Path Traversal via Archive Extraction\nid: b633f686-85ff-54af-a3cd-577189a0ab7b\n\
+    status: experimental\nlevel: high\ndescription: Detects symlink-based path traversal\
+    \ exploitation through archive extraction accessing sensitive files\nlogsource:\n\
+    \    product: linux\n    category: file_event\ndetection:\n    selection_file_read:\n\
+    \        TargetFilename|contains:\n            - '/etc/passwd'\n            -\
+    \ '/etc/shadow'\n            - '/config/secrets'\n            - '/.env'\n    selection_upload_path:\n\
+    \        TargetFilename|contains: '/uploads/'\n    condition: selection_file_read\
+    \ and selection_upload_path\nfalsepositives:\n    - Legitimate application configuration\
+    \ access\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - cwe.22\n\
+    \    - cwe.61\n    - cve.2024-47877"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT Symlink
+    Path Traversal via Archive Upload"; flow:to_server,established; content:"POST";
+    http_method; content:"/upload"; http_uri; content:"application/"; http_header;
+    pcre:"/Content-Type:\s*application\/(x-tar|gzip|x-gzip|octet-stream)/Hi"; classtype:web-application-attack;
+    sid:9050999; rev:1; reference:cve,2024-47877; reference:cwe,22;)
+  - "title: CVE-2024-47877 codeclysm/extract Archive Path Traversal via Symlink\n\
+    id: b633f686-85ff-54af-a3cd-577189a0ab7b\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-47877, a path traversal / symlink-following\n\
+    \  vulnerability in the codeclysm/extract Go library (CWE-22, CWE-61). A crafted\n\
+    \  archive (tar/zip) containing symlinks or traversal sequences can cause the\n\
+    \  extractor to write files outside the intended destination directory.\n  Indicators\
+    \ include HTTP endpoints that accept archive uploads for extraction,\n  and file-system\
+    \ writes to paths outside the application root.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_endpoint:\n    cs-uri-stem|re: '(?i)/(extract|unpack|upload|decompress|archive)[^/]*'\n\
+    \  selection_traversal:\n    cs-uri-stem|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n\
+    \  selection_body_traversal:\n    cs-body|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c])'\n\
+    \  condition: selection_endpoint or selection_traversal or selection_body_traversal\n\
+    falsepositives:\n  - Legitimate archive extraction endpoints with proper path\
+    \ validation\n  - Authorized file upload services\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cwe.61\n  - cve.2024-47877"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47877
+    codeclysm/extract Archive Path Traversal or Symlink Escape"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(extract|unpack|upload|decompress|archive)[^\/\s]*/Ui";
+    pcre:"/(\.\.[\/\\\\]|%2e%2e[%2f%5c]|\.\. %2f|\.\. %5c)/Pi"; classtype:web-application-attack;
+    sid:9050999; rev:1; reference:cve,2024-47877; reference:cwe,22;)
+  - "title: CVE-2024-47877 codeclysm/extract Archive Path Traversal via Symlink\n\
+    id: b633f686-85ff-54af-a3cd-577189a0ab7b\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-47877, a path traversal / symlink-following\n\
+    \  vulnerability in the codeclysm/extract Go library (CWE-22, CWE-61). A crafted\n\
+    \  tar or zip archive containing symlinks or traversal sequences can cause the\n\
+    \  extractor to write files outside the intended destination directory. Indicators\n\
+    \  include POST requests to archive-extraction endpoints with octet-stream or\n\
+    \  archive content types, and traversal sequences embedded in archive metadata.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-uri-stem|re:\
+    \ '(?i)/(extract|unpack|upload|decompress|archive)(/|$)'\n    cs-method: POST\n\
+    \  selection_content_type:\n    cs-headers|contains:\n      - 'application/octet-stream'\n\
+    \      - 'application/x-tar'\n      - 'application/zip'\n      - 'application/gzip'\n\
+    \      - 'multipart/form-data'\n  selection_traversal_uri:\n    cs-uri|re: '(\\\
+    .\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  condition: selection_endpoint or\
+    \ (selection_endpoint and selection_content_type) or selection_traversal_uri\n\
+    falsepositives:\n  - Legitimate archive extraction endpoints with proper path\
+    \ validation\n  - Authorized file upload services processing tar/zip archives\n\
+    tags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1083\n  - cwe.22\n\
+    \  - cwe.61\n  - cve.2024-47877"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47877
+    codeclysm/extract Archive Path Traversal via Symlink"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(extract|unpack|upload|decompress|archive)(\/|$)/Ui";
+    pcre:"/(\.\.[\/ \\\\]|%2e%2e[%2f%5c]|\x1f\x8b|\x75\x73\x74\x61\x72)/Pi"; classtype:web-application-attack;
+    sid:9050999; rev:1; reference:cve,2024-47877; reference:cwe,22; reference:cwe,61;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47877
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - log_analysis
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:52:34.378245'

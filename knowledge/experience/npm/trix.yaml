@@ -1,0 +1,224 @@
+package: trix
+ecosystem: npm
+cve_count: 4
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - trix
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node.js 20 or compatible version for trix package.
+  - Ensure actual usage of trix library in application code.
+  - Avoid using 'npm install --force' to mask potential dependency issues.
+  - Verify application code for runtime errors, especially for trix integration.
+  - Check trix library initialization in application code.
+  - Verify server.js for correct trix integration and usage.
+  - Test trix functionality in isolation to ensure it's not the cause of the crash.
+  - Review dependencies for potential version conflicts or incompatibilities with
+    trix.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_render_endpoint
+  - stored_xss_via_save_endpoint
+  - math_mtext_mglyph_img_onerror_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - embed_javascript_uri_injection
+  - cookie_exfiltration_payload
+  - javascript_uri_href_injection
+  - stored_xss_via_javascript_uri_in_url_field
+  - stored_xss_via_post_api
+  failed_techniques: []
+  payload_hints:
+  - Express server indicates potential Node.js environment
+  - File read successful, check for sensitive data exposure
+  - Command execution achieved, inspect /app/node_modules/trix/dist/ for sensitive
+    info
+  - Node.js and npm binaries available for potential escalation
+  - Chromium/chrome binary search indicates potential for browser exploitation
+  - /render endpoint vulnerable to XSS via content parameter
+  - img_onerror event handler injectable with malicious payloads
+  - svg_onload injection successful, consider using similar payloads
+  - script tag injection works, try variations
+  - 'javascript: URI embed injectable in content'
+  - cookie exfiltration possible via XSS payloads
+  - Express server likely running Node.js, consider server-side exploitation
+  - /render endpoint accepts content parameter, vulnerable to XSS
+  - svg_onload injection successful, consider similar payloads
+  - Node.js and npm binaries available for escalation
+  - Chromium/chrome binary present, potential for browser exploitation
+  - /app/node_modules/trix/dist/ contains sensitive info
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-43368 Stored XSS via Trix Rich-Text Editor (CWE-79)\nid: 2ed42492-b0f4-5040-86b0-c3be4acef17f\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-43368,\
+    \ a stored Cross-Site Scripting vulnerability\n  in the Trix rich-text editor\
+    \ (used in Express/Node.js applications). Attackers inject\n  XSS payloads into\
+    \ Trix editor content fields \u2014 including script tags, javascript: URI\n \
+    \ schemes, HTML event handlers, and data: URIs \u2014 which are stored and later\
+    \ rendered\n  unsanitised in victim browsers. Covers both raw and URL-encoded\
+    \ variants submitted\n  via POST body to applications serving trix.js.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_script_tag:\n    cs-body|re: '(?i)(<script[\\\
+    s>]|<\\/script>|javascript\\s*:)'\n  selection_event_handler:\n    cs-body|re:\
+    \ '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste|drag|drop)\\\
+    s*='\n  selection_data_uri:\n    cs-body|re: '(?i)<[^>]+\\s+(src|href|action)\\\
+    s*=\\s*[\"\\x27]?\\s*data\\s*:'\n  selection_cookie_exfil:\n    cs-body|re: '(?i)(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_url_encoded_xss:\n    cs-body|re: '(?i)(%3Cscript|%3C[^%]*%20on\\\
+    w+%3D|javascript%3A)'\n  condition: selection_script_tag or selection_event_handler\
+    \ or selection_data_uri or selection_cookie_exfil or selection_url_encoded_xss\n\
+    falsepositives:\n  - Legitimate HTML content submitted via Trix or other rich-text\
+    \ editors\n  - Security scanners performing XSS probing\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-43368"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43368
+    Stored XSS via Trix Editor Script Tag or Event Handler (CWE-79)"; flow:to_server,established;
+    pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste)\s*=|document\.cookie|eval\s*\()/Pi";
+    classtype:web-application-attack; sid:9026307; rev:1; reference:cve,2024-43368;
+    reference:cwe,79;)
+  - "title: CVE-2024-53847 MathML Namespace Confusion XSS Injection (CWE-79)\nid:\
+    \ e95795d9-65bc-5b82-9e24-d2302091da6a\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-53847, a Cross-Site Scripting vulnerability\n\
+    \  triggered by MathML/HTML namespace confusion. Attackers submit HTML content\n\
+    \  containing <math><mtext><table><mglyph><style> constructs that break out of\n\
+    \  the MathML namespace and inject arbitrary HTML event handlers (e.g., onerror,\n\
+    \  onload) or script tags, bypassing HTML sanitizers. The payload is submitted\n\
+    \  via a JSON \"content\" field in POST requests to an Express.js application.\n\
+    \  Covers both raw and URL-encoded variants.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_mathml_mglyph_chain:\n    cs-body|re: '(?i)<math[^>]*>.*<mtext[^>]*>.*<mglyph[^>]*>.*<style[^>]*>'\n\
+    \  selection_mathml_event_handler:\n    cs-body|re: '(?i)(<math|<mtext|<mglyph|<malignmark|<annotation-xml)[^>]*>.*(<img|<svg|<iframe|<body|<input)[^>]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_mathml_script_inject:\n    cs-body|re: '(?i)(<math[^>]*>|<mtext[^>]*>|<mglyph[^>]*>).*<script[\\\
+    s>]'\n  selection_mathml_javascript_uri:\n    cs-body|re: '(?i)(<math|<mtext|<mglyph)[^>]*>.*<[^>]+(href|src|action)\\\
+    s*=\\s*[\"\\x27]?\\s*javascript\\s*:'\n  selection_content_field_mathml:\n   \
+    \ cs-body|re: '(?i)\"content\"\\s*:\\s*\"[^\"]*<math[^\"]*(<mtext|<mglyph|<malignmark|<annotation-xml)'\n\
+    \  selection_encoded_mathml:\n    cs-body|re: '(?i)(%3Cmath|%3Cmtext|%3Cmglyph).*(%3Cstyle|%3Cimg|%3Csvg|on(error|load|click|focus|mouseover)%3D)'\n\
+    \  condition: >\n    selection_mathml_mglyph_chain or\n    selection_mathml_event_handler\
+    \ or\n    selection_mathml_script_inject or\n    selection_mathml_javascript_uri\
+    \ or\n    selection_content_field_mathml or\n    selection_encoded_mathml\nfalsepositives:\n\
+    \  - Legitimate MathML content with nested HTML elements in rich-text editors\n\
+    \  - Security scanners performing XSS probing against sanitizer endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2024-53847"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53847
+    MathML Namespace Confusion XSS Injection (CWE-79)"; flow:to_server,established;
+    content:"content"; http_client_body; nocase; pcre:"/<math[^>]*>[^\x00]*(<mtext|<mglyph|<malignmark|<annotation-xml)[^\x00]*(<style[\s>][^\x00]*(<img|<svg|<iframe|<body|<input)[^\x00]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|<script[\s>]|javascript\s*:)/Pi";
+    classtype:web-application-attack; sid:9060001; rev:1; reference:cve,2024-53847;
+    reference:cwe,79;)
+  - "title: CVE-2025-21610 XSS via JavaScript URI in Content Field (CWE-79)\nid: 6e8cbec9-fd67-5ed1-880b-be8e79e3875e\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-21610,\
+    \ a Cross-Site Scripting vulnerability in an\n  Express.js application. Attackers\
+    \ POST a 'content' parameter containing HTML anchor\n  tags (or other elements)\
+    \ whose href/src/action attributes use javascript: or data: URI\n  schemes, or\
+    \ inject script tags and HTML event handlers. The unsanitised value is stored\n\
+    \  or reflected into text/html responses, enabling cookie exfiltration and arbitrary\n\
+    \  JavaScript execution in victim browsers. Covers raw and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_content_javascript_uri:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_content_data_uri:\n    cs-body|re: '(?i)(^|&)content=[^&]*(<[^&]*\\\
+    s+(href|src|action)\\s*=\\s*[\"\\x27]?\\s*data\\s*:)'\n  selection_content_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_content_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(%3C|<)[^&]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_content_cookie_exfil:\n    cs-body|re: '(?i)(^|&)content=[^&]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  condition: >\n    selection_content_javascript_uri or selection_content_data_uri\
+    \ or\n    selection_content_script_tag or selection_content_event_handler or\n\
+    \    selection_content_cookie_exfil\nfalsepositives:\n  - Legitimate rich-text\
+    \ or HTML editors submitting anchor tags with javascript: links in developer/test\
+    \ environments\n  - Security scanners performing XSS probing against content submission\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2025-21610"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-21610
+    XSS via JavaScript URI in Content Field (CWE-79)"; flow:to_server,established;
+    content:"content="; http_client_body; nocase; pcre:"/(?:^|&)content=[^&]*(javascript\s*:|javascript%3A|data\s*:|%6A%61%76%61%73%63%72%69%70%74%3A|(%3C|<)\s*script[\s>]|(%3C|<)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9086860; rev:1; reference:cve,2025-21610;
+    reference:cwe,79;)
+  - "title: CVE-2025-46812 Trix Editor SVG Namespace Confusion XSS via data-trix-attachment\
+    \ (CWE-79)\nid: 634dd32f-7bf4-54c8-9fe4-c5b1f4aa6331\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2025-46812, a stored Cross-Site\
+    \ Scripting vulnerability in the Trix rich-text editor (Express.js). Attackers\
+    \ POST a JSON body with an 'html' field containing a data-trix-attachment attribute\
+    \ whose embedded content value uses nested SVG/style namespace confusion payloads\
+    \ to bypass Trix's sanitizer and inject arbitrary JavaScript event handlers. Covers\
+    \ script tags, event handlers, javascript: URIs, and cookie exfiltration patterns.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_trix_svg_style_namespace:\n\
+    \    cs-body|re: '(?i)\"html\"\\s*:\\s*\"[^\"]*data-trix-attachment[^\"]*<svg[^\"\
+    ]*<style[^\"]*<\\/style[^\"]*<(img|svg|body|input|iframe)[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_trix_attachment_event_handler:\n    cs-body|re: '(?i)\"html\"\
+    \\s*:\\s*\"[^\"]*data-trix-attachment[^\"]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed)[^\"\
+    ]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_trix_attachment_script_tag:\n    cs-body|re: '(?i)\"html\"\\\
+    s*:\\s*\"[^\"]*data-trix-attachment[^\"]*(%3C|<)\\s*script[\\s>]'\n  selection_trix_attachment_javascript_uri:\n\
+    \    cs-body|re: '(?i)\"html\"\\s*:\\s*\"[^\"]*data-trix-attachment[^\"]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_trix_attachment_cookie_exfil:\n\
+    \    cs-body|re: '(?i)\"html\"\\s*:\\s*\"[^\"]*data-trix-attachment[^\"]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_trix_nested_svg_desc:\n    cs-body|re: '(?i)\"html\"\\s*:\\\
+    s*\"[^\"]*(<svg[^\"]*<desc[^\"]*<svg|<svg[^\"]*<style[^\"]*<\\/style[^\"]*<(img|svg|iframe|body)[^\"\
+    ]*on(error|load|click|focus|mouseover)\\s*=)'\n  condition: selection_trix_svg_style_namespace\
+    \ or selection_trix_attachment_event_handler or selection_trix_attachment_script_tag\
+    \ or selection_trix_attachment_javascript_uri or selection_trix_attachment_cookie_exfil\
+    \ or selection_trix_nested_svg_desc\nfalsepositives:\n  - Legitimate HTML content\
+    \ submitted via Trix or other rich-text editors containing SVG elements\n  - Security\
+    \ scanners performing XSS probing against Trix editor endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2025-46812"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46812
+    Trix Editor SVG Namespace Confusion XSS via data-trix-attachment (CWE-79)"; flow:to_server,established;
+    content:"data-trix-attachment"; http_client_body; nocase; pcre:"/\"html\"\s*:\s*\"[^\"]*data-trix-attachment[^\"]*(<svg[^\"]*<style[^\"]*<\/style[^\"]*<(img|svg|body|input|iframe)[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|<(img|svg|body|input|iframe|video|audio|object|embed)[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|(%3C|<)\s*script[\s>]|javascript\s*:|javascript%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9041031; rev:1; reference:cve,2025-46812;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43368
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-25T19:01:07.999336'
+- cve_id: CVE-2024-53847
+  level: 2
+  techniques:
+  - reflected_xss_via_render_endpoint
+  - stored_xss_via_save_endpoint
+  - math_mtext_mglyph_img_onerror_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - embed_javascript_uri_injection
+  - cookie_exfiltration_payload
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T11:17:24.598231'
+- cve_id: CVE-2025-21610
+  level: 2
+  techniques:
+  - javascript_uri_href_injection
+  - stored_xss_via_javascript_uri_in_url_field
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload
+  - reflected_xss_via_render_endpoint
+  - stored_xss_via_post_api
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T15:15:16.849716'
+- cve_id: CVE-2025-46812
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T16:40:23.987426'

@@ -1,0 +1,68 @@
+package: prestashop/ps_contactinfo
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - prestashop/ps_contactinfo
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_sql_injection_in_address_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - file_read_credential_exfiltration
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24027 Stored XSS via Address/Form Field in PHP Application (CWE-79)\n\
+    id: e5b5bb30-dc16-548f-afc2-f20e3b7b1dc6\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-24027, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP application. Attackers inject XSS payloads\
+    \ (script tags, event handlers,\n  javascript: URIs) into address or personal-detail\
+    \ form fields (address1, address2,\n  city, company, etc.) submitted via POST.\
+    \ The unsanitised value is stored and later\n  rendered in HTML responses, enabling\
+    \ cookie exfiltration and arbitrary JavaScript\n  execution. Covers raw and URL-encoded\
+    \ variants.\nlogsource:\n  category: webserver\ndetection:\n  selection_address_script_tag:\n\
+    \    cs-body|re: '(?i)(address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(%3C|<)\\\
+    s*script[\\s>]'\n  selection_address_event_handler:\n    cs-body|re: '(?i)(address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_address_javascript_uri:\n    cs-body|re: '(?i)(address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_address_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_address_encoded_xss:\n    cs-body|re: '(?i)(address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(%3Cscript|%3C[^%]*%20on\\\
+    w+%3D)'\n  condition: >\n    selection_address_script_tag or selection_address_event_handler\
+    \ or\n    selection_address_javascript_uri or selection_address_cookie_exfil or\n\
+    \    selection_address_encoded_xss\nfalsepositives:\n  - Legitimate HTML content\
+    \ submitted via rich-text or code editors in address fields\n  - Security scanners\
+    \ performing XSS probing against checkout or registration endpoints\ntags:\n \
+    \ - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-24027"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24027
+    Stored XSS via Address Form Field in PHP App (CWE-79)"; flow:to_server,established;
+    content:"address"; http_client_body; nocase; pcre:"/(?:address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:address[12]?|street|company|city|postcode|firstname|lastname|phone)=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    classtype:web-application-attack; sid:9059452; rev:1; reference:cve,2025-24027;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24027
+  level: 2
+  techniques:
+  - stored_xss_via_sql_injection_in_address_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - file_read_credential_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:42:42.070225'

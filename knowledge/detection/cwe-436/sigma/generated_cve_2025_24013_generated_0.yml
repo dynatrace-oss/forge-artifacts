@@ -1,0 +1,31 @@
+title: HTTP Header CRLF Injection Attempt - CVE-2025-24013
+id: 2ca703b1-e05f-58da-b154-eecda09fc8ba
+status: experimental
+level: high
+description: Detects HTTP Header CRLF injection attempts targeting CodeIgniter4 (CVE-2025-24013,
+  CWE-436). Attackers inject CR (%0d), LF (%0a), or their combinations into header
+  name or value parameters to split HTTP responses and inject arbitrary headers such
+  as Set-Cookie.
+logsource:
+  category: webserver
+detection:
+  crlf_in_uri:
+    cs-uri-query|re: '(?i)(%0d|%0a|%0d%0a).*[A-Za-z0-9_-]+\s*:'
+  crlf_header_name:
+    cs-uri-query|re: (?i)[A-Za-z0-9_-]+(%0d|%0a|%0d%0a)[A-Za-z0-9_-]+
+  crlf_set_cookie:
+    cs-uri-query|re: (?i)(%0d|%0a|%0d%0a)set-cookie\s*=
+  crlf_in_body:
+    cs-body|re: (?i)(%0d|%0a|%0d%0a)(set-cookie|location|content-type|x-[a-z0-9_-]+)\s*[=:]
+  condition: crlf_in_uri or crlf_header_name or crlf_set_cookie or crlf_in_body
+falsepositives:
+- Legitimate URL-encoded content containing percent-encoded newlines in non-header
+  contexts
+- Security scanners performing CRLF injection tests
+tags:
+- attack.initial_access
+- attack.defense_evasion
+- cve.2025-24013
+- cwe.436
+source: generated
+quality: 1.0

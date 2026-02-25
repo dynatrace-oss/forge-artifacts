@@ -1,0 +1,103 @@
+package: aiohttp
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - aiohttp
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - symlink_path_traversal
+  - compressed_variant_symlink_following
+  - http_probing
+  - exploit_script
+  - file_read
+  - matchinfoerror_cache_pollution
+  - unbounded_lru_cache_exhaustion
+  - wrong_method_flood_via_trigger_leak_endpoint
+  - memory_exhaustion_dos
+  failed_techniques: []
+  payload_hints:
+  - Error -3 while decompressing data indicates potential compressed file handling
+    issue
+  - application/jso content-type suggests non-standard JSON handling
+  - Chunked transfer encoding used in some responses
+  - Repeated GET requests with non-standard 'application/jso' content-type returned
+    HTTP 200
+  - Exploit scripts timed out, indicating potential for resource exhaustion or DoS
+  - Successful execution of 'ps aux' and 'dmesg' commands suggests potential for command
+    injection or process info disclosure
+  - curl command to /health endpoint succeeded, indicating a potential monitoring
+    or status endpoint
+detection:
+  effective_rule_patterns:
+  - "title: Symlink Following File Disclosure via aiohttp Static File Serving (CVE-2024-42367)\n\
+    id: 188d41d2-9929-55be-92fe-2f692855bcfd\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of symlink-following vulnerabilities in aiohttp\
+    \ static file serving (CVE-2024-42367). Attackers enumerate directory listings\
+    \ to identify symlinked files, then request those files to read arbitrary content\
+    \ outside the static root.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    listing_recon:\n        cs-uri-stem|endswith:\n            - '/'\n      \
+    \      - '/files'\n            - '/list'\n        cs-method: 'GET'\n    symlink_fetch:\n\
+    \        cs-uri-stem|re: '\\.(gz|tar|zip|bz2|ini|conf|cfg|env|key|pem|crt|log|bak|sql)$'\n\
+    \        cs-method: 'GET'\n        sc-status:\n            - 200\n           \
+    \ - 206\n    symlink_octet:\n        sc-content-type|contains: 'application/octet-stream'\n\
+    \        cs-method: 'GET'\n    condition: listing_recon or symlink_fetch or symlink_octet\n\
+    falsepositives:\n    - Legitimate file downloads of compressed or configuration\
+    \ files\n    - Normal static asset serving\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1083\n    - attack.t1005\n    - cve.2024-42367\n    - cwe.61"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42367
+    aiohttp Symlink File Disclosure - Sensitive File Fetch via Symlink"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\.(gz|tar|bz2|ini|conf|cfg|env|key|pem|crt|log|bak|sql)(\?|$)/Ui";
+    content:"application/octet-stream"; http_header; classtype:web-application-attack;
+    sid:9038413; rev:1;)
+  - "title: CVE-2024-52303 aiohttp Unbounded Cache Memory Exhaustion\nid: 42ea9433-f457-5b3b-831e-06ee1e14673c\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-52303,\
+    \ an aiohttp memory leak vulnerability where\n  repeated requests with unsupported\
+    \ HTTP methods (triggering 405 responses) cause an\n  unbounded internal LRU cache\
+    \ (maxsize=null) to grow indefinitely, exhausting server\n  memory. Attackers\
+    \ send high volumes of unique requests to drive cache growth toward\n  resource\
+    \ exhaustion and denial of service.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_method:\n    cs-method|contains:\n      - 'PATCH'\n      - 'PUT'\n\
+    \      - 'DELETE'\n      - 'OPTIONS'\n      - 'TRACE'\n      - 'CONNECT'\n   \
+    \   - 'PROPFIND'\n      - 'MKCOL'\n  selection_response:\n    sc-status: 405\n\
+    \  selection_server:\n    cs-version|contains: 'aiohttp'\n  condition: (selection_method\
+    \ and selection_response) or (selection_server and selection_response)\nfalsepositives:\n\
+    \  - Legitimate clients sending unsupported HTTP methods to aiohttp services\n\
+    \  - API explorers or scanners performing method enumeration\ntags:\n  - attack.impact\n\
+    \  - attack.t1499\n  - cve.2024-52303\n  - cwe.772\nreferences:\n  - https://github.com/aio-libs/aiohttp/security/advisories"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52303 aiohttp
+    Unbounded Cache Exhaustion - Repeated Unsupported Method Flood"; flow:to_server,established;
+    pcre:"/^(PATCH|TRACE|CONNECT|PROPFIND|MKCOL|SEARCH|LOCK|UNLOCK|COPY|MOVE)\s+\/[^\s]*\s+HTTP\/[12]/";
+    detection_filter:track by_src, count 100, seconds 10; classtype:attempted-dos;
+    sid:9010376; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-42367
+  level: 2
+  techniques:
+  - symlink_path_traversal
+  - compressed_variant_symlink_following
+  - http_probing
+  - exploit_script
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T18:26:03.582438'
+- cve_id: CVE-2024-52303
+  level: 2
+  techniques:
+  - matchinfoerror_cache_pollution
+  - unbounded_lru_cache_exhaustion
+  - wrong_method_flood_via_trigger_leak_endpoint
+  - memory_exhaustion_dos
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T09:00:23.580687'

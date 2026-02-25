@@ -1,0 +1,74 @@
+package: pxlrbt/filament-excel
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - pxlrbt/filament-excel
+  env_requirements: []
+  dockerfile_notes:
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf tty issues
+  - Use php:8.2-cli as base image for filament-excel
+  - Install unzip and curl for dependencies with apt-get
+  - Create required directories and config files before copying app code
+  - Avoid sensitive data in Dockerfile; use env vars or secrets management
+  - Use non-root user for production; current Dockerfile uses root implicitly
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_filament_excel_download_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - raw_http_request_to_bypass_url_normalization
+  - url_encoded_directory_traversal
+  failed_techniques: []
+  payload_hints:
+  - filament_excel_download_endpoint is vulnerable to path traversal
+  - Server responds differently to raw HTTP requests
+  - URL encoding can bypass URL normalization
+  - Sensitive files can be accessed via traversal
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-42485 Filament Excel Path Traversal Arbitrary File Read\nid:\
+    \ 2b378981-34ca-528e-bc26-b2f78fa0a803\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-42485, a path traversal vulnerability\
+    \ in the\n  Filament Excel PHP plugin. Attackers issue GET requests containing\
+    \ dot-dot traversal\n  sequences or encoded variants via the /filament-excel/\
+    \ endpoint to read arbitrary\n  files (e.g. /etc/passwd, /etc/shadow, application\
+    \ secrets). Successful exploitation\n  returns HTTP 200 with content-type application/octet-stream\
+    \ and a content-disposition\n  attachment header containing the target filename.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint_traversal:\n\
+    \    cs-uri|contains: '/filament-excel/'\n    cs-uri|re: '(?i)/filament-excel/.*(\\\
+    .\\.[/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_target:\n    cs-uri|re:\
+    \ '(?i)/filament-excel/.*(\\.\\.[/\\\\]|%2e%2e[%2f%5c]|%252e%252e).*(etc/passwd|etc/shadow|etc/hosts|proc/self|\\\
+    .env|config/|secrets\\.|\\..ini|\\.cfg|\\.pem|\\.key|wp-config)'\n  selection_octet_stream_response:\n\
+    \    sc-status: 200\n    sc-content-type|contains: 'application/octet-stream'\n\
+    \    sc-headers|contains: 'content-disposition: attachment'\n    cs-uri|contains:\
+    \ '/filament-excel/'\n  condition: selection_endpoint_traversal or selection_sensitive_target\
+    \ or selection_octet_stream_response\nfalsepositives:\n  - Legitimate Filament\
+    \ Excel file exports returning octet-stream content\n  - Authorized file download\
+    \ endpoints within the filament-excel plugin\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2024-42485"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42485
+    Filament Excel Path Traversal Arbitrary File Read"; flow:to_server,established;
+    content:"/filament-excel/"; http_uri; pcre:"/\/filament-excel\/[^\s]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)/Ui";
+    classtype:web-application-attack; sid:9031051; rev:1; reference:cve,2024-42485;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-42485
+  level: 2
+  techniques:
+  - path_traversal_via_filament_excel_download_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - raw_http_request_to_bypass_url_normalization
+  - url_encoded_directory_traversal
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T18:42:22.465579'

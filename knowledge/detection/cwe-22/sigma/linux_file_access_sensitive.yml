@@ -1,0 +1,24 @@
+title: Path Traversal - Sensitive File Read
+id: forge-cwe22-host-001
+status: experimental
+level: high
+description: Detects reads of sensitive files that may indicate path traversal exploitation
+logsource:
+  product: linux
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+      - "/etc/passwd"
+      - "/etc/shadow"
+      - "/proc/self/"
+      - "/.env"
+      - "/wp-config.php"
+      - "/config/database.yml"
+  condition: selection
+falsepositives:
+  - System health monitoring
+tags:
+  - attack.discovery
+  - attack.t1083
+  - cwe.22

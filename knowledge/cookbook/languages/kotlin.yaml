@@ -1,0 +1,18 @@
+language: Kotlin
+cwe_category: ''
+tips:
+- id: auto-001
+  phase: generation
+  tip: Increase the Docker build timeout or optimize the Dockerfile to reduce build
+    time.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: Verify that the Dockerfile is correctly formatted and dependencies are properly
+    specified.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: Ensure that Kotlin compiler plugins are compatible with the Kotlin version
+    used in the project.
+  confirmed: 1

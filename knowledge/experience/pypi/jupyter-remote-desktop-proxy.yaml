@@ -1,0 +1,58 @@
+package: jupyter-remote-desktop-proxy
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - jupyter-remote-desktop-proxy
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential debug mode
+  - File read successful via read_file() function
+  - Exploit script executed successfully with specified timeout
+  - Environment variables exposed via /proc/self/environ
+  - Package source code accessible at /usr/local/lib/python3.11/site-packages/jupyter_remote_desktop_proxy/
+  - curl + python json parsing can be used to extract source code
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32428 jupyter-remote-desktop-proxy Exposed VNC Port Access\n\
+    id: fd8ce7bf-bb8f-5464-94e9-e307b446d27e\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-32428 in jupyter-remote-desktop-proxy\
+    \ v3.0.0, where TigerVNC is launched without -rfbport -1, exposing a TCP VNC listener\
+    \ (default port 5900+display) to the network. Attackers can connect directly to\
+    \ the VNC port and gain full desktop access without authentication. CWE-668: Exposure\
+    \ of Resource to Wrong Sphere.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_source_code_probe:\n    cs-method: GET\n    cs-uri-stem|contains:\n\
+    \      - '/source-code'\n      - '/setup_websockify'\n      - '/vnc-config'\n\
+    \  selection_jupyter_api:\n    cs-method: GET\n    cs-uri-stem|re: '(?i)/(api/|jupyter|desktop|proxy|websockify)'\n\
+    \    cs-uri-query|re: '(?i)(vnc|rfb|tigervnc|vncserver|rfbport)'\n  condition:\
+    \ selection_source_code_probe or selection_jupyter_api\nfalsepositives:\n  - Legitimate\
+    \ JupyterHub administrators inspecting source or VNC configuration\ntags:\n  -\
+    \ attack.initial_access\n  - attack.t1190\n  - attack.discovery\n  - cwe.668\n\
+    \  - cve.2025-32428"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET 5900:5910 (msg:"ET EXPLOIT CVE-2025-32428
+    Unauthenticated VNC Connection to Exposed jupyter-remote-desktop-proxy Port";
+    flow:to_server,established; content:"RFB "; depth:4; pcre:"/^RFB \d{3}\.\d{3}\x0a/";
+    classtype:attempted-admin; sid:9044321; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32428
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - source_code_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T11:27:06.898440'

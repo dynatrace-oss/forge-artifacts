@@ -1,0 +1,49 @@
+package: vllm
+ecosystem: pypi
+cve_count: 3
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nThe conflict is caused by:\n   \
+    \ The user requested torch==2.1.2\n    vllm 0.6.6."
+  - "MISSING VULNERABLE PACKAGE \u2014 'vllm' is not declared in requirements.txt\
+    \ or pyproject.toml. You MUST add it as a dependency and import/use it in your\
+    \ code. | build=False deploy=False health=False"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: numpy. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=Fals"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: pyzmq. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=Fals"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-24357
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T19:38:24.116250'
+- cve_id: CVE-2025-30202
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T14:06:13.239595'
+- cve_id: CVE-2025-32444
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T14:11:40.160735'

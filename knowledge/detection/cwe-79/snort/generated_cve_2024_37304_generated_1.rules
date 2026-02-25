@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-37304-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37304 XSS via JavaScript URI or Script Injection in Markdown Renderer (CWE-79)"; flow:to_server,established; content:"markdown="; http_client_body; nocase; pcre:"/markdown=[^&]*(%3C|<)\s*(javascript\s*:|script[\s>]|[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi"; classtype:web-application-attack; sid:9095378; rev:1; reference:cve,2024-37304; reference:cwe,79;)

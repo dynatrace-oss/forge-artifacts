@@ -1,0 +1,72 @@
+package: jupyter-server-proxy
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - jupyter-server-proxy
+  - tornado
+  env_requirements: []
+  dockerfile_notes:
+  - Unused dependencies in requirements.txt can cause security issues.
+  - jupyter-server-proxy is compatible with Python 3.11.
+  - Check for required environment variables for jupyter-server-proxy configuration.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_host_parameter
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload
+  - absolute_proxy_endpoint_xss
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential Python backend
+  - Proxy endpoint likely restricted, returns HTTP 403 for unauthorized GET
+  - Multiple script injection attempts suggest potential XSS vulnerability
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-35225 XSS via Improper Output Encoding (CWE-79/CWE-116)\nid:\
+    \ 1f592562-40b9-5970-a295-f99d86736b7d\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-35225, a reflected/stored Cross-Site Scripting\n\
+    \  vulnerability caused by improper output encoding (CWE-116) in a Python/Werkzeug\n\
+    \  application. Attackers inject XSS payloads via HTTP request fields (e.g., Host\n\
+    \  header or query parameters) that are reflected unsanitised into HTML responses.\n\
+    \  Patterns cover script tag injection, JavaScript URI schemes, and HTML event\n\
+    \  handler attributes (onerror, onload, onfocus, etc.).\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_script_tags:\n    cs-uri-query|re: '(?i)(<script[\\\
+    s>]|<\\/script>|javascript\\s*:)'\n  selection_event_handlers:\n    cs-uri-query|re:\
+    \ '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_script:\n    cs-body|re: '(?i)(<script[\\s>]|<\\/script>|javascript\\\
+    s*:)'\n  selection_body_event:\n    cs-body|re: '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_host_xss:\n    cs-host|re: '(?i)(<script[\\s>]|on(error|load|click|focus|mouseover)\\\
+    s*=|javascript\\s*:)'\n  condition: selection_script_tags or selection_event_handlers\
+    \ or selection_body_script or selection_body_event or selection_host_xss\nfalsepositives:\n\
+    \  - Legitimate HTML content submitted via rich-text or code editors\n  - Security\
+    \ scanners performing XSS probing\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cwe.116\n  - cve.2024-35225"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-35225
+    XSS Injection via Script Tag or Event Handler (CWE-79/CWE-116)"; flow:to_server,established;
+    pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9055753; rev:1; reference:cve,2024-35225;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-35225
+  level: 2
+  techniques:
+  - reflected_xss_via_host_parameter
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload
+  - absolute_proxy_endpoint_xss
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T09:07:12.329353'

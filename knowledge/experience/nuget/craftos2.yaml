@@ -1,0 +1,62 @@
+package: craftos2
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: gcc:12-bullseye
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_reserved_character_obfuscation
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - directory_listing_via_traversal
+  failed_techniques: []
+  payload_hints:
+  - Server closes connection after responding to GET requests
+  - HTTP 200 and 404 responses indicate resource existence differentiation
+  - Input validation can be bypassed using reserved character obfuscation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-43395 CraftOS-PC File Server Path Traversal via Obfuscated Dot-Dot\
+    \ Sequences\nid: 954a81a3-5ae2-5d63-959e-cc203e1367e9\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2024-43395, a path traversal\
+    \ vulnerability in the CraftOS-PC File Server v2.8.2. Attackers supply obfuscated\
+    \ dot-dot sequences (e.g. triple-dot, URL-encoded variants) in file path parameters\
+    \ to escape the computer_root directory and read arbitrary files such as config/secrets.ini\
+    \ or /etc/passwd.\nlogsource:\n  category: webserver\ndetection:\n  selection_traversal_uri:\n\
+    \    cs-uri|re: '(\\.\\.\\.|\\.\\.%2f|\\.\\.%5c|%2e%2e%2f|%2e%2e%5c|%252e%252e|\\\
+    .{3,}[/\\\\])'\n  selection_sensitive_target:\n    cs-uri|re: '(?i)(config[/\\\
+    \\]|secrets\\.(ini|cfg|env|json|yml)|\\.env[^a-z]|database\\.(yml|cfg)|settings\\\
+    .(py|cfg|ini)|passwd|shadow|proc[/\\\\]self)'\n  selection_craftos_response:\n\
+    \    sc-status: 200\n    sc-content-type|contains: 'application/json'\n    cs-uri|re:\
+    \ '(?i)(\\.{2,}[/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  condition: selection_traversal_uri\
+    \ or selection_sensitive_target or selection_craftos_response\nfalsepositives:\n\
+    \  - Legitimate file server requests using relative paths in controlled environments\n\
+    \  - Authorized administrative access to configuration files\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2024-43395"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43395
+    CraftOS-PC File Server Path Traversal via Obfuscated Dot-Dot"; flow:to_server,established;
+    pcre:"/(\.\.\.[/\\]|\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e|\.{3,})/Ui"; pcre:"/(config[\/\\]|secrets\.(ini|cfg|env|json|yml)|\.env|passwd|shadow|proc\/self|settings\.(py|cfg|ini)|database\.(yml|cfg))/Ui";
+    classtype:web-application-attack; sid:9011163; rev:1; reference:cve,2024-43395;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43395
+  level: 2
+  techniques:
+  - path_traversal_via_reserved_character_obfuscation
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - directory_listing_via_traversal
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:33:32.478569'

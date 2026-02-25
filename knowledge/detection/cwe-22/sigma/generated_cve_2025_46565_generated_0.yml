@@ -1,0 +1,33 @@
+title: CVE-2025-46565 Vite Dev Server Path Traversal via Dot-Segment Bypass
+id: 510b012a-dd2a-5441-9fab-7a3d0b409990
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-46565, a path traversal vulnerability
+  in the Vite development server (port 5173, Express-based). Attackers append dot-segments
+  (e.g. /.env/., /.env/.., /src/../.env) to sensitive filenames to bypass path normalization
+  and read arbitrary files such as .env secrets, application config, or source code.
+  The server is identified by the x-powered-by: Express header and server-timing header.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_dot_segment_bypass:
+    cs-uri|re: (?i)/[^/\s]*\.(env|ini|cfg|key|pem|json|yml|yaml|conf|config|toml|secret)[/\\]\.
+  selection_traversal_sensitive:
+    cs-uri|re: (?i)(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e).*(\.(env|ini|cfg|key|pem)|config|secret|passwd|shadow|credentials)
+  selection_vite_server:
+    cs-uri|re: (?i)/[^/\s]*(\.env|config/|secrets?|credentials?)[/\\]\.{1,2}$
+  condition: selection_dot_segment_bypass or selection_traversal_sensitive or selection_vite_server
+falsepositives:
+- Legitimate Vite dev server requests using relative path resolution in controlled
+  CI/CD environments
+- Authorized developer tooling accessing the Vite development server
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1083
+- cwe.22
+- cve.2025-46565
+source: generated
+quality: 1.0

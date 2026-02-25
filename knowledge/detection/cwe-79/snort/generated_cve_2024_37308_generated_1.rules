@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-37308-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37308 Stored XSS via Recipe Post Title Event Handler (CWE-79)"; flow:to_server,established; content:"_recipe_settings"; http_client_body; nocase; pcre:"/_recipe_settings\[[^\]]*post_title[^\]]*\]=[^&]*(%3C|<)[^>]*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|<\s*script[\s>])/Pi"; classtype:web-application-attack; sid:9039174; rev:1; reference:cve,2024-37308; reference:cwe,79;)

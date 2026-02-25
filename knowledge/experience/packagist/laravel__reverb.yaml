@@ -1,0 +1,74 @@
+package: laravel/reverb
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - laravel/reverb
+  - laravel/framework
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - unsigned_api_request_no_auth_signature
+  - fake_signature_bypass
+  - channel_enumeration_GET_channels
+  - connection_enumeration_GET_connections
+  - user_identity_exfiltration_GET_presence_channel_users
+  - arbitrary_event_injection_POST_events
+  - bulk_event_injection_POST_batch_events
+  - forced_user_disconnection_POST_terminate_connections
+  failed_techniques: []
+  payload_hints:
+  - Endpoints like /channels and /connections are enumerable via GET requests.
+  - Server responds with HTTP 200 to unsigned or malformed requests.
+  - POST /events and /terminate_connections are vulnerable to arbitrary event injection
+    and user disconnection.
+detection:
+  effective_rule_patterns:
+  - "title: Pusher API Signature Verification Bypass - CVE-2024-50347\nid: b887501b-906d-5946-89b8-393ce060fddb\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-50347,\
+    \ an improper signature verification (CWE-347)\n  vulnerability in Pusher-compatible\
+    \ HTTP API servers (e.g., laravel-reverb or similar PHP\n  implementations). An\
+    \ attacker can POST events to private or presence channels, trigger\n  batch event\
+    \ injection, or terminate user connections without providing a valid HMAC\n  signature.\
+    \ Indicators include POST requests to Pusher-style API event endpoints targeting\n\
+    \  private-* or presence-* channels, or batch event endpoints, without proper\
+    \ authentication.\nlogsource:\n  category: webserver\ndetection:\n  selection_pusher_event_post:\n\
+    \    cs-method: POST\n    cs-uri-stem|re: '(?i)/apps/[^/]+/events?'\n  selection_private_or_presence_channel:\n\
+    \    cs-body|re: '(?i)\"channel\"\\s*:\\s*\"(private-|presence-)'\n  selection_batch_events:\n\
+    \    cs-method: POST\n    cs-uri-stem|re: '(?i)/apps/[^/]+/batch_events'\n  selection_user_terminate:\n\
+    \    cs-method: POST\n    cs-uri-stem|re: '(?i)/apps/[^/]+/users/[^/]+/terminate_connections'\n\
+    \  condition: >\n    (selection_pusher_event_post and selection_private_or_presence_channel)\n\
+    \    or selection_batch_events\n    or selection_user_terminate\nfalsepositives:\n\
+    \  - Legitimate Pusher API calls with valid HMAC signatures from trusted backend\
+    \ services\n  - Internal microservices publishing to private channels with proper\
+    \ authentication\ntags:\n  - attack.initial_access\n  - attack.credential_access\n\
+    \  - attack.t1606\n  - cve.2024-50347\n  - cwe.347"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT Pusher API
+    Signature Bypass CVE-2024-50347 Private Channel Event Injection"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/apps\/[^\/]+\/events?\b/Ui"; content:"\"channel\"";
+    http_client_body; pcre:"/\"channel\"\s*:\s*\"(private-|presence-)/Pi"; classtype:web-application-attack;
+    sid:9035724; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-50347
+  level: 2
+  techniques:
+  - unsigned_api_request_no_auth_signature
+  - fake_signature_bypass
+  - channel_enumeration_GET_channels
+  - connection_enumeration_GET_connections
+  - user_identity_exfiltration_GET_presence_channel_users
+  - arbitrary_event_injection_POST_events
+  - bulk_event_injection_POST_batch_events
+  - forced_user_disconnection_POST_terminate_connections
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:06:23.003989'

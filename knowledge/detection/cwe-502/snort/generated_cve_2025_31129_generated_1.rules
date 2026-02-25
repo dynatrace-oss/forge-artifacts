@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31129-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31129 Jooby-pac4j SessionStoreImpl Java Deserialization RCE Attempt"; flow:to_server,established; content:"POST"; http_method; content:"/deserialize"; http_uri; pcre:"/b64~[A-Za-z0-9+\/]{20,}={0,2}/Pi"; classtype:web-application-attack; sid:9052403; rev:1; reference:cve,2025-31129; reference:cwe,502;)

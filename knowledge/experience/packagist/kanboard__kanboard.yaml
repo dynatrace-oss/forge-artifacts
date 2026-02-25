@@ -1,0 +1,105 @@
+package: kanboard/kanboard
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - kanboard/kanboard
+  env_requirements: []
+  dockerfile_notes:
+  - Use PHP 8.2 or compatible as the base image.
+  - Install sqlite3 and libsqlite3-dev for SQLite support.
+  - Enable PDO and PDO SQLite PHP extensions.
+  - Order Dockerfile instructions to leverage caching (e.g., install dependencies
+    before copying app code).
+  - Set COMPOSER_ALLOW_SUPERUSER=1 for composer install.
+  - Use --ignore-platform-reqs with composer install for Kanboard.
+  - Install unzip, curl, git for Kanboard dependencies.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - IDOR via POST body project_id manipulation in ProjectPermissionController::addUser()
+  - Project takeover by exploiting split authorization check (URL vs POST body)
+  - Sequential project ID enumeration to gain access to all projects
+  - Adding arbitrary users to restricted projects as Project Manager
+  - Expired session token reuse (CWE-613)
+  - Force-expire session via /session/expire endpoint
+  - Reuse expired PHPSESSID cookie to access /profile
+  - Data exfiltration of user credentials (username, email, user_id) for all 3 accounts
+  failed_techniques: []
+  payload_hints:
+  - Watch for IDOR in API endpoints handling project IDs
+  - Discrepancies between URL and POST body auth checks can lead to project takeover
+  - Sequential IDs can be enumerated for unauthorized project access
+  - Project Manager role can be abused to add arbitrary users to projects
+  - Validate project_id in POST requests to prevent unauthorized project modifications
+  - /session/expire endpoint allows force-expiring user sessions
+  - /profile is accessible with expired PHPSESSID cookie
+  - Expired PHPSESSID cookie can be reused for authenticated endpoints
+  - User credentials (username, email, user_id) can be exfiltrated via session data
+  - Session data stored in /app/data/sessions.db is not properly invalidated
+detection:
+  effective_rule_patterns:
+  - "title: Unauthorized Role Assignment via IDOR - CVE-2024-36399\nid: b44fab59-972b-5e12-bc99-cfb1cfe21233\n\
+    status: experimental\nlevel: high\ndescription: Detects unauthorized role assignment\
+    \ attempts exploiting improper access control (CWE-284/285/639). An attacker with\
+    \ low-privilege access manipulates user_id and role parameters to escalate privileges\
+    \ or assign roles to arbitrary users within a project management context.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_role_assignment:\n       \
+    \ cs-method: POST\n        cs-uri|re: '(?i)/(project|member|team|user|role|assign|permission)s?(/[^/]+)?'\n\
+    \        cs-body|re: '(?i)(role|permission)\\s*=\\s*(admin|manager|owner|project-manager|moderator|superuser)'\n\
+    \    selection_idor_pattern:\n        cs-method: POST\n        cs-body|re: '(?i)user_id\\\
+    s*=\\s*\\d+.*role\\s*=|role\\s*=.*user_id\\s*=\\s*\\d+'\n    condition: selection_role_assignment\
+    \ or selection_idor_pattern\nfalsepositives:\n    - Legitimate administrative\
+    \ role assignment by authorized users\n    - Application-internal role provisioning\
+    \ workflows\ntags:\n    - attack.privilege_escalation\n    - attack.initial_access\n\
+    \    - attack.t1548\n    - cwe.284\n    - cwe.285\n    - cwe.639\n    - cve.2024-36399"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-36399
+    IDOR Unauthorized Role Assignment Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\/(project|member|team|user|role|assign|permission)s?(\/[^\/\s]+)?\s/Ui";
+    pcre:"/(?:role|permission)\s*=\s*(?:admin|manager|owner|project-manager|moderator|superuser)/Pi";
+    classtype:web-application-attack; sid:9083643; rev:1;)
+  - "title: Insufficient Session Expiration - Expired Session Token Reuse (CWE-613)\n\
+    id: d4b0c947-2cbe-5fa9-be06-b0c991c8cf6f\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CWE-613 (Insufficient Session Expiration)\
+    \ as seen in CVE-2024-55603 (Kanboard v1.2.42). An attacker obtains a session\
+    \ token, forces its expiration via an API endpoint, then reuses the expired token\
+    \ to access protected resources.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    expire_endpoint:\n        cs-uri|re: '(?i)(expire|invalidate|logout|session[_\\\
+    -]?kill|revoke)[_\\-/]?(session|token)?'\n        sc-status: 200\n    reuse_after_expire:\n\
+    \        cs-uri|re: '(?i)/(api|dashboard|profile|admin|account|user)'\n      \
+    \  cs-headers|re: '(?i)(cookie|authorization):\\s*[A-Za-z0-9_\\-]{16,}'\n    \
+    \    sc-status: 200\n    condition: expire_endpoint or reuse_after_expire\nfalsepositives:\n\
+    \    - Legitimate logout followed by re-login with a new session\n    - Load-balanced\
+    \ environments where session state is not shared\ntags:\n    - attack.credential_access\n\
+    \    - attack.persistence\n    - attack.t1550.004\n    - cwe.613\n    - cve.2024-55603"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-55603 CWE-613
+    Expired Session Token Reuse Attempt"; flow:to_server,established; pcre:"/(?:expire|invalidate|logout|session[_\-]?kill|revoke)[_\-\/]?(?:session|token)?/Ui";
+    http_uri; classtype:web-application-attack; sid:9074041; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-36399
+  level: 2
+  techniques:
+  - IDOR via POST body project_id manipulation in ProjectPermissionController::addUser()
+  - Project takeover by exploiting split authorization check (URL vs POST body)
+  - Sequential project ID enumeration to gain access to all projects
+  - Adding arbitrary users to restricted projects as Project Manager
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T21:47:56.323102'
+- cve_id: CVE-2024-55603
+  level: 2
+  techniques:
+  - Expired session token reuse (CWE-613)
+  - Force-expire session via /session/expire endpoint
+  - Reuse expired PHPSESSID cookie to access /profile
+  - Data exfiltration of user credentials (username, email, user_id) for all 3 accounts
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T13:17:05.717533'

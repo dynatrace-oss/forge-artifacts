@@ -1,0 +1,27 @@
+title: Deserialization Attack Attempt in HTTP Request
+id: forge-cwe502-web-001
+status: experimental
+level: high
+description: Detects deserialization attack patterns in HTTP headers and body
+logsource:
+  category: webserver
+detection:
+  selection_header:
+    cs-body|contains:
+      - "rO0AB"
+      - "aced0005"
+      - "pickle.loads"
+      - "yaml.unsafe_load"
+      - "__reduce__"
+      - "ysoserial"
+  selection_content_type:
+    cs-uri-query|contains:
+      - "application/x-java-serialized"
+      - "application/x-python-serialize"
+  condition: selection_header or selection_content_type
+falsepositives:
+  - Legitimate serialized data in application
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.502

@@ -1,0 +1,34 @@
+package: monkeytype
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n\nnpm warn using --force Recommended\
+    \ protections disabled.\nnpm error code E404"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: monkeytype. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | build"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\netting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...\nSetting\
+    \ up ca-certificates (20230311+deb12u1) ...\nd"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-41127
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T17:18:31.546288'

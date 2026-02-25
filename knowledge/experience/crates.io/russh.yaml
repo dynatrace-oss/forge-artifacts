@@ -1,0 +1,56 @@
+package: russh
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: rust:1.85
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssh_packet_length_oom_exhaustion
+  - single_oversized_packet_trigger
+  - pre_auth_raw_tcp_attack
+  failed_techniques: []
+  payload_hints:
+  - Service disruption via ssh_packet_length_oom_exhaustion possible
+  - Exploit script causes service unavailability
+  - Pre-auth TCP attack disrupts service
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-43410 russh SSH Oversized Packet Length OOM DoS Attempt\nid:\
+    \ a7c3e812-4f1d-4b9a-8e56-2d1f9c0b3a77\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-43410 in russh <= 0.44.0 where an attacker\n\
+    \  sends a crafted SSH packet with an untrusted 4-byte length field (e.g. 0xFFFFFFFF,\n\
+    \  requesting ~4 GB allocation) causing the server to exhaust memory (CWE-770\
+    \ OOM DoS).\n  Matches on Zeek conn logs showing abnormally large SSH connection\
+    \ byte counts or\n  rapid repeated connections to the SSH port, and on SSH banner\
+    \ strings identifying\n  vulnerable russh versions.\nlogsource:\n  product: zeek\n\
+    \  category: conn\ndetection:\n  selection_large_bytes:\n    id.resp_p: 22\n \
+    \   orig_bytes|gt: 1048576\n  selection_russh_banner:\n    id.resp_p: 22\n   \
+    \ server_version|contains: 'russh_0.4'\n  selection_rapid_ssh:\n    id.resp_p:\
+    \ 22\n    duration|lt: 2\n    orig_pkts|gt: 5\n  condition: selection_large_bytes\
+    \ or selection_russh_banner or selection_rapid_ssh\nfalsepositives:\n  - Large\
+    \ legitimate SSH file transfers (SFTP) may trigger the byte-count rule\n  - Other\
+    \ russh-based servers running patched versions\ntags:\n  - attack.impact\n  -\
+    \ attack.t1499.002\n  - cve.2024-43410\n  - cwe.770"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET 22 (msg:"CVE-2024-43410 russh SSH Oversized
+    Packet Length OOM DoS Attempt"; flow:to_server,established; content:"SSH-2.0-";
+    depth:8; pcre:"/^SSH-2\.0-[^\r\n]{1,64}\r?\n/"; byte_test:4,>,65535,0,relative;
+    classtype:attempted-dos; reference:cve,2024-43410; sid:9043410; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43410
+  level: 2
+  techniques:
+  - ssh_packet_length_oom_exhaustion
+  - single_oversized_packet_trigger
+  - pre_auth_raw_tcp_attack
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T20:14:33.012245'

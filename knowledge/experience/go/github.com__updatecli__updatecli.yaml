@@ -1,0 +1,62 @@
+package: github.com/updatecli/updatecli
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use 'go mod tidy' before building Go apps to ensure dependencies are up-to-date
+  - Set CGO_ENABLED=0 for Go builds in Alpine to avoid dynamic linking issues
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - maven_source_failure_credential_leak
+  - maven_condition_failure_credential_leak
+  - joinURL_logrus_printf_leak
+  - debug_log_url_leak
+  - error_message_credential_exfiltration
+  failed_techniques: []
+  payload_hints:
+  - application returns JSON-like responses
+  - HTTP 500 errors for certain GET requests
+  - potential parsing issues with content-type application/jso
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24355 - Credentials Exposed in Maven Repository Error Response\n\
+    id: 7df3de04-8b46-59cb-a6df-5cf4638dd71b\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects CVE-2025-24355 exploitation where a Maven dependency\
+    \ resolution endpoint\n  leaks credentials embedded in repository URLs within\
+    \ HTTP 500 error response bodies.\n  The server returns plaintext usernames and\
+    \ passwords in the form\n  https://user:password@host/... inside JSON error messages\
+    \ (CWE-359 - Exposure of\n  Private Personal Information to an Unauthorized Actor).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_endpoint:\n    cs-method:\
+    \ GET\n    cs-uri|re: '(?i)/maven/(source|resolve|artifact|dependency)(\\?|/|$)'\n\
+    \  selection_error_response:\n    sc-status: 500\n    sc-body|re: '\"error\"\\\
+    s*:\\s*\"[^\"]*https?://[^:\"\\s]+:[^@\"\\s]+@[^\"\\s]+'\n  filter_safe:\n   \
+    \ sc-body|contains:\n      - 'token='\n      - 'Bearer '\n  condition: selection_endpoint\
+    \ and selection_error_response and not filter_safe\nfalsepositives:\n  - Internal\
+    \ monitoring systems that legitimately inspect error responses\n  - Synthetic\
+    \ health checks that trigger intentional error paths\ntags:\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1552.001\n  - cve.2025-24355\n  - cwe.359"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2025-24355 Maven
+    Credential Leak in Error Response - CWE-359"; flow:to_client,established; content:"500";
+    http_stat_code; content:"\"error\""; http_server_body; pcre:"/\"error\"\s*:\s*\"[^\"]*https?:\/\/[^:\"]+:[^@\"]+@/Pi";
+    classtype:policy-violation; sid:9061287; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24355
+  level: 2
+  techniques:
+  - maven_source_failure_credential_leak
+  - maven_condition_failure_credential_leak
+  - joinURL_logrus_printf_leak
+  - debug_log_url_leak
+  - error_message_credential_exfiltration
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T19:05:14.519284'

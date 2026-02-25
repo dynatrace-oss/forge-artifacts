@@ -1,0 +1,257 @@
+package: mobsf
+ecosystem: pypi
+cve_count: 5
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - mobsf
+  - requests
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Stored special characters in CFBundleIdentifier bypassing input validation
+  - Triggered HTTP 500 DoS on /recent_scans and /ios/dynamic_analysis
+  - Triggered HTTP 500 DoS on /ios/view_report with special chars
+  - Werkzeug debug console access (debug=True)
+  - Extracted Werkzeug debugger SECRET from 500 error page
+  - Attempted Werkzeug interactive console RCE via frame execution
+  - SQL injection via bundle_id field in upload_scan endpoint
+  - Attempted secrets.ini file read via Werkzeug console
+  - stored_xss_via_malicious_bundle_id
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - reflected_xss_via_view_report_endpoint
+  - cookie_exfiltration_payload
+  - file_read_credential_exfiltration
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  - zip_bomb_multipart_upload
+  - concurrent_zip_bomb_requests
+  failed_techniques: []
+  payload_hints:
+  - SQL injection possible via bundle_id field in /upload_scan
+  - Special chars in CFBundleIdentifier bypass input validation
+  - /recent_scans and /ios/dynamic_analysis vulnerable to DoS via HTTP 500
+  - /ios/view_report crashes with HTTP 500 on special chars input
+  - Werkzeug console access allows frame execution for RCE
+  - /upload_scan endpoint vulnerable to SQL injection via bundle_id
+  - Special chars in CFBundleIdentifier bypass validation
+  - Werkzeug/3.1.8 debug mode enabled, leaking SECRET
+  - /ios/view_report crashes with HTTP 500 on special input
+  - Stored XSS via malicious bundle_id possible
+  - Cookie exfiltration payloads effective
+  - File read/exfiltration possible via crafted inputs
+  - Escalation via leaked API key to dynamic analysis
+  - Werkzeug/3.1.8 debug mode enabled, use console for RCE
+  - /upload_scan SQLi via bundle_id field
+  - File read/exfiltration via crafted inputs
+  - Stored XSS via malicious bundle_id
+  - Leaked API key enables dynamic analysis escalation
+  - source_code_exfiltration_via_api_v1_view_source
+  - Werkzeug/3.1.8 debug mode enabled, RCE via console
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24805 MobSF Source Tree API Key Leakage and Privilege Escalation\n\
+    id: 8bd0bd2a-57fe-5163-b321-5390dcd35015\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-24805 in MobSF where a low-privilege\
+    \ analyst user accesses the source_tree web UI to harvest a leaked API key, then\
+    \ uses that key to access privileged API endpoints without proper authorization.\
+    \ Covers source tree access and subsequent unauthorized API calls.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_source_tree_access:\n    cs-method:\
+    \ GET\n    cs-uri-stem|re: '(?i)/source_tree(/|$|\\?)'\n  selection_privileged_api_access:\n\
+    \    cs-method: GET\n    cs-uri-stem|re: '(?i)/api/v1/(dynamic_analysis|upload|scan|report|delete|api_docs)(/|$|\\\
+    ?)'\n    cs-status:\n      - 200\n      - 403\n  selection_api_key_in_request:\n\
+    \    cs-uri-query|re: '(?i)(apikey|api_key|Authorization)[=:\\s]+[0-9a-f]{32,}'\n\
+    \    cs-uri-stem|re: '(?i)/api/v1/'\n  condition: selection_source_tree_access\
+    \ or selection_privileged_api_access or selection_api_key_in_request\nfalsepositives:\n\
+    \  - Legitimate MobSF administrators accessing source tree and API endpoints\n\
+    \  - Authorized security researchers using the MobSF API\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1548\n  - attack.t1552.001\n  - cve.CVE-2025-24805\n  - cwe.269"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24805
+    MobSF Source Tree API Key Leakage and Privilege Escalation"; flow:to_server,established;
+    content:"GET"; http_method; content:"/source_tree"; http_uri; pcre:"/\/source_tree(\/[^\/\s]*)?(\?|$|\s)/Ui";
+    classtype:web-application-attack; sid:9074960; rev:1;)
+  - "title: CVE-2025-24804 Improper Bundle ID Validation Leading to Werkzeug Debugger\
+    \ Exposure\nid: 3c820ae6-0970-5286-b840-31cfb86afa83\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2025-24804 where an improperly\
+    \ validated bundle_id field (CWE-1287) contains shell metacharacters or HTML injection\
+    \ characters. A malformed bundle_id triggers a Werkzeug ValueError that leaks\
+    \ the debugger secret in the 500 error response, enabling subsequent RCE via the\
+    \ debug console.\nlogsource:\n    category: webserver\ndetection:\n    selection_malformed_bundle:\n\
+    \        cs-uri|contains: '/scan'\n        cs-method: 'POST'\n        cs-body|re:\
+    \ '\"bundle_id\"\\s*:\\s*\"[^\"]*[''<>&;|`$\\\\{}()\\[\\]]'\n    selection_werkzeug_error:\n\
+    \        sc-status: 500\n        cs-uri|contains: '/scan'\n        sc-body|contains:\
+    \ 'ValueError'\n    selection_debugger_console:\n        cs-uri|contains: '/__debugger__'\n\
+    \        cs-method: 'POST'\n    selection_debugger_secret_leak:\n        sc-status:\
+    \ 500\n        sc-body|contains:\n            - 'Werkzeug Debugger'\n        \
+    \    - 'debugger-secret'\n            - 'SECRET'\n    condition: selection_malformed_bundle\
+    \ or selection_werkzeug_error or selection_debugger_console or selection_debugger_secret_leak\n\
+    falsepositives:\n    - Legitimate bundle IDs containing special characters (very\
+    \ unlikely in valid reverse-domain notation)\n    - Internal Werkzeug debugging\
+    \ sessions in development environments\ntags:\n    - attack.initial_access\n \
+    \   - attack.execution\n    - attack.t1190\n    - attack.t1059\n    - cve.2025-24804\n\
+    \    - cwe.1287\nreferences:\n    - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-24804"
+  - 'alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24804 Malformed
+    bundle_id Special Characters Input Validation Bypass"; flow:to_server,established;
+    content:"bundle_id"; http_client_body; pcre:"/\"bundle_id\"\s*:\s*\"[^\"]*[''\x3c\x3e&;|`$\\{}()\[\]]/Pi";
+    classtype:web-application-attack; sid:9069974; rev:1;)
+
+    alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24804 Werkzeug
+    Debug Console RCE Attempt via Leaked Secret"; flow:to_server,established; content:"/__debugger__";
+    http_uri; content:"SECRET="; http_client_body; pcre:"/SECRET=[A-Za-z0-9]{10,}/Pi";
+    classtype:web-application-attack; sid:9069975; rev:1;)'
+  - "title: CVE-2025-24803 XSS via bundle_id Parameter String Context Breakout (CWE-79)\n\
+    id: acce9a95-5e13-563f-aa06-1e16ae87adbf\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-24803, a Cross-Site Scripting\
+    \ vulnerability in a\n  Werkzeug/Python mobile app management application (MobSF\
+    \ or similar). Attackers inject\n  XSS payloads into the 'bundle_id' POST parameter\
+    \ using JavaScript string-context breakout\n  sequences (e.g., ');payload;//)\
+    \ that terminate an embedded string literal and inject\n  arbitrary JavaScript.\
+    \ The unsanitised value is reflected into HTML responses, enabling\n  cookie exfiltration\
+    \ and arbitrary JavaScript execution. Covers raw and URL-encoded variants.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_bundle_id_string_breakout:\n \
+    \   cs-body|re: \"(?i)(^|&)bundle_id=[^&]*(%27|')[^&]*(%29|\\\\))[^&]*(%3B|;)\"\
+    \n  selection_bundle_id_script_tag:\n    cs-body|re: \"(?i)(^|&)bundle_id=[^&]*(%3C|<)\\\
+    \\s*script[\\\\s>]\"\n  selection_bundle_id_event_handler:\n    cs-body|re: \"\
+    (?i)(^|&)bundle_id=[^&]*(%3C|<)[^&]*\\\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    \\s*=\"\n  selection_bundle_id_javascript_uri:\n    cs-body|re: \"(?i)(^|&)bundle_id=[^&]*(javascript\\\
+    \\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)\"\n  selection_bundle_id_cookie_exfil:\n\
+    \    cs-body|re: \"(?i)(^|&)bundle_id=[^&]*(document\\\\.cookie|localStorage|sessionStorage|fetch\\\
+    \\s*\\\\(|XMLHttpRequest|eval\\\\s*\\\\(|atob\\\\s*\\\\()\"\n  selection_bundle_id_encoded_breakout:\n\
+    \    cs-body|re: \"(?i)(^|&)bundle_id=[^&]*(%27|')(%29|\\\\))(%3B|;)(alert|eval|fetch|document|window|location)\"\
+    \n  condition: >\n    selection_bundle_id_string_breakout or\n    selection_bundle_id_script_tag\
+    \ or\n    selection_bundle_id_event_handler or\n    selection_bundle_id_javascript_uri\
+    \ or\n    selection_bundle_id_cookie_exfil or\n    selection_bundle_id_encoded_breakout\n\
+    falsepositives:\n  - Legitimate bundle IDs containing special characters in developer/test\
+    \ environments\n  - Security scanners performing XSS probing against mobile app\
+    \ management endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n \
+    \ - attack.t1059.007\n  - cwe.79\n  - cve.2025-24803"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24803
+    XSS via bundle_id String Context Breakout in Mobile App Management (CWE-79)";
+    flow:to_server,established; content:"bundle_id="; http_client_body; nocase; pcre:"/(?:^|&)bundle_id=[^&]*(?:%27|')[^&]*(?:%29|\x29)[^&]*(?:%3B|;)[^&]*(?:alert\s*\x28|eval\s*\x28|fetch\s*\x28|document\.cookie|localStorage|XMLHttpRequest|<script[\s>]|on(?:error|load|click|focus|mouseover)\s*=)/Pi";
+    classtype:web-application-attack; sid:9073314; rev:1; reference:cve,2025-24803;
+    reference:cwe,79;)
+  - "title: CVE-2025-31116 SSRF via DNS Rebinding Host Parameter\nid: 77782229-83ce-5acf-ab5f-43af46d82138\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects Server-Side Request\
+    \ Forgery (SSRF) via DNS rebinding targeting CVE-2025-31116.\n  The vulnerable\
+    \ application validates a supplied hostname using socket.gethostbyname()\n  at\
+    \ request time, but later makes a server-side HTTP request to the same hostname.\n\
+    \  Attackers supply a specially crafted DNS rebinding hostname (e.g., *.1u.ms,\
+    \ nip.io\n  variants, or similar rebinding services) that initially resolves to\
+    \ a legitimate\n  external IP to pass validation, then rebinds to an internal/loopback\
+    \ address\n  (127.0.0.1, 169.254.169.254, etc.) when the server-side request is\
+    \ made.\n  Successful exploitation allows reaching internal services such as metadata\
+    \ endpoints.\nlogsource:\n  category: webserver\ndetection:\n  selection_rebinding_service:\n\
+    \    cs-uri-query|re: '(?i)[?&]?(host|url|uri|target|dest|endpoint|domain|addr|address|src|resource)=[^&]*(?:make.*rebind|rebindfor|rr\\\
+    .[a-z0-9]+\\.ms|nip\\.io|xip\\.io|sslip\\.io|rebind\\.[a-z]|1u\\.ms|spoofed\\\
+    .burpcollaborator)'\n  selection_rebinding_body:\n    cs-body|re: '(?i)\"?(host|url|uri|target|dest|endpoint|domain|addr|address)\"\
+    ?\\s*[=:]\\s*\"?[^\"&\\s]*(?:make.*rebind|rebindfor|rr\\.[a-z0-9]+\\.ms|nip\\\
+    .io|xip\\.io|sslip\\.io|1u\\.ms)'\n  selection_internal_direct:\n    cs-uri-query|re:\
+    \ '(?i)[?&]?(host|url|uri|target|dest|endpoint|domain|addr|address|src|resource)=https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001|169\\.254\\.169\\.254|metadata\\\
+    .google\\.internal|instance-data)'\n  selection_private_range:\n    cs-uri-query|re:\
+    \ '(?i)[?&]?(host|url|uri|target|dest|endpoint|domain|addr|address|src|resource)=https?://(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n  selection_dangerous_scheme:\n    cs-uri-query|re: '(?i)[?&]?(host|url|uri|target|dest|endpoint|domain|addr|address|src|resource)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n\
+    \  condition: selection_rebinding_service or selection_rebinding_body or selection_internal_direct\
+    \ or selection_private_range or selection_dangerous_scheme\nfalsepositives:\n\
+    \  - Legitimate use of wildcard DNS services for development/testing\n  - Internal\
+    \ proxies forwarding to documented internal endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2025-31116\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-31116 SSRF
+    via DNS Rebinding Host Parameter"; flow:to_server,established; pcre:"/[?&]?(host|url|uri|target|dest|endpoint|domain|addr|address|src|resource)=[^&
+    ]*(?:make[^& ]*rebind|rebindfor\d+|rr\.[a-z0-9]+\.ms|nip\.io|xip\.io|sslip\.io|1u\.ms)/Ui";
+    classtype:web-application-attack; sid:9034472; rev:1; reference:cve,2025-31116;
+    reference:cwe,918;)
+  - "title: CVE-2025-46730 ZIP Bomb Upload to MobSF - Highly Compressed Archive DoS\n\
+    id: 7f7c5ef8-d5f0-5819-9919-4752b1bb1919\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects upload of highly compressed ZIP archive files (ZIP bombs)\
+    \ to MobSF upload\n  endpoints that may cause excessive disk consumption upon\
+    \ decompression.\n  CVE-2025-46730 affects MobSF <= 4.3.2. Attackers upload small\
+    \ compressed files\n  (< 2MB) that expand to hundreds of MB or GB, exhausting\
+    \ disk space.\n  Covers CWE-409 (Improper Handling of Highly Compressed Data).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_upload_endpoint:\n\
+    \    cs-method: POST\n    cs-uri-stem|re: '(?i)^/(upload|u|api/v1/upload|scan)(/|$)'\n\
+    \  selection_small_compressed_body:\n    cs-bytes|lt: 2097152\n    cs-headers|re:\
+    \ '(?i)content-type\\s*:\\s*(application/(zip|x-zip|x-zip-compressed|octet-stream|java-archive|vnd\\\
+    .android\\.package-archive)|multipart/form-data)'\n  selection_mobsf_server:\n\
+    \    cs-headers|re: '(?i)server\\s*:\\s*Werkzeug'\n  selection_zip_magic_bytes:\n\
+    \    cs-uri-stem|re: '(?i)\\.(zip|apk|ipa|jar|aab)$'\n    cs-bytes|lt: 2097152\n\
+    \  condition: (selection_upload_endpoint and selection_small_compressed_body)\
+    \ or (selection_upload_endpoint and selection_mobsf_server) or (selection_upload_endpoint\
+    \ and selection_zip_magic_bytes)\nfalsepositives:\n  - Legitimate small APK/ZIP\
+    \ uploads to MobSF for analysis\n  - Compressed API payloads within normal size\
+    \ bounds\ntags:\n  - attack.impact\n  - attack.t1499\n  - cwe.409\n  - cve.CVE-2025-46730"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46730
+    MobSF ZIP Bomb Upload - Highly Compressed Archive DoS Attempt"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/^\/(upload|u|api\/v1\/upload|scan)(\/|$)/Ui";
+    pcre:"/Content-Type\s*:\s*(application\/(zip|x-zip|x-zip-compressed|octet-stream|java-archive|vnd\.android\.package-archive)|multipart\/form-data)/Hi";
+    pcre:"/\x50\x4b\x03\x04/P"; classtype:web-application-attack; sid:9050343; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24805
+  level: 2
+  techniques:
+  - low_privilege_user_authentication_as_user1_analyst_role
+  - api_key_extraction_from_source_tree_javascript_via_source_code_endpoint
+  - privilege_escalation_via_leaked_api_key_to_access_dynamic_analysis_endpoint
+  - privileged_scan_data_exfiltration_via_api_v1_scans
+  - source_code_exfiltration_via_api_v1_view_source
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T21:14:18.739962'
+- cve_id: CVE-2025-24804
+  level: 3
+  techniques:
+  - CVE-2025-24804 DoS via malformed bundle_id upload
+  - Stored special characters in CFBundleIdentifier bypassing input validation
+  - Triggered HTTP 500 DoS on /recent_scans and /ios/dynamic_analysis
+  - Triggered HTTP 500 DoS on /ios/view_report with special chars
+  - Werkzeug debug console access (debug=True)
+  - Extracted Werkzeug debugger SECRET from 500 error page
+  - Attempted Werkzeug interactive console RCE via frame execution
+  - SQL injection via bundle_id field in upload_scan endpoint
+  - Attempted secrets.ini file read via Werkzeug console
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T21:20:51.004855'
+- cve_id: CVE-2025-24803
+  level: 2
+  techniques:
+  - stored_xss_via_malicious_bundle_id
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - reflected_xss_via_view_report_endpoint
+  - cookie_exfiltration_payload
+  - file_read_credential_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T21:27:49.461204'
+- cve_id: CVE-2025-31116
+  level: 2
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T08:57:32.030771'
+- cve_id: CVE-2025-46730
+  level: 2
+  techniques:
+  - zip_bomb_multipart_upload
+  - concurrent_zip_bomb_requests
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T15:19:38.815251'

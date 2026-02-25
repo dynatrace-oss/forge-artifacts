@@ -1,0 +1,60 @@
+package: stats
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - stats
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - unauthenticated_xpc_connection
+  - command_injection_via_powermetrics_samplers
+  - rce_as_root
+  - credential_exfiltration
+  - file_read
+  - file_write
+  failed_techniques: []
+  payload_hints:
+  - Express server likely has debug info exposed
+  - X-Powered-By header reveals tech stack
+  - Successful POST requests indicate potential API endpoints for exploitation
+  - run_exploit_script suggests potential for automated exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-21606 Command Injection via Samplers Parameter\nid: 2a451b69-f826-51dd-83c7-d9bb12b995ca\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2025-21606,\
+    \ where the application fails to verify the integrity/authenticity of sampler\
+    \ names submitted via the JSON API, allowing OS command injection through shell\
+    \ metacharacters appended to sampler identifiers.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_path:\n    cs-method: POST\n  selection_body:\n    cs-body|re:\
+    \ '\"samplers\"\\s*:\\s*\\[.*[;&|`$()]\\s*(id|whoami|cat|ls|env|wget|curl|bash|sh|uname|nc|python|perl|ruby)'\n\
+    \  condition: selection_path and selection_body\nfalsepositives:\n  - Legitimate\
+    \ sampler names that coincidentally contain shell metacharacters (extremely unlikely)\n\
+    tags:\n  - attack.execution\n  - attack.t1059.004\n  - attack.initial_access\n\
+    \  - cve.2025-21606\n  - cwe.345\n  - cwe.78"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-21606
+    Command Injection via Samplers API - Shell Metachar"; flow:to_server,established;
+    content:"samplers"; http_client_body; pcre:"/\"samplers\"\s*:\s*\[.*?[;&|`$()\\][^\"]*(?:id|whoami|cat|ls|env|wget|curl|bash|sh|uname|nc)/Pi";
+    classtype:web-application-attack; sid:9025587; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-21606
+  level: 3
+  techniques:
+  - unauthenticated_xpc_connection
+  - command_injection_via_powermetrics_samplers
+  - rce_as_root
+  - credential_exfiltration
+  - file_read
+  - file_write
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:48:10.757497'

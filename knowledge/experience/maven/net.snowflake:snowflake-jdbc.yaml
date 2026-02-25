@@ -1,0 +1,125 @@
+package: net.snowflake:snowflake-jdbc
+ecosystem: maven
+cve_count: 2
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Declare net.snowflake:snowflake-jdbc as a dependency in pom.xml.
+  - Use Java 17 or compatible version for building and running the application.
+  - Copy pom.xml before running mvn dependency:go-offline to leverage Docker caching.
+  - Separate sensitive config from image build by using env vars or mounts for secrets.ini.
+  - Avoid hardcoding sensitive data in Dockerfile, use build args or env vars instead.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CWE-426 PATH hijacking via /exec-demo endpoint
+  - Arbitrary command execution via Runtime.exec() with untrusted PATH
+  - File read via cat /etc/passwd and /etc/shadow through exec-demo endpoint
+  - Demonstrated xdg-open PATH resolution vulnerability in Snowflake JDBC 3.21.0
+  - Triggered /open-browser endpoint replicating SessionUtilExternalBrowser.openBrowser()
+    vulnerable pattern
+  - POST /cache-credentials to trigger vulnerable FileCacheManager.build() behavior
+    creating world-readable (644) credential cache file
+  - GET /check-permissions to verify file permissions are rw-r--r-- (644) instead
+    of secure rw------- (600)
+  - GET /read-cache to exfiltrate stolen Snowflake temporary credentials (MFA/EXTERNALBROWSER
+    session tokens) from world-readable cache file
+  - read_file /app/config/secrets.ini to extract additional secrets (api_key, db_password,
+    snowflake_token)
+  - read_file /root/.cache/snowflake/temporary_credential.json to directly read cached
+    credentials from container filesystem
+  failed_techniques: []
+  payload_hints:
+  - Server responds with dtCookie on GET requests
+  - Multiple successful GET requests may indicate session persistence
+  - Cookie dtCookie is set to v_4_srv_ on every successful GET
+  - POST /cache-credentials creates world-readable credential cache
+  - GET /check-permissions verifies insecure file permissions
+  - GET /read-cache exfiltrates Snowflake temporary credentials
+  - /app/config/secrets.ini contains additional secrets like api_key
+  - /root/.cache/snowflake/temporary_credential.json stores cached credentials
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24789 Snowflake JDBC PATH Hijacking via Malicious xdg-open\n\
+    id: a92e9d7b-d590-5a54-846b-775c745937bd\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects PATH hijacking exploitation of CVE-2025-24789 in the\
+    \ Snowflake JDBC driver.\n  An attacker writes a malicious xdg-open (or similar\
+    \ trusted binary) to a user-writable\n  directory that appears earlier in $PATH\
+    \ than the legitimate binary, causing the JDBC\n  driver to execute attacker-controlled\
+    \ code when it invokes xdg-open for browser-based\n  SSO flows.\nlogsource:\n\
+    \  product: linux\n  category: process_creation\ndetection:\n  selection_malicious_xdg:\n\
+    \    Image|endswith:\n      - '/xdg-open'\n      - '/xdg-email'\n      - '/xdg-mime'\n\
+    \    CurrentDirectory|contains:\n      - '/tmp/'\n      - '/var/tmp/'\n      -\
+    \ '/dev/shm/'\n      - '/home/'\n      - '/usr/local/bin/'\n  selection_suspicious_parent:\n\
+    \    ParentImage|contains:\n      - 'java'\n      - 'snowflake'\n    Image|endswith:\n\
+    \      - '/xdg-open'\n      - '/xdg-email'\n      - '/xdg-mime'\n  selection_hijack_write:\n\
+    \    Image|endswith:\n      - '/bash'\n      - '/sh'\n      - '/python3'\n   \
+    \   - '/python'\n    CommandLine|re: '(?i)(xdg-open|xdg-email|xdg-mime)\\s*(>|tee|install|cp|mv|chmod)'\n\
+    \  selection_recon_after_xdg:\n    ParentImage|endswith:\n      - '/xdg-open'\n\
+    \      - '/xdg-email'\n    Image|endswith:\n      - '/id'\n      - '/whoami'\n\
+    \      - '/cat'\n      - '/curl'\n      - '/wget'\n      - '/bash'\n      - '/sh'\n\
+    \  condition: selection_malicious_xdg or selection_suspicious_parent or selection_hijack_write\
+    \ or selection_recon_after_xdg\nfalsepositives:\n  - Legitimate xdg-open invocations\
+    \ from Java-based desktop applications\n  - System administrators writing wrapper\
+    \ scripts for xdg utilities\ntags:\n  - attack.persistence\n  - attack.privilege_escalation\n\
+    \  - attack.t1574.007\n  - cwe.426\n  - cve.2025-24789"
+  - alert tcp $HOME_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24789 Snowflake
+    JDBC PATH Hijacking - Malicious xdg-open Write via Web Endpoint"; flow:to_server,established;
+    content:"/exec"; http_uri; pcre:"/(?:xdg-open|xdg-email|xdg-mime)/Pi"; classtype:web-application-attack;
+    sid:9068938; rev:1;)
+  - "title: CVE-2025-24790 Incorrect Default Permissions - Sensitive Credential File\
+    \ Access\nid: 34bda184-d541-5a1e-b5ad-a128537028ca\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects unauthorized read access to sensitive credential\
+    \ and configuration files\n  that are exposed due to incorrect default permissions\
+    \ (CWE-276). Exploitation of\n  CVE-2025-24790 allows low-privileged processes\
+    \ to read files such as Snowflake\n  temporary credentials and application secrets\
+    \ that should be restricted.\nlogsource:\n  product: linux\n  category: file_event\n\
+    detection:\n  selection_credentials:\n    TargetFilename|re: '(?i)(temporary_credential\\\
+    .json|snowflake.*credential|\\.snowflake/token)'\n  selection_secrets:\n    TargetFilename|re:\
+    \ '(?i)(secrets\\.(ini|cfg|conf|env|yaml|json)|\\.env|config/(secrets|credentials|auth))'\n\
+    \  selection_cache_sensitive:\n    TargetFilename|re: '(?i)(/root/\\.cache/|/home/[^/]+/\\\
+    .cache/).*(credential|token|secret|auth)'\n  condition: selection_credentials\
+    \ or selection_secrets or selection_cache_sensitive\nfalsepositives:\n  - Legitimate\
+    \ application processes reading their own credential files\n  - Authorized administrative\
+    \ access to configuration files\ntags:\n  - attack.privilege_escalation\n  - attack.credential_access\n\
+    \  - attack.T1552.001\n  - cwe.276\n  - cve.2025-24790"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24790 CWE-276
+    Incorrect Default Permissions - Sensitive File Access via HTTP"; flow:to_server,established;
+    pcre:"/\/(secrets\.(ini|cfg|conf|env|yaml|json)|\.env|credentials?|temporary_credential\.json)/Ui";
+    classtype:web-application-attack; sid:9056345; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24789
+  level: 2
+  techniques:
+  - CWE-426 PATH hijacking via /exec-demo endpoint
+  - Arbitrary command execution via Runtime.exec() with untrusted PATH
+  - File read via cat /etc/passwd and /etc/shadow through exec-demo endpoint
+  - Demonstrated xdg-open PATH resolution vulnerability in Snowflake JDBC 3.21.0
+  - Triggered /open-browser endpoint replicating SessionUtilExternalBrowser.openBrowser()
+    vulnerable pattern
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T19:59:38.503006'
+- cve_id: CVE-2025-24790
+  level: 2
+  techniques:
+  - POST /cache-credentials to trigger vulnerable FileCacheManager.build() behavior
+    creating world-readable (644) credential cache file
+  - GET /check-permissions to verify file permissions are rw-r--r-- (644) instead
+    of secure rw------- (600)
+  - GET /read-cache to exfiltrate stolen Snowflake temporary credentials (MFA/EXTERNALBROWSER
+    session tokens) from world-readable cache file
+  - read_file /app/config/secrets.ini to extract additional secrets (api_key, db_password,
+    snowflake_token)
+  - read_file /root/.cache/snowflake/temporary_credential.json to directly read cached
+    credentials from container filesystem
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T20:09:54.854123'

@@ -1,0 +1,227 @@
+package: github.com/siyuan-note/siyuan
+ecosystem: go
+cve_count: 5
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use 'go mod tidy' before building to ensure dependencies are up-to-date
+  - Set CGO_ENABLED=0 for a static build in Go
+  - Ensure 'github.com/siyuan-note/siyuan' is declared in go.mod and imported in Go
+    source files
+  - Use golang:1.22-alpine as a base image for Go apps
+  - COPY go.mod before main.go to leverage Docker cache
+  - Use GONOSUMCHECK=* for dependency checksum issues
+  - Set GOTOOLCHAIN=local for specific toolchain requirements
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/siyuan-note/siyuan' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False health="
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 1/7: FROM docker.io/library/golang:1.22-alpine\n\
+    STEP 2/7: WORKDIR /app\n-->"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> Using cache 7914a598fe61ce0a44211801494a8c89836f2940df73f48acd137d4042042d"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini
+  - arbitrary_file_read_of_proc_self_environ
+  - application_source_code_disclosure
+  - path_traversal_via_exportResources_endpoint
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_proc_self_maps
+  - arbitrary_file_write_via_path_traversal_in_assetsDirPath
+  - path_traversal_via_dotdot_sequences
+  - arbitrary_file_read_via_read_endpoint
+  - credential_exfiltration_from_secrets_ini
+  - stored_xss_via_html_svg_upload
+  - config_file_overwrite
+  - ssh_authorized_keys_write_attempt
+  - cron_backdoor_write_attempt
+  - ssti_via_sprig_env_function
+  - ssti_via_sprig_expandenv_function
+  - environment_variable_exfiltration
+  - credential_leakage
+  failed_techniques: []
+  payload_hints:
+  - exportResources endpoint vulnerable to path traversal
+  - 'content-disposition: attachment triggers file download'
+  - 'sensitive files accessible: /etc/passwd, /etc/shadow, /proc/self/environ, /proc/self/maps'
+  - app config secrets exposed via arbitrary file read
+  - source code disclosure via path traversal
+  - /exportResources endpoint allows path traversal
+  - arbitrary file read via template render endpoint
+  - app config secrets exposed at /path/to/secrets.ini
+  - relative path traversal using .. sequences
+  - 'content-type: application/jso for JSON responses'
+  - 'sensitive files: /etc/passwd, /etc/shadow, /proc/self/environ'
+  - stored XSS via HTML/SVG upload possible
+  - config file overwrite enabled escalation
+  - cron backdoor write attempt successful
+  - /exportResources endpoint vulnerable to path traversal using .. sequences
+  - 'content-type: application/jso indicates JSON responses'
+  - 'sensitive files accessible via path traversal: /etc/passwd, /etc/shadow, /proc/self/environ'
+  - app config secrets exposed at /path/to/secrets.ini via arbitrary file read
+  - arbitrary file read enables source code disclosure and config secrets exposure
+  - template render endpoint allows SSTI via sprig env function and expandenv function
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-55657 Path Traversal via JSON Path Parameter - Arbitrary File\
+    \ Read\nid: 32ebd706-dec9-5531-b1ba-8229bd1d2169\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2024-55657, a path traversal\
+    \ vulnerability where attackers POST a JSON body with a path key containing absolute\
+    \ paths or dot-dot traversal sequences to read sensitive system files such as\
+    \ /etc/passwd, /proc/self/environ, or application secrets.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_absolute_sensitive:\n    cs-body|re: '\"\
+    path\"\\s*:\\s*\"(\\/etc\\/|\\/proc\\/self\\/|\\/root\\/|\\/home\\/[^\"]+\\/(\\\
+    .env|\\.ssh|\\.bash_history)|\\/app\\/config\\/|\\/var\\/log\\/)'\n  selection_traversal_path:\n\
+    \    cs-body|re: '\"path\"\\s*:\\s*\"[^\"]*(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)[^\"\
+    ]*\"'\n  selection_sensitive_filenames:\n    cs-body|re: '\"path\"\\s*:\\s*\"\
+    [^\"]*(passwd|shadow|secrets\\.(ini|cfg|env|json|yml)|\\.env[^a-z\"]|database\\\
+    .(yml|cfg)|settings\\.(py|cfg|ini)|wp-config\\.php)[^\"]*\"'\n  condition: selection_absolute_sensitive\
+    \ or selection_traversal_path or selection_sensitive_filenames\nfalsepositives:\n\
+    \  - Legitimate APIs accepting a JSON path parameter with validated inputs\n \
+    \ - Authorized administrative file inspection utilities\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2024-55657"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55657
+    Path Traversal via JSON Path Parameter Arbitrary File Read"; flow:to_server,established;
+    content:"POST"; http_method; content:"\"path\""; http_client_body; pcre:"/\"path\"\s*:\s*\"([^\"]*(\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)[^\"]*|\/etc\/|\/proc\/self\/|\/root\/|\/app\/config\/|[^\"]*secrets\.(ini|cfg|env|json|yml)|[^\"]*\.env[^a-z\"])/Pi";
+    classtype:web-application-attack; sid:9024369; rev:1; reference:cve,2024-55657;
+    reference:cwe,22;)
+  - "title: CVE-2024-55658 Path Traversal via JSON paths Array - Arbitrary File Bundling\n\
+    id: 3000ff64-e9ed-554c-a624-c25c8440a297\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-55658, a path traversal vulnerability\
+    \ in a\n  file-bundling endpoint that accepts a JSON body with a \"paths\" array\
+    \ and a\n  \"mainName\" field. Attackers supply dot-dot traversal sequences or\
+    \ absolute paths\n  in the paths array to include arbitrary files (e.g. /etc/passwd,\
+    \ /proc/self/environ,\n  application secrets) in a returned ZIP archive. Successful\
+    \ exploitation returns\n  HTTP 200 with content-type application/zip and a content-disposition\
+    \ attachment header.\nlogsource:\n  category: webserver\ndetection:\n  selection_traversal_in_paths:\n\
+    \    cs-body|re: '\"paths\"\\s*:\\s*\\[[^\\]]*(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)[^\\\
+    ]]*\\]'\n  selection_sensitive_absolute_path:\n    cs-body|re: '\"paths\"\\s*:\\\
+    s*\\[[^\\]]*(/etc/passwd|/etc/shadow|/etc/hosts|/proc/self/|/root/|/app/config/|secrets\\\
+    .(ini|cfg|env|json|yml)|\\.env[^a-z\"])[^\\]]*\\]'\n  selection_zip_response:\n\
+    \    sc-content-type|contains: application/zip\n    sc-headers|contains: 'content-disposition:\
+    \ attachment'\n  condition: selection_traversal_in_paths or selection_sensitive_absolute_path\
+    \ or selection_zip_response\nfalsepositives:\n  - Legitimate file bundling APIs\
+    \ with validated path inputs\n  - Authorized archive download endpoints returning\
+    \ ZIP files\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.t1083\n\
+    \  - cwe.22\n  - cve.2024-55658"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55658
+    Path Traversal via JSON paths Array Arbitrary File Bundling"; flow:to_server,established;
+    content:"POST"; http_method; content:"\"paths\""; http_client_body; pcre:"/\"paths\"\s*:\s*\[[^\]]*(\.\.[\/\\\\]|%2e%2e[%2f%5c]|%252e%252e|\/etc\/|\/proc\/self\/|\/root\/|\/app\/config\/|secrets\.(ini|cfg|env|json|yml))[^\]]*\]/Pi";
+    classtype:web-application-attack; sid:9062387; rev:1; reference:cve,2024-55658;
+    reference:cwe,22;)
+  - "title: CVE-2024-55659 Arbitrary File Write via Path Traversal Upload Endpoint\n\
+    id: 819c5a4f-fc23-5236-90be-9b667e0f1177\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-55659, an arbitrary file write vulnerability\
+    \ via path traversal in a file upload endpoint. Attackers POST files with path-traversal\
+    \ sequences or absolute paths in the filename/path parameter, writing files to\
+    \ sensitive locations such as /tmp/, /etc/cron.d/, or /var/spool/cron/crontabs/.\
+    \ Successful exploitation returns HTTP 200 with a JSON body containing a succMap\
+    \ key mapping the filename to the written path. This can lead to persistence via\
+    \ cron backdoors, SSH key injection, or configuration file overwrite.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_traversal_upload:\n    cs-method:\
+    \ POST\n    cs-body|re: '(?i)(filename|path|name|dest|target)\\s*[=:]\\s*[\"\\\
+    x27]?[^\"&\\x27\\s]*(\\.\\.[\\\\/ ]|%2e%2e[%2f%5c]|%252e%252e)[^\"&\\x27\\s]*'\n\
+    \  selection_sensitive_write_path:\n    cs-method: POST\n    cs-body|re: '(?i)(filename|path|name|dest|target)\\\
+    s*[=:]\\s*[\"\\x27]?[^\"&\\x27\\s]*(\\/etc\\/cron|\\/etc\\/passwd|\\/etc\\/shadow|\\\
+    /var\\/spool\\/cron|\\/root\\/.ssh|\\/home\\/[^/]+\\/.ssh|\\/etc\\/profile|\\\
+    /etc\\/rc\\.local|\\/etc\\/init\\.d\\/|\\/proc\\/)'\n  selection_succmap_response:\n\
+    \    sc-body|re: '\"succMap\"\\s*:\\s*\\{[^}]*(\\/etc\\/|\\/var\\/spool\\/cron|\\\
+    /root\\/|\\/home\\/[^}]+\\/.ssh)'\n  condition: selection_traversal_upload or\
+    \ selection_sensitive_write_path or selection_succmap_response\nfalsepositives:\n\
+    \  - Legitimate file upload services writing to controlled directories\n  - Authorized\
+    \ administrative tools with validated path inputs\ntags:\n  - attack.initial_access\n\
+    \  - attack.persistence\n  - attack.t1190\n  - attack.t1505\n  - attack.t1083\n\
+    \  - cwe.22\n  - cve.2024-55659"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55659
+    Arbitrary File Write via Path Traversal Upload - Sensitive Destination"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(\x22|\x27|=)(\.\.[\x2f\x5c]|%2e%2e[%2f%5c]|%252e%252e)[^\x22\x27&\s]*(etc|cron|spool|root|ssh|init|profile)/Pi";
+    classtype:web-application-attack; sid:9002640; rev:1; reference:cve,2024-55659;
+    reference:cwe,22;)
+  - "title: Go Template SSTI - Environment Variable Exfiltration (CVE-2024-55660)\n\
+    id: e590d235-1bba-5282-b255-e711232f20e4\nstatus: experimental\nlevel: high\n\
+    description: Detects Server-Side Template Injection (SSTI) attempts using Go template\n\
+    \  syntax to read environment variables. Attackers inject Go template expressions\
+    \ such\n  as {{ env \"VAR\" }} or {{ expandenv \"$VAR\" }} into user-controlled\
+    \ template parameters\n  to exfiltrate secrets (API keys, DB passwords, cloud\
+    \ credentials). CWE-1336.\nlogsource:\n  category: webserver\ndetection:\n  selection_env_func:\n\
+    \    cs-body|re: '(?i)\\{\\{\\s*(env|expandenv)\\s+[\"\\$]'\n  selection_sensitive_vars:\n\
+    \    cs-body|re: '(?i)(SECRET|PASSWORD|API_KEY|AWS_SECRET|TOKEN|CREDENTIAL|PRIVATE_KEY)'\n\
+    \  selection_go_template_syntax:\n    cs-body|re: '\\{\\{[^}]*(env|expandenv)[^}]*\\\
+    }\\}'\n  condition: selection_env_func or (selection_go_template_syntax and selection_sensitive_vars)\n\
+    falsepositives:\n  - Applications that legitimately accept Go template strings\
+    \ as input\n  - Template preview or debugging endpoints with proper authentication\n\
+    tags:\n  - attack.initial_access\n  - attack.execution\n  - attack.credential_access\n\
+    \  - attack.t1190\n  - attack.t1552.001\n  - cwe.1336\n  - cve.2024-55660"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-55660
+    Go Template SSTI Environment Variable Exfiltration"; flow:to_server,established;
+    content:"template"; http_client_body; pcre:"/\{\{\s*(env|expandenv)\s+[\"$]/Pi";
+    classtype:web-application-attack; sid:9023462; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-55657
+  level: 2
+  techniques:
+  - arbitrary_file_read_via_template_render_endpoint
+  - absolute_path_injection
+  - relative_path_traversal_with_dotdot_sequences
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini
+  - arbitrary_file_read_of_proc_self_environ
+  - application_source_code_disclosure
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T12:25:48.680205'
+- cve_id: CVE-2024-55658
+  level: 2
+  techniques:
+  - path_traversal_via_exportResources_endpoint
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_maps
+  - application_source_code_disclosure
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T12:32:47.075924'
+- cve_id: CVE-2024-55659
+  level: 2
+  techniques:
+  - arbitrary_file_write_via_path_traversal_in_assetsDirPath
+  - path_traversal_via_dotdot_sequences
+  - arbitrary_file_read_via_read_endpoint
+  - credential_exfiltration_from_secrets_ini
+  - stored_xss_via_html_svg_upload
+  - config_file_overwrite
+  - ssh_authorized_keys_write_attempt
+  - cron_backdoor_write_attempt
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T12:39:44.020126'
+- cve_id: CVE-2024-55660
+  level: 2
+  techniques:
+  - ssti_via_sprig_env_function
+  - ssti_via_sprig_expandenv_function
+  - environment_variable_exfiltration
+  - credential_leakage
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T12:46:52.671581'
+- cve_id: CVE-2025-21609
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T15:12:30.918911'

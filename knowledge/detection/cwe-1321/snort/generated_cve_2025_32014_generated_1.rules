@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-32014-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2025-32014 Prototype Pollution via JSON Body (CWE-1321)"; flow:to_server,established; content:"application/json"; http_header; pcre:"/[\"'](__proto__|constructor\s*[\.[\]]\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)\s*[\"'\]]\s*[\":,\{]/Pi"; classtype:web-application-attack; sid:9025647; rev:1;)

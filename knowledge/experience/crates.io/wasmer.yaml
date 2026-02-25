@@ -1,0 +1,33 @@
+package: wasmer
+ecosystem: crates.io
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n  Downloaded unicode-width v0.1.14\n\
+    \  Downloaded tokio-macros v2.7.0\n  Downlo"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 101):\n...\n  Downloaded http v0.2.12\n  Downloaded\
+    \ serde_json v1.0.149\n  Downloaded toki"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-38358
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T10:25:45.024340'

@@ -1,0 +1,72 @@
+package: invokeai
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - torch
+  - picklescan
+  - invokeai
+  env_requirements: []
+  dockerfile_notes:
+  - Pin torch version to 2.1.0 for CPU-only install
+  - Use --no-deps when installing invokeai to avoid GPU deps
+  - Install torch before other deps for invokeai
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts
+  - Remove apt cache with rm -rf /var/lib/apt/lists/*
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - insecure_deserialization_pickle_rce
+  - torch_save_malicious_payload_via_model_install_api
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami_hostname
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server indicates potential debug mode or insecure config
+  - HTTP 500 on POST suggests potential error handling weaknesses
+  - Successful exploitation via model install API indicates lack of input validation
+  - Arbitrary file write to /tmp indicates insecure temporary file handling
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-12029 Python Pickle Deserialization RCE Attempt\nid: a5ae17bf-2169-5c08-a0b0-c5aeb95c1860\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2024-12029 \u2014 unsafe Python pickle deserialization\n  in a Werkzeug/Flask\
+    \ application. Attackers POST crafted pickle payloads (protocol\n  bytes \\x80\\\
+    x04 or similar) containing posix/system gadget chains to trigger\n  arbitrary\
+    \ code execution. Indicators include pickle protocol magic bytes,\n  __reduce__\
+    \ gadget patterns, base64-encoded pickle streams, and the characteristic\n  \"\
+    could not find MARK\" error response from malformed probe payloads.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_pickle_magic:\n    cs-body|contains:\n\
+    \      - \"__reduce__\"\n      - \"cposix\\nsystem\"\n      - \"csubprocess\\\
+    nPopen\"\n      - \"cos\\nsystem\"\n      - \"cbuiltins\\nexec\"\n  selection_pickle_b64:\n\
+    \    cs-body|re: '(?i)(gAS[VW]|gAJ[VW]|gAN[VW]|gAQ[VW])[A-Za-z0-9+/]{20,}={0,2}'\n\
+    \  selection_pickle_probe_error:\n    sc-status: 500\n    cs-body|re: '(?i)(could\
+    \ not find MARK|pickle|unpickling|invalid load key)'\n  condition: selection_pickle_magic\
+    \ or selection_pickle_b64 or selection_pickle_probe_error\nfalsepositives:\n \
+    \ - Applications that legitimately accept serialized Python objects (internal\
+    \ APIs only)\n  - Binary file upload endpoints that may contain coincidental byte\
+    \ sequences\ntags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n\
+    \  - cwe.502\n  - cve.2024-12029"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-12029
+    Python Pickle Deserialization RCE Attempt"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/[\x80][\x02-\x05](?:c(?:os|posix|subprocess|builtins)\n(?:system|popen|Popen|exec|eval)|.*?__reduce__)/Ps";
+    classtype:web-application-attack; sid:9062767; rev:1; reference:cve,2024-12029;
+    reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-12029
+  level: 3
+  techniques:
+  - insecure_deserialization_pickle_rce
+  - torch_save_malicious_payload_via_model_install_api
+  - arbitrary_file_write_tmp_pwned
+  - command_execution_id_whoami_hostname
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T03:42:02.482194'

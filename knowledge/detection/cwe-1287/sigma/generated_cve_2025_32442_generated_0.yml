@@ -1,0 +1,37 @@
+title: CVE-2025-32442 Fastify JSON Schema Validation Bypass via Prototype Pollution
+id: 1ba66c74-90df-5d16-810f-84cd597d0bde
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-32442, a CWE-1287 improper input-type
+  validation flaw in Fastify. Attackers send JSON POST bodies containing prototype
+  pollution keys (__proto__, constructor, prototype) or unexpected privileged fields
+  that bypass JSON schema validation enforced by Fastify's ajv integration, enabling
+  unauthorized privilege escalation.
+logsource:
+  category: webserver
+detection:
+  selection_proto_pollution:
+    cs-method: POST
+    cs-body|re: '"(__proto__|constructor|prototype)"\s*:\s*\{'
+  selection_priv_field_injection:
+    cs-method: POST
+    cs-body|re: '"(admin|isAdmin|role|superuser|privileged)"\s*:\s*(true|"admin"|"administrator"|"superadmin")'
+  selection_schema_bypass_response:
+    sc-status: 200
+    cs-method: POST
+    cs-body|re: '"(invalid|unexpected|unknown)"\s*:'
+  condition: selection_proto_pollution or selection_priv_field_injection or selection_schema_bypass_response
+falsepositives:
+- Legitimate administrative API calls from trusted internal services
+- Development or testing environments with relaxed schema validation
+tags:
+- attack.initial_access
+- attack.privilege_escalation
+- attack.t1190
+- attack.t1548
+- cve.2025-32442
+- cwe.1287
+references:
+- https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-32442
+source: generated
+quality: 1.0

@@ -1,0 +1,36 @@
+title: SAML XML Signature Wrapping (XSW) Attack - CVE-2024-45409
+id: 0b941279-8c6d-5071-aae8-89885f85208e
+status: experimental
+level: high
+description: 'Detects SAML XML Signature Wrapping (XSW) attacks targeting the SAML
+  Assertion Consumer Service (ACS) endpoint. CVE-2024-45409 affects ruby-saml and
+  allows an attacker to submit a crafted SAMLResponse containing a wrapped or duplicated
+  assertion whose ID differs from the cryptographically signed assertion, bypassing
+  signature verification (CWE-347). Indicators include oversized SAMLResponse POST
+  bodies to /saml/acs and decoded XML containing multiple Assertion elements or mismatched
+  IDs.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_acs_post:
+    cs-method: POST
+    cs-uri-stem|contains: /saml/acs
+  selection_large_saml_body:
+    cs-body|re: (?i)SAMLResponse=[A-Za-z0-9+\/=]{2000,}
+  selection_xsw_decoded_indicators:
+    cs-body|re: (?i)SAMLResponse=.*(%3C|<)(saml|samlp).*Assertion.*ID=.*Assertion.*ID=
+  condition: selection_acs_post and (selection_large_saml_body or selection_xsw_decoded_indicators)
+falsepositives:
+- Legitimate SAML SSO logins with large assertions (tune threshold on SAMLResponse
+  length)
+- Federation scenarios with multiple attributes producing large payloads
+tags:
+- attack.initial_access
+- attack.credential_access
+- attack.t1606.002
+- cve.2024-45409
+- cwe.347
+source: generated
+quality: 1.0

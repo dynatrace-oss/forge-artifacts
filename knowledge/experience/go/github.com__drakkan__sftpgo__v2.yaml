@@ -1,0 +1,40 @@
+package: github.com/drakkan/sftpgo/v2
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/drakkan/sftpgo/v2' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False health=F"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 3/7: COPY go.mod .\n--> Using\
+    \ cache 624a9e65294d36abef4288ce951add0703bb1c"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n(24/25) Installing git-init-template\
+    \ (2.45.4-r0)\n(25/25) Installing musl-dev ("
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-37897
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T10:30:33.575215'
+- cve_id: CVE-2024-52801
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T10:16:43.911617'

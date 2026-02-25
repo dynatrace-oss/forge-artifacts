@@ -1,0 +1,122 @@
+package: tltneon/lgsl
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - tltneon/lgsl
+  env_requirements: []
+  dockerfile_notes:
+  - Install libmysqlclient-dev for mysqli extension
+  - Use docker-php-ext-install for PHP extensions like bz2 and mysqli
+  - Set DEBIAN_FRONTEND=noninteractive for non-interactive apt-get
+  - Clean apt lists after installation to reduce image size
+  - Copy composer.json before running composer install
+  - Configure composer audit.block-insecure before install
+  - Use --no-dev and --prefer-dist with composer install for production
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_malicious_game_server_info_endpoint
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - localstorage_exfiltration_payload
+  - html_entity_decode_bypass
+  - reflected_xss_via_inject_parameter
+  - script_tag_injection_via_referer_header
+  - cookie_exfiltration_payload
+  failed_techniques: []
+  payload_hints:
+  - redirects can manipulate exploitation flow
+  - potential for LFI or code execution
+  - exploitable in local environments
+  - multiple XSS vectors indicate poor input validation
+  - referer header is vulnerable to script tag injection
+  - img tag onerror event can be used for xss
+  - localstorage data can be exfiltrated
+  - cookie data can be stolen with crafted payloads
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56361 LGSL Stored XSS via Payload Parameter (CWE-79)\nid: f6fdbb66-9a1b-566c-939b-41bf718cbf99\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-56361,\
+    \ a stored Cross-Site Scripting vulnerability\n  in the LGSL (Live Game Server\
+    \ List) PHP library. Attackers POST a request containing\n  a 'payload' parameter\
+    \ with unsanitised HTML/JavaScript (script tags, event handlers,\n  javascript:\
+    \ URIs) to a game-server query endpoint. The payload is stored and later\n  reflected\
+    \ unsanitised into the /details HTML response, enabling cookie exfiltration\n\
+    \  and arbitrary JavaScript execution. Covers raw and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_payload_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)payload=([^&]*(%3C|<))(img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%20on(error|load|click|focus|mouseover)%3D)'\n  selection_payload_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)payload=[^&]*(%3C|<)\\s*script[\\s>%]'\n  selection_payload_javascript_uri:\n\
+    \    cs-body|re: '(?i)(^|&)payload=[^&]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_payload_cookie_exfil:\n    cs-body|re: '(?i)(^|&)payload=[^&]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_payload_encoded_xss:\n    cs-body|re: '(?i)(^|&)payload=[^&]*(%3Cscript|%3C[^%]*%20on(error|load|click|focus|mouseover)%3D)'\n\
+    \  condition: >\n    selection_payload_event_handler or selection_payload_script_tag\
+    \ or\n    selection_payload_javascript_uri or selection_payload_cookie_exfil or\n\
+    \    selection_payload_encoded_xss\nfalsepositives:\n  - Legitimate game server\
+    \ monitoring tools submitting HTML content in payload fields\n  - Security scanners\
+    \ performing XSS probing against LGSL endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56361"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56361
+    LGSL Stored XSS via Payload Parameter (CWE-79)"; flow:to_server,established; content:"payload=";
+    http_client_body; nocase; pcre:"/(?:^|&)payload=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|script|object|embed)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%20on(?:error|load|click|focus|mouseover)%3D|javascript\s*:|javascript%3A|%3Cscript[\s%3E])/Pi";
+    classtype:web-application-attack; sid:9085936; rev:1; reference:cve,2024-56361;
+    reference:cwe,79;)
+  - "title: CVE-2024-56517 LGSL Reflected XSS via HTTP Referer Header (CWE-79)\nid:\
+    \ a7c3e812-9f4d-4b21-8e3a-1d5f6c2b0e94\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-56517, a reflected Cross-Site Scripting\
+    \ vulnerability\n  in LGSL (Live Game Server List) v6.2.1 (PHP). The application\
+    \ reflects the HTTP Referer\n  header value unsanitised into HTML responses. Attackers\
+    \ craft requests with a malicious\n  Referer header containing script tags, JavaScript\
+    \ URI schemes, or HTML event handlers\n  to execute arbitrary JavaScript in victim\
+    \ browsers. Covers raw and URL-encoded variants.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_referer_script_tag:\n    cs-referer|re: '(?i)(<script[\\\
+    s>]|<\\/script>|javascript\\s*:)'\n  selection_referer_event_handler:\n    cs-referer|re:\
+    \ '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_referer_javascript_uri:\n    cs-referer|re: '(?i)(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_referer_data_uri:\n\
+    \    cs-referer|re: '(?i)<[^>]+\\s+(src|href|action)\\s*=\\s*[\"\\x27]?\\s*data\\\
+    s*:'\n  selection_referer_cookie_exfil:\n    cs-referer|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_referer_encoded_xss:\n\
+    \    cs-referer|re: '(?i)(%3Cscript|%3C[^%]*%20on\\w+%3D|javascript%3A)'\n  condition:\
+    \ >\n    selection_referer_script_tag or selection_referer_event_handler or\n\
+    \    selection_referer_javascript_uri or selection_referer_data_uri or\n    selection_referer_cookie_exfil\
+    \ or selection_referer_encoded_xss\nfalsepositives:\n  - Legitimate rich-text\
+    \ content accidentally placed in Referer headers\n  - Security scanners performing\
+    \ XSS probing against LGSL endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56517"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56517
+    LGSL Reflected XSS via HTTP Referer Header (CWE-79)"; flow:to_server,established;
+    content:"Referer|3a|"; http_header; nocase; pcre:"/Referer\s*:\s*[^\r\n]*((<script[\s>]|<\/script>|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|eval\s*\x28|fetch\s*\x28|%3Cscript|javascript%3A))/Hi";
+    classtype:web-application-attack; sid:9009231; rev:1; reference:cve,2024-56517;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56361
+  level: 2
+  techniques:
+  - stored_xss_via_malicious_game_server_info_endpoint
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - localstorage_exfiltration_payload
+  - html_entity_decode_bypass
+  - reflected_xss_via_inject_parameter
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:25:41.583900'
+- cve_id: CVE-2024-56517
+  level: 2
+  techniques:
+  - script_tag_injection_via_referer_header
+  - cookie_exfiltration_payload
+  - img_onerror_event_handler_injection
+  - localstorage_exfiltration_payload
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T14:37:18.165991'

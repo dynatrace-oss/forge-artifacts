@@ -1,0 +1,34 @@
+package: jgniecki/minecraft-motd-parser
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'jgniecki/minecraft-motd-parser' is not declared\
+    \ in composer.json. You MUST add it as a dependency. | build=False deploy=False\
+    \ health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 2):\n...\nSTEP 6/9: RUN composer config audit.block-insecure\
+    \ false && composer install -"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\n\n\ndebconf: unable to initialize frontend: Dialog\ndebconf:\
+    \ (TERM is not set, so the dialog frontend is"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-47765
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T01:07:29.882437'

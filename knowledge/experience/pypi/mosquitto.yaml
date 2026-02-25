@@ -1,0 +1,34 @@
+package: mosquitto
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: paho-mqtt. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build="
+  - "MISSING VULNERABLE PACKAGE \u2014 'mosquitto' is not declared in requirements.txt\
+    \ or pyproject.toml. You MUST add it as a dependency and import/use it in your\
+    \ code. | build=False deploy=False health=False"
+  - "FABRICATION DETECTED \u2014 source code contains fake/mock service patterns:\
+    \ Raw TCP socket server (likely fake service): `socket.socket(socket.AF_INET,\
+    \ socket.SOCK_STREAM)\n            ssock.setsockopt(s`."
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-3935
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T04:47:08.080681'

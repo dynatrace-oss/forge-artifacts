@@ -1,0 +1,42 @@
+title: CVE-2025-32025 bep/imagemeta PNG Resource Exhaustion DoS Attempt
+id: ebcc698a-5d0c-5244-9f42-d448d6df71fe
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-32025 in github.com/bep/imagemeta where
+  a crafted PNG image is submitted to an image-processing endpoint, triggering unbounded
+  memory allocation during PNG chunk parsing (CWE-770). Matches on POST requests carrying
+  PNG content-type to image/upload/processing endpoints, or abnormally large image
+  uploads indicative of a resource-exhaustion payload.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_png_upload:
+    cs-method: POST
+    cs-uri|re: (?i)(image|upload|meta|thumb|resize|process|parse|convert|media)
+    cs-content-type|contains:
+    - image/png
+    - image/x-png
+    - multipart/form-data
+  selection_large_png_body:
+    cs-method: POST
+    cs-bytes|gt: 10485760
+    cs-content-type|contains:
+    - image/png
+    - multipart/form-data
+  selection_png_magic_in_body:
+    cs-method: POST
+    cs-body|re: (?i)(image|upload|meta|thumb|resize|process|parse|convert|media)
+    cs-uri|re: (?i)(image|upload|meta|thumb|resize|process|parse|convert|media)
+  condition: selection_png_upload or selection_large_png_body or selection_png_magic_in_body
+falsepositives:
+- Legitimate large image uploads to media processing services
+- Automated image pipeline tools submitting valid PNG files
+tags:
+- attack.impact
+- attack.t1499.002
+- cve.2025-32025
+- cwe.770
+source: generated
+quality: 1.0

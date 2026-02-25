@@ -1,0 +1,22 @@
+title: XXE - Outbound Connection After XML Processing
+id: forge-cwe611-net-001
+status: experimental
+level: high
+description: Detects outbound HTTP/DNS connections from XML processing context
+logsource:
+  product: zeek
+  category: network_connection
+detection:
+  selection:
+    src_ip: "$HTTP_SERVERS"
+    dst_port:
+      - 80
+      - 443
+      - 53
+  condition: selection
+falsepositives:
+  - Legitimate outbound API calls and DNS resolution
+tags:
+  - attack.exfiltration
+  - attack.t1048
+  - cwe.611

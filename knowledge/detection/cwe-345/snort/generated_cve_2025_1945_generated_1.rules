@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-1945-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-1945 Picklescan Bypass ZIP Header Mismatch - Malicious Pickle Upload"; flow:to_server,established; content:"POST"; http_method; content:"multipart/form-data"; http_header; pcre:"/\.p(?:kl|ickle)\b/Hi"; content:"|50 4B 03 04|"; within:512; content:"|50 4B 01 02|"; distance:0; pcre:"/\x50\x4B\x03\x04.{26}([^\x00][^\x00]{0,254})\x50\x4B\x01\x02.{28}(?!\1)/Rs"; classtype:web-application-attack; sid:9091676; rev:1;)

@@ -1,0 +1,63 @@
+package: grpc
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CVE-2024-11407 zero-copy iov_base pointer miscalculation via /vuln/zerocopy endpoint
+  - Data corruption demonstration with varying byte offsets (1-128 bytes)
+  - Memory disclosure via re-transmission of earlier buffer contents (sensitive data
+    leak)
+  - DoS via 100% RPC corruption rate with zerocopy enabled
+  - Vulnerable channel configuration confirmation via /vuln/send endpoint
+  failed_techniques: []
+  payload_hints:
+  - /vuln/zerocopy endpoint vulnerable to zero-copy iov_base pointer miscalculation
+  - /vuln/send endpoint confirms vulnerable channel config
+  - Byte offset variation (1-128) corrupts data
+  - Re-transmitted buffer contents disclose sensitive data
+  - 100% RPC corruption rate causes DoS
+detection:
+  effective_rule_patterns:
+  - "title: gRPC Zero-Copy Data Corruption Attempt - CVE-2024-11407\nid: 18b6f6a1-1796-54bd-80b0-9e2aa4d85ecc\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation attempts\
+    \ targeting the gRPC zero-copy TCP send path (CVE-2024-11407 / CWE-682). Attackers\
+    \ send crafted POST requests with zero-copy enabled and a byte_offset parameter\
+    \ to trigger incorrect buffer length calculations, potentially causing sensitive\
+    \ data re-transmission or memory corruption.\nlogsource:\n    category: webserver\n\
+    detection:\n    zerocopy_flag:\n        cs-body|contains: '\"use_zerocopy\": true'\n\
+    \    byte_offset_param:\n        cs-body|re: '\"byte_offset\"\\s*:\\s*\\d+'\n\
+    \    large_repeated_payload:\n        cs-body|re: '\"payload\"\\s*:\\s*\"([A-Za-z0-9+/=])\\\
+    1{31,}'\n    condition: (zerocopy_flag and byte_offset_param) or (zerocopy_flag\
+    \ and large_repeated_payload)\nfalsepositives:\n    - Legitimate gRPC zero-copy\
+    \ performance testing with byte_offset parameters\n    - Internal load/stress\
+    \ testing tools targeting gRPC endpoints\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1190\n    - cve.2024-11407\n    - cwe.682"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-11407
+    gRPC Zero-Copy Data Corruption Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:"application/json"; http_header; pcre:"/\"use_zerocopy\"\s*:\s*true/Pi";
+    pcre:"/\"byte_offset\"\s*:\s*\d+/Pi"; classtype:web-application-attack; sid:9005573;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-11407
+  level: 2
+  techniques:
+  - CVE-2024-11407 zero-copy iov_base pointer miscalculation via /vuln/zerocopy endpoint
+  - Data corruption demonstration with varying byte offsets (1-128 bytes)
+  - Memory disclosure via re-transmission of earlier buffer contents (sensitive data
+    leak)
+  - DoS via 100% RPC corruption rate with zerocopy enabled
+  - Vulnerable channel configuration confirmation via /vuln/send endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T09:52:19.641648'

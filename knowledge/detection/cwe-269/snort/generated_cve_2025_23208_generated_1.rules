@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-23208-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23208 zot Group Revocation Bypass - Stale Admin Group Re-append on Login"; flow:to_server,established; content:"POST"; http_method; content:"/login"; http_uri; pcre:"/\"(groups|current_groups)\"\s*:\s*\[[^\]]*\"(admins|admin|superuser|root)\"/Pi"; classtype:web-application-attack; sid:9091698; rev:1;)

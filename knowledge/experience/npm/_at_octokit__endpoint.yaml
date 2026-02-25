@@ -1,0 +1,63 @@
+package: '@octokit/endpoint'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@octokit/endpoint'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'Server responds with ''x-powered-by: Express'' header, indicating Express.js
+    framework'
+  - Repeated exploit script runs indicate potential for Denial of Service (DoS) via
+    repeated requests
+  - Successful GET requests return HTTP 200, suggesting no authentication or rate
+    limiting
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25285 Express.js ReDoS via Oversized Accept Header or Crafted\
+    \ URL\nid: f0db15ca-e2ac-5eab-a0f7-4bf560c64a30\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects potential exploitation of CVE-2025-25285, a\
+    \ ReDoS vulnerability in an Express.js\n  application. Attackers trigger catastrophic\
+    \ backtracking via two vectors: (1) an oversized\n  Accept header containing 10,000+\
+    \ characters, or (2) a crafted URL to the /parse-url endpoint\n  containing long\
+    \ sequences of repeated brace characters followed by '@', causing event-loop\n\
+    \  blocking and denial of service.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_large_accept_header:\n    cs-headers|re: '(?i)accept\\s*:[^\\r\\\
+    n]{10000,}'\n  selection_redos_accept_pattern:\n    cs-headers|re: '(?i)accept\\\
+    s*:(?:[^,]{0,100},\\s{10,}){10,}'\n  selection_parse_url_brace_redos:\n    cs-uri-stem|contains:\
+    \ '/parse-url'\n    cs-uri-query|re: '\\{.{500,}@'\n  selection_parse_url_body_redos:\n\
+    \    cs-uri-stem|contains: '/parse-url'\n    cs-body|re: '\\{.{500,}@'\n  condition:\
+    \ selection_large_accept_header or selection_redos_accept_pattern or selection_parse_url_brace_redos\
+    \ or selection_parse_url_body_redos\nfalsepositives:\n  - Legitimate clients sending\
+    \ unusually large Accept headers\n  - Load testing tools with large header or\
+    \ URL payloads\n  - Applications passing long URLs with special characters to\
+    \ a parse-url endpoint\ntags:\n  - attack.availability\n  - attack.t1499.004\n\
+    \  - cve.2025-25285\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25285
+    Express.js ReDoS Oversized Accept Header"; flow:to_server,established; pcre:"/^Accept\s*:[^\r\n]{10000,}/Hmi";
+    threshold:type limit,track by_src,count 1,seconds 60; classtype:web-application-attack;
+    sid:9064831; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25285
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:25:59.896617'

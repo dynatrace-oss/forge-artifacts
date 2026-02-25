@@ -1,0 +1,26 @@
+title: CVE-2024-43404 Python Eval/Expression Injection Attempt
+id: d3067513-dd1c-5a7e-aff8-9da663ed1807
+status: experimental
+level: critical
+description: Detects Python eval/expression injection attempts via the expression
+  parameter. Attackers submit Python code constructs such as __import__, os.popen,
+  open(), or __builtins__ to achieve remote code execution or sensitive file disclosure
+  (CWE-95).
+logsource:
+  category: webserver
+detection:
+  selection_field:
+    cs-body|contains: '"expression"'
+  selection_patterns:
+    cs-body|re: (?i)(__import__|__builtins__|__globals__|__class__|os\.(popen|system|execv|environ)|subprocess\.(Popen|call|run)|open\s*\([\x27\x22]\s*\/?(etc|proc|app|root|home|var)|eval\s*\(|exec\s*\()
+  condition: selection_field and selection_patterns
+falsepositives:
+- Legitimate mathematical or safe expression evaluators that do not expose Python
+  builtins
+tags:
+- attack.execution
+- attack.t1059.006
+- cwe.95
+- cve.2024-43404
+source: generated
+quality: 1.0

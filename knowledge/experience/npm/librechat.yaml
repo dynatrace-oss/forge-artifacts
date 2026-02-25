@@ -1,0 +1,138 @@
+package: librechat
+ecosystem: npm
+cve_count: 8
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - multer
+  - librechat
+  - jsonwebtoken
+  env_requirements: []
+  dockerfile_notes:
+  - Use 'npm install' without '--force' to avoid suppressing critical errors
+  - Ensure 'librechat' is properly imported in application code to avoid fabrication
+    detection
+  - Pin Node.js version to 20 to match base image
+  - Add 'librechat' to package.json dependencies to resolve E404 error
+  - Verify 'librechat' is correctly imported in application code
+  - Avoid using 'npm install --force' to prevent suppressing critical errors
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'librechat' is not declared in package.json\
+    \ dependencies. You MUST add it and require/import it in your application code.\
+    \ | build=False deploy=False health=False"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nno"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n\nnpm warn using --force Recommended\
+    \ protections disabled.\nnpm error code E404"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: librechat. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build="
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Null byte injection in filename allows potential file upload manipulation
+  - Multipart upload causes server disconnection, indicating potential DoS
+  - Unauthenticated requests can cause denial of service
+  - Express server behind librechat may reveal tech stack
+  - Express server reveals tech stack via 'x-powered-by' header
+  - Malformed POST body causes uncaught exception, potentially leading to DoS
+  - Server disconnection occurs with multipart upload, indicating potential DoS vector
+  - Unauthenticated requests can cause server error and potential process exit
+detection:
+  effective_rule_patterns:
+  - "title: Null Byte Injection Attempt - CVE-2024-11169\nid: fef4a08c-0277-532c-8d96-4c5d82f2759e\n\
+    status: experimental\nlevel: high\ndescription: Detects null byte injection in\
+    \ HTTP requests targeting file path handling, characteristic of CVE-2024-11169.\
+    \ A null byte (%00 or \\x00) injected into a filename or path parameter can bypass\
+    \ validation and crash or manipulate server-side file operations.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_uri:\n        cs-uri|re: '%00|\\\
+    \\x00|\\u0000'\n    selection_body:\n        cs-method: POST\n        cs-body|re:\
+    \ '%00|\\\\x00|\\u0000'\n    condition: selection_uri or selection_body\nfalsepositives:\n\
+    \    - Unusual but legitimate binary data uploads\n    - Fuzzing or security scanning\
+    \ tools in authorized use\ntags:\n    - attack.initial_access\n    - attack.t1190\n\
+    \    - cwe.115\n    - cve.2024-11169"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-11169
+    Null Byte Injection in File Upload Path"; flow:to_server,established; pcre:"/(?:filename|file|path|name)=[^\r\n]*%00/Pi";
+    classtype:web-application-attack; sid:9015950; rev:1;)
+  - "title: CVE-2024-11173 - LibreChat Uncaught Exception via Malformed Request\n\
+    id: a3266a1c-cb25-5c4d-84a1-7028754a3631\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-11173 in LibreChat where sending\
+    \ a POST request with an empty or malformed body to an undefined endpoint triggers\
+    \ an uncaught exception (CWE-248), causing the server to crash and disconnect\
+    \ without sending a response.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_crash_response:\n    sc-status:\n      - 0\n      - 502\n      -\
+    \ 503\n  selection_empty_post:\n    cs-method: POST\n    cs-bytes:\n      - 0\n\
+    \      - 2\n  condition: selection_crash_response and selection_empty_post\nfalsepositives:\n\
+    \  - Network interruptions causing legitimate connection drops\n  - Load balancer\
+    \ health checks with empty bodies\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - cve.2024-11173\n  - cwe.248"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-11173 LibreChat
+    Uncaught Exception via Undefined Endpoint - CWE-248"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/Content-Length\s*:\s*[02]\b/Hi"; classtype:web-application-attack;
+    sid:9033647; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-11170
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:04:09.849940'
+- cve_id: CVE-2024-10361
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:18:09.898720'
+- cve_id: CVE-2024-12580
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:34:59.052862'
+- cve_id: CVE-2024-10366
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:59:02.541919'
+- cve_id: CVE-2024-11167
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:15:59.115409'
+- cve_id: CVE-2024-11169
+  level: 1
+  techniques:
+  - null_byte_filename_injection
+  - multipart_upload_crash
+  - unauthenticated_dos
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T05:18:55.419143'
+- cve_id: CVE-2024-11172
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:36:21.097412'
+- cve_id: CVE-2024-11173
+  level: 1
+  techniques:
+  - open_registration_jwt_acquisition
+  - malformed_post_body_no_endpoint_uncaught_exception
+  - dos_via_process_exit_on_uncaught_exception
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T06:05:24.374718'

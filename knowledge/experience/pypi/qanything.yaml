@@ -1,0 +1,60 @@
+package: qanything
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - qanything
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - union_based_sqli_via_get_knowledge_base_name
+  - sqlite_master_schema_enumeration
+  - mass_deletion_via_or_1_equals_1_in_delete_files
+  - union_based_sqli_via_get_file_by_status
+  failed_techniques: []
+  payload_hints:
+  - Test both GET and POST requests
+  - Werkzeug/3.1.8 may have known vulns
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-7099 SQL Injection via kb_ids Parameter\nid: 76b843bd-ed34-5ff6-b7a3-09ea3d4346a6\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SQL injection exploitation\
+    \ of CVE-2024-7099 via the kb_ids JSON array parameter.\n  The vulnerable application\
+    \ fails to sanitize knowledge-base IDs before constructing SQL\n  queries, allowing\
+    \ UNION-based injection to exfiltrate user credentials (user_id, email,\n  password_hash)\
+    \ from the User table. Exploitation reaches L2 (script-assisted data exfil).\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_sqli_union:\n    cs-body|re:\
+    \ '(?i)(UNION(\\s|%20|\\+)+(ALL(\\s|%20|\\+)+)?SELECT)'\n  selection_sqli_keywords:\n\
+    \    cs-body|re: '(?i)(password_hash|password|passwd|user_id|email|information_schema|sqlite_master|pg_shadow|pg_catalog)'\n\
+    \  selection_sqli_comment:\n    cs-body|re: '(?i)(\\-\\-\\s*[\"\\]]|%23|#\\s*[\"\
+    \\]]|/\\*)'\n  selection_sqli_metachar:\n    cs-body|re: '(?i)(\"kb_ids\"\\s*:\\\
+    s*\\[\\s*\"[^\"]*\\'[^\"]*\")'\n  condition: selection_sqli_union or (selection_sqli_metachar\
+    \ and selection_sqli_comment) or (selection_sqli_union and selection_sqli_keywords)\n\
+    falsepositives:\n  - Legitimate knowledge-base IDs that coincidentally contain\
+    \ SQL-like substrings (extremely unlikely)\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cwe.89\n  - cve.2024-7099\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-7099"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-7099 SQL Injection
+    UNION SELECT via kb_ids JSON Parameter"; flow:to_server,established; content:"kb_ids";
+    http_client_body; pcre:"/\"kb_ids\"\s*:\s*\[[^\]]*'[^\]]*(?:UNION(?:\s|%20|\+)+(?:ALL(?:\s|%20|\+)+)?SELECT|(?:%55|U)(?:%4e|N)(?:%49|I)(?:%4f|O)(?:%4e|N))/Pi";
+    classtype:web-application-attack; sid:9012361; rev:1; reference:cve,2024-7099;
+    reference:cwe,89;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-7099
+  level: 2
+  techniques:
+  - union_based_sqli_via_get_knowledge_base_name
+  - sqlite_master_schema_enumeration
+  - mass_deletion_via_or_1_equals_1_in_delete_files
+  - union_based_sqli_via_get_file_by_status
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:38:20.567312'

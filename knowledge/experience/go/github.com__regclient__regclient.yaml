@@ -1,0 +1,60 @@
+package: github.com/regclient/regclient
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return application/json content-type
+  - Successful command execution with 'go version' and 'ls' commands
+  - File read possible with 'read_file' function
+  - Exploit script runs successfully with and without 'timeout' parameter
+  - System information revealed through '/etc/os-release' and 'ls /' commands
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24882 regclient Unvalidated OCI Reference Submission\nid: 771f4c96-5761-5bd5-9f6b-42feed159863\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-24882\
+    \ in regclient (CWE-20, CWE-345).\n  manifest.New with WithRef(r) does not validate\
+    \ the supplied OCI image reference,\n  allowing attackers to pass crafted registry\
+    \ references (malformed hostnames,\n  digest bypasses, tag injections) that bypass\
+    \ integrity verification.\n  Detects HTTP requests carrying suspicious OCI reference\
+    \ patterns in URI or body.\nlogsource:\n  category: webserver\ndetection:\n  selection_crafted_ref_query:\n\
+    \    cs-uri-query|re: '(?i)(ref|image|manifest|digest|tag)=[^&]*(\\.\\.[\\\\/\
+    \ ]|%2e%2e|@sha256:[a-f0-9]{0,63}[^a-f0-9]|:[^/&]*[;&|`$]|[^a-zA-Z0-9._\\-:/]@)'\n\
+    \  selection_crafted_ref_body:\n    cs-method:\n      - POST\n      - PUT\n  \
+    \  cs-body|re: '(?i)\"(ref|image|reference|manifest|tag)\"\\s*:\\s*\"[^\"]*(\\\
+    .\\.[/\\\\]|@sha256:[a-f0-9]{0,63}[^a-f0-9\"]|[^a-zA-Z0-9._\\-:/]@[^\"]*|:[^\"\
+    /]*[;&|`$][^\"]*)\"'\n  selection_recon_go_env:\n    cs-uri-stem|contains:\n \
+    \     - /vuln\n      - /exploit\n      - /manifest\n      - /regclient\n    cs-method:\
+    \ GET\n  condition: selection_crafted_ref_query or selection_crafted_ref_body\
+    \ or selection_recon_go_env\nfalsepositives:\n  - Legitimate OCI registry clients\
+    \ submitting valid image references\n  - CI/CD pipelines pulling images with complex\
+    \ tag names\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - cwe.20\n\
+    \  - cwe.345\n  - cve.2025-24882"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24882
+    regclient Unvalidated OCI Reference - Crafted Ref Injection"; flow:to_server,established;
+    pcre:"/(?:ref|image|manifest|digest|tag)=[^& ]*(?:\.\.[\x2f\x5c]|%2e%2e|@sha256:[a-f0-9]{0,63}[^a-f0-9]|[^a-zA-Z0-9._\x2d\x3a\x2f]@)/Ui";
+    classtype:web-application-attack; sid:9023385; rev:1; reference:cve,2025-24882;
+    reference:cwe,20; reference:cwe,345;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24882
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T19:48:08.995077'

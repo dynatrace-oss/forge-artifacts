@@ -1,0 +1,38 @@
+title: CVE-2025-25300 smartbanner.js Open Redirect and XSS via javascript URI (CWE-601/CWE-79)
+id: 4d38ff38-828b-513c-9577-14d25cb2de73
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-25300, an Open Redirect and XSS vulnerability
+  in smartbanner.js before 1.14.1 running on Express.js. Attackers supply a javascript
+  URI or an external URL in the smart-banner URL or redirect parameter. The unsanitised
+  value is rendered as an href in the banner element, enabling arbitrary JavaScript
+  execution (CWE-79) or redirection to attacker-controlled sites (CWE-601). All exploitation
+  spans are GET requests.
+logsource:
+  category: webserver
+detection:
+  selection_javascript_uri_query:
+    cs-uri-query|re: (?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\s*=\s*[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_javascript_uri_path:
+    cs-uri|re: (?i)(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_open_redirect_external:
+    cs-uri-query|re: (?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\s*=\s*(https?:\/\/(?!localhost|127\.|10\.|192\.168\.|::1)[^&]+|\/\/[^&]+|%2F%2F[^&]+)
+  selection_data_uri:
+    cs-uri-query|re: (?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\s*=\s*[^&]*(data\s*:|data%3A)
+  selection_xss_exfil:
+    cs-uri-query|re: (?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\s*=\s*[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_javascript_uri_query or selection_javascript_uri_path or selection_open_redirect_external
+    or selection_data_uri or selection_xss_exfil
+falsepositives:
+- Legitimate SSO or OAuth flows redirecting to known trusted external identity providers
+- Applications explicitly configured to allow external callback or banner URLs
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1566
+- attack.t1059.007
+- cwe.601
+- cwe.79
+- cve.2025-25300
+source: generated
+quality: 1.0

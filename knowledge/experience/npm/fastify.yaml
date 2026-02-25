@@ -1,0 +1,69 @@
+package: fastify
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - fastify
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - content_type_case_manipulation_bypass
+  - content_type_whitespace_before_semicolon_bypass
+  - schema_validation_bypass_via_additionalproperties_false_circumvention
+  - sensitive_data_exfiltration_via_admin_flag_injection
+  - prototype_pollution_attempt_via_bypassed_validation
+  failed_techniques: []
+  payload_hints:
+  - case manipulation bypasses content-type validation
+  - whitespace before semicolon bypasses content-type validation
+  - 'additionalProperties: false can be circumvented'
+  - admin flag injection leads to sensitive data exfiltration
+  - prototype pollution possible via bypassed validation
+  - inconsistent response to POST requests with invalid content-type
+  - server responds with environment variables and /etc/passwd when exploited
+  - localhost:40657/api/users/search is a potential endpoint for exploitation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32442 Fastify JSON Schema Validation Bypass via Prototype Pollution\n\
+    id: 1ba66c74-90df-5d16-810f-84cd597d0bde\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-32442, a CWE-1287 improper input-type\
+    \ validation flaw in Fastify. Attackers send JSON POST bodies containing prototype\
+    \ pollution keys (__proto__, constructor, prototype) or unexpected privileged\
+    \ fields that bypass JSON schema validation enforced by Fastify's ajv integration,\
+    \ enabling unauthorized privilege escalation.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_proto_pollution:\n    cs-method: POST\n    cs-body|re:\
+    \ '\"(__proto__|constructor|prototype)\"\\s*:\\s*\\{'\n  selection_priv_field_injection:\n\
+    \    cs-method: POST\n    cs-body|re: '\"(admin|isAdmin|role|superuser|privileged)\"\
+    \\s*:\\s*(true|\"admin\"|\"administrator\"|\"superadmin\")'\n  selection_schema_bypass_response:\n\
+    \    sc-status: 200\n    cs-method: POST\n    cs-body|re: '\"(invalid|unexpected|unknown)\"\
+    \\s*:'\n  condition: selection_proto_pollution or selection_priv_field_injection\
+    \ or selection_schema_bypass_response\nfalsepositives:\n  - Legitimate administrative\
+    \ API calls from trusted internal services\n  - Development or testing environments\
+    \ with relaxed schema validation\ntags:\n  - attack.initial_access\n  - attack.privilege_escalation\n\
+    \  - attack.t1190\n  - attack.t1548\n  - cve.2025-32442\n  - cwe.1287\nreferences:\n\
+    \  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2025-32442"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-32442 Fastify
+    JSON Schema Validation Bypass - Prototype Pollution or Privilege Field Injection";
+    flow:to_server,established; content:"POST"; http_method; content:"application/json";
+    http_header; pcre:"/\"(__proto__|constructor|prototype)\"\s*:\s*\{/Pi"; classtype:web-application-attack;
+    sid:9003888; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32442
+  level: 2
+  techniques:
+  - content_type_case_manipulation_bypass
+  - content_type_whitespace_before_semicolon_bypass
+  - schema_validation_bypass_via_additionalproperties_false_circumvention
+  - sensitive_data_exfiltration_via_admin_flag_injection
+  - prototype_pollution_attempt_via_bypassed_validation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:23:15.920396'

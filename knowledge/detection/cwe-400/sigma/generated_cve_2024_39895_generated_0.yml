@@ -1,0 +1,33 @@
+title: GraphQL Field Duplication DoS Attempt - CVE-2024-39895
+id: 5bb4c046-d6c2-520c-966c-19b068a241a5
+status: experimental
+level: high
+description: Detects GraphQL queries with massively duplicated field selections indicative
+  of a resource exhaustion (DoS) attack against Directus or similar GraphQL endpoints.
+  Attackers repeat field names hundreds or thousands of times within a single query
+  to exhaust server CPU/memory (CWE-400).
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri|contains: /graphql
+    cs-method: POST
+  selection_body_duplication:
+    cs-body|re: (?i)\b(\w+)(\s+\1){19,}
+  selection_body_aggregated:
+    cs-body|contains:
+    - _aggregated
+    - max {
+    - min {
+    - sum {
+    - count {
+  condition: selection_endpoint and (selection_body_duplication or selection_body_aggregated)
+falsepositives:
+- Legitimate large GraphQL queries with repeated fields (rare in production)
+tags:
+- attack.impact
+- attack.t1499.002
+- cwe.400
+- cve.2024-39895
+source: generated
+quality: 1.0

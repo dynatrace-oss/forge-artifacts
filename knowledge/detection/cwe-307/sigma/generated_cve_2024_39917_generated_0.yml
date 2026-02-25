@@ -1,0 +1,35 @@
+title: CVE-2024-39917 xrdp Brute Force - Improper Authentication Attempt Restriction
+id: 6ebad916-515e-5f7d-82a0-9c895885caaa
+status: experimental
+level: high
+description: 'Detects brute-force authentication attempts against xrdp (CVE-2024-39917)
+  where MaxLoginRetry is not enforced, allowing unlimited credential guessing. Looks
+  for repeated POST authentication requests returning HTTP 401 from the same source,
+  indicative of CWE-307 exploitation (no account lockout).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_auth_endpoint:
+    cs-method: POST
+    cs-uri|contains:
+    - /login
+    - /auth
+    - /session
+  selection_failed_auth:
+    sc-status: 401
+  selection_no_lockout:
+    cs-body|re: (?i)"(username|user|login)"\s*:\s*"[^"]+"
+  condition: selection_auth_endpoint and selection_failed_auth and selection_no_lockout
+falsepositives:
+- Legitimate users mistyping passwords (low frequency)
+- Automated integration tests against staging environments
+tags:
+- attack.credential_access
+- attack.t1110
+- attack.t1110.001
+- cve.2024-39917
+- cwe.307
+source: generated
+quality: 1.0

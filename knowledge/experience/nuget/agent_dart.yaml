@@ -1,0 +1,60 @@
+package: agent_dart
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Missing canister_ranges validation enables Cross-Subnet Certificate Forgery
+  - Lack of timestamp verification allows Stale Certificate Replay Attack
+  - Certificate expiry bypassed using Future Timestamp Attack
+  - Combined rogue subnet and expired timestamp attack succeeds
+  - Vulnerable endpoint shows distinct behavior compared to fixed version
+  - Application/json content-type returned for both valid and invalid requests
+  - POST requests with invalid data return HTTP 400 with application/jso content-type
+detection:
+  effective_rule_patterns:
+  - "title: Rogue Subnet Delegation Certificate Injection - CVE-2024-48915\nid: 749c8368-bbae-55ab-8640-9bced1c85263\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects attempts to exploit\
+    \ improper certificate/delegation validation (CWE-295) in\n  Internet Computer\
+    \ Protocol (ICP) agent libraries such as agent_dart <= 1.0.0-dev.2.\n  An attacker\
+    \ submits a crafted delegation object containing an attacker-controlled\n  subnetId\
+    \ and publicKey to impersonate a legitimate subnet and forge canister responses.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_delegation:\n \
+    \       cs-body|contains:\n            - '\"delegation\"'\n            - '\"subnetId\"\
+    '\n            - '\"publicKey\"'\n    selection_canister:\n        cs-body|contains:\n\
+    \            - '\"canisterId\"'\n            - '\"certificateTime\"'\n    selection_suspicious:\n\
+    \        cs-body|re: '\"subnetId\"\\s*:\\s*\"[^\"]{10,}\"'\n    condition: selection_delegation\
+    \ and selection_canister and selection_suspicious\nfalsepositives:\n    - Legitimate\
+    \ ICP agent certificate verification endpoints in development/test environments\n\
+    \    - Authorized subnet delegation management tooling\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1553\n    - cwe.295\n    - cve.2024-48915"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-48915
+    Rogue Subnet Delegation Certificate Injection Attempt (CWE-295)"; flow:to_server,established;
+    content:"POST"; http_method; content:"delegation"; http_client_body; content:"subnetId";
+    http_client_body; content:"publicKey"; http_client_body; content:"canisterId";
+    http_client_body; pcre:"/\"delegation\"\s*:\s*\{[^}]*\"subnetId\"\s*:\s*\"[^\"]{8,}\"/Pi";
+    classtype:web-application-attack; sid:9082424; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-48915
+  level: 1
+  techniques:
+  - Cross-Subnet Certificate Forgery via missing canister_ranges validation
+  - Stale Certificate Replay Attack via missing timestamp verification
+  - Future Timestamp Attack bypassing certificate expiry
+  - Combined rogue subnet + expired timestamp attack
+  - Demo attack endpoint exploitation showing vulnerable vs fixed behavior
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T02:28:50.005335'

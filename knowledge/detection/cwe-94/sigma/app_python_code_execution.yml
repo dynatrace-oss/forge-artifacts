@@ -1,0 +1,24 @@
+title: Python Dynamic Code Execution Pattern
+id: forge-cwe94-app-001
+status: experimental
+level: high
+description: Detects dynamic code execution in Python web applications
+logsource:
+  category: application
+  product: python
+detection:
+  selection:
+    log_message|contains:
+      - "eval() called with"
+      - "exec() called with"
+      - "compile() called with"
+      - "__import__("
+      - "os.system("
+      - "subprocess.call("
+  condition: selection
+falsepositives:
+  - Legitimate dynamic code execution in application logic
+tags:
+  - attack.execution
+  - attack.t1059.006
+  - cwe.94

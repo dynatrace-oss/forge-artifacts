@@ -1,0 +1,38 @@
+package: tarfile
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11.9-slim
+  working_deps:
+  - flask
+  env_requirements: []
+  dockerfile_notes:
+  - Use python:3.11-slim as base image for tarfile
+  - Use --no-cache-dir with pip install to avoid caching issues
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - log_analysis
+  failed_techniques: []
+  payload_hints:
+  - Server uses Werkzeug/3.1.8, may be vulnerable to Python-specific exploits
+  - Repeated POST requests accepted without rate limiting
+  - Exploit script executed multiple times without error
+  - Logs available via get_app_logs endpoint
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-6232
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - log_analysis
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T20:55:52.203141'

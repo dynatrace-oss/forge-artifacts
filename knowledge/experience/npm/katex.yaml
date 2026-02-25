@@ -1,0 +1,58 @@
+package: katex
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - katex
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - htmlData_attribute_name_injection_with_space
+  - event_handler_injection_via_unvalidated_attribute_name
+  - xss_demo_endpoint_exploitation
+  - post_render_api_exploitation
+  failed_techniques: []
+  payload_hints:
+  - Express server indicates potential for attribute-based injection
+  - XSS exploitation successful via demo endpoint and post-render API
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-23207 LaTeX htmlData HTML Injection via Web API\nid: 2af63712-e374-5c36-8f75-81ed686fdd44\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-23207,\
+    \ where the LaTeX \\htmlData command fails to sanitize attribute values, allowing\
+    \ injection of arbitrary HTML event handlers or script tags into rendered output\
+    \ (CWE-116). Attackers POST crafted LaTeX payloads containing on* event handlers\
+    \ or script tags to achieve XSS via the LaTeX rendering API.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_htmldata_events:\n    cs-body|re: '(?i)\\\
+    \\htmlData\\s*\\{[^}]*\\bon\\w+\\s*='\n  selection_htmldata_script:\n    cs-body|re:\
+    \ '(?i)\\\\htmlData\\s*\\{[^}]*<\\s*script'\n  selection_htmldata_fetch:\n   \
+    \ cs-body|re: '(?i)\\\\htmlData\\s*\\{[^}]*(fetch|XMLHttpRequest|document\\.cookie|localStorage)'\n\
+    \  condition: selection_htmldata_events or selection_htmldata_script or selection_htmldata_fetch\n\
+    falsepositives:\n  - Legitimate LaTeX rendering services that intentionally allow\
+    \ HTML attribute injection\n  - Security testing and penetration testing tools\n\
+    tags:\n  - attack.initial_access\n  - attack.t1059.007\n  - cve.2025-23207\n \
+    \ - cwe.116"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2025-23207
+    LaTeX htmlData HTML Event Handler Injection"; flow:to_server,established; content:"latex";
+    http_client_body; nocase; content:"htmlData"; http_client_body; nocase; pcre:"/\\htmlData\s*\{[^}]*\bon\w+\s*=/Pi";
+    classtype:web-application-attack; sid:9057816; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-23207
+  level: 2
+  techniques:
+  - htmlData_attribute_name_injection_with_space
+  - event_handler_injection_via_unvalidated_attribute_name
+  - xss_demo_endpoint_exploitation
+  - post_render_api_exploitation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:51:14.344239'

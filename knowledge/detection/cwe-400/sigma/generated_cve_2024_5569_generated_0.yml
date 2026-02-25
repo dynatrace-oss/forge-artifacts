@@ -1,0 +1,38 @@
+title: CVE-2024-5569 Malformed ZIP Upload Causing Infinite Loop DoS (zipp)
+id: 2a151977-4439-5e4d-afa2-12dd398805c7
+status: experimental
+level: high
+description: 'Detects HTTP file upload requests containing a ZIP archive with double-slash
+  path entries (e.g. ''//dir/file.txt''), which trigger an infinite loop in the Python
+  zipp library (CWE-400 - Uncontrolled Resource Consumption). Exploitation causes
+  worker exhaustion and server unavailability (CVE-2024-5569).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_upload:
+    cs-method: POST
+    cs-uri|re: (?i)(upload|file|import|extract|zip|archive)
+    c-status:
+    - 500
+  selection_body_malformed_zip:
+    cs-body|re: \/\/[^/\s]
+  selection_content_type:
+    cs-headers|contains:
+    - multipart/form-data
+    - application/zip
+    - application/octet-stream
+    - application/x-zip
+  condition: (selection_upload and selection_content_type) or selection_body_malformed_zip
+falsepositives:
+- Legitimate ZIP files with UNC-style paths (rare in web upload contexts)
+- Network share paths submitted via web forms
+tags:
+- attack.impact
+- attack.t1499
+- attack.t1499.002
+- cwe.400
+- cve.2024-5569
+source: generated
+quality: 1.0

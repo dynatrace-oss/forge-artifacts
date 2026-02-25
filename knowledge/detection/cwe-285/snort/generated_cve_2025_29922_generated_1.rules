@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-29922-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-29922 kcp APIExport VirtualWorkspace Authorization Bypass"; flow:to_server,established; content:"/services/apiexport/"; http_uri; nocase; pcre:"/\/services\/apiexport\/[^\/]+\/[^\/]+\/(proxy|clusters|workspaces)/Ui"; classtype:web-application-attack; sid:9082282; rev:1;)

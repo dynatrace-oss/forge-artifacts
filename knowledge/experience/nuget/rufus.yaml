@@ -1,0 +1,74 @@
+package: rufus
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - dll_sideloading_plant_via_plant-dll_endpoint
+  - dll_sideloading_trigger_via_load-dll_endpoint
+  - sensitive_data_exfiltration_via_config_endpoint
+  - user_credential_exfiltration_via_users_endpoint
+  - rce_via_exec_endpoint_with_root_privileges
+  - etc_passwd_and_shadow_read_via_rce
+  - arbitrary_file_write_via_rce
+  failed_techniques: []
+  payload_hints:
+  - JSON payload manipulation may be effective due to JSON-based data exchange.
+  - Varying response content lengths could be used for data exfiltration or enumeration.
+  - Endpoints may be vulnerable to enumeration or data extraction through crafted
+    requests.
+  - RCE with root privileges indicates potential for severe system compromise.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-26624 Rufus DLL Side-Loading via Untrusted Search Path\nid: 41c2cef1-033a-57b7-b5d5-d6fcef636dd1\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects DLL side-loading\
+    \ exploitation of CVE-2025-26624 in Rufus 4.6 and earlier.\n  An attacker plants\
+    \ a malicious cfgmgr32.dll (or other Windows Setup API DLL) in the\n  application\
+    \ directory, which is searched before the legitimate System32 path due to\n  an\
+    \ untrusted/uncontrolled DLL search order (CWE-426/CWE-427). Covers both the\n\
+    \  host-level DLL planting and the resulting suspicious process execution.\nlogsource:\n\
+    \  product: windows\n  category: process_creation\ndetection:\n  selection_dll_sideload_parent:\n\
+    \    ParentImage|endswith:\n      - '\\rufus.exe'\n      - '\\rufus-4.exe'\n \
+    \   Image|endswith:\n      - '\\cmd.exe'\n      - '\\powershell.exe'\n      -\
+    \ '\\wscript.exe'\n      - '\\cscript.exe'\n      - '\\rundll32.exe'\n      -\
+    \ '\\regsvr32.exe'\n  selection_suspicious_dll_load:\n    Image|endswith:\n  \
+    \    - '\\rufus.exe'\n      - '\\rufus-4.exe'\n    ImageLoaded|endswith:\n   \
+    \   - '\\cfgmgr32.dll'\n      - '\\setupapi.dll'\n      - '\\newdev.dll'\n  filter_legitimate_system_paths:\n\
+    \    ImageLoaded|startswith:\n      - 'C:\\Windows\\System32\\'\n      - 'C:\\\
+    Windows\\SysWOW64\\'\n  selection_recon_after_load:\n    ParentImage|endswith:\n\
+    \      - '\\rufus.exe'\n      - '\\rufus-4.exe'\n    Image|endswith:\n      -\
+    \ '\\whoami.exe'\n      - '\\cmd.exe'\n      - '\\net.exe'\n      - '\\ipconfig.exe'\n\
+    \      - '\\hostname.exe'\n  condition: selection_dll_sideload_parent or (selection_suspicious_dll_load\
+    \ and not filter_legitimate_system_paths) or selection_recon_after_load\nfalsepositives:\n\
+    \  - Legitimate Rufus plugin or extension loading from non-system paths\n  - Software\
+    \ development environments testing DLL loading\ntags:\n  - attack.persistence\n\
+    \  - attack.privilege_escalation\n  - attack.defense_evasion\n  - attack.t1574.001\n\
+    \  - attack.t1574.002\n  - cwe.426\n  - cwe.427\n  - cve.2025-26624"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-26624 Rufus
+    DLL Side-Loading - Malicious DLL Plant via Web Endpoint"; flow:to_server,established;
+    content:"/plant-dll"; http_uri; pcre:"/[?&](?:dll|path|file|name)=[^&]*(?:cfgmgr32|setupapi|newdev|devmgr|msimg32|version|winmm)[^&]*\.dll/Ui";
+    classtype:web-application-attack; sid:9056086; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-26624
+  level: 2
+  techniques:
+  - dll_sideloading_plant_via_plant-dll_endpoint
+  - dll_sideloading_trigger_via_load-dll_endpoint
+  - sensitive_data_exfiltration_via_config_endpoint
+  - user_credential_exfiltration_via_users_endpoint
+  - rce_via_exec_endpoint_with_root_privileges
+  - etc_passwd_and_shadow_read_via_rce
+  - arbitrary_file_write_via_rce
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:49:48.176241'

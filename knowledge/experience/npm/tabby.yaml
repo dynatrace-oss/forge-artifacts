@@ -1,0 +1,118 @@
+package: tabby
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - tabby
+  - '@electron/fuses'
+  env_requirements: []
+  dockerfile_notes:
+  - Add 'tabby' to package.json dependencies and import it in application code
+  - Use 'npm install' without '--force' to avoid masking dependency issues
+  - Verify Node version compatibility (currently using Node 20)
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - run_as_node_fuse_code_injection
+  - arbitrary_file_read_secrets_ini
+  - arbitrary_file_read_etc_shadow_etc_passwd
+  - credential_exfiltration_aws_api_key_db_password
+  - arbitrary_file_write_tmp_pwned_txt
+  - child_process_execfilesync_code_injection
+  - environment_variable_exfiltration
+  - inspect_endpoint_rce
+  failed_techniques: []
+  payload_hints:
+  - /entitlements endpoint enumerates entitlements
+  - /check-entitlements verifies entitlements without proper validation
+  - DYLD_INSERT_LIBRARIES injection via /dyld-inject?DYLD_INSERT_LIBRARIES=
+  - POST /exploit generates LaunchAgent plist for TCC bypass
+  - /app/config/secrets.ini contains sensitive credentials like api_key and db_password
+  - com.apple.security.cs.allow-dyld-environment-variables entitlement is enabled
+  - Express framework used, potentially vulnerable to Node.js/Express exploits
+  - Lack of proper input validation enables code injection attacks
+  - Accessible endpoints may be vulnerable to further exploitation
+  - Sensitive data exposure via config files like secrets.ini
+  - Potential for RCE via inspect endpoint or child_process.execFileSync
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-55950 Incorrect Default Permissions - TCC Bypass via Dylib Injection\n\
+    id: f69ff401-2bec-5359-a5ad-50edb8bf33a4\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-55950, an incorrect default\
+    \ permissions vulnerability (CWE-276)\n  that allows privilege escalation via\
+    \ dynamic library injection from world-writable temp paths\n  (e.g. /tmp) to bypass\
+    \ macOS TCC (Transparency, Consent, and Control) access controls.\n  Indicators\
+    \ include API requests specifying dylib paths under /tmp or /var/tmp and\n  reads\
+    \ of sensitive application configuration files.\nlogsource:\n    product: linux\n\
+    \    category: file_event\ndetection:\n    selection_file_read:\n        TargetFilename|re:\
+    \ '(?i)(\\/tmp\\/|\\/var\\/tmp\\/|\\/dev\\/shm\\/).*\\.dylib'\n    selection_config_access:\n\
+    \        TargetFilename|re: '(?i)(secrets\\.(ini|cfg|conf|env|yaml|json)|\\.env|config\\\
+    /(secrets|credentials|auth))'\n    condition: selection_file_read or selection_config_access\n\
+    falsepositives:\n    - Legitimate dylib loading from temp directories during development\
+    \ or testing\n    - Authorized configuration file access by application processes\n\
+    tags:\n    - attack.privilege_escalation\n    - attack.defense_evasion\n    -\
+    \ attack.T1574.006\n    - cwe.276\n    - cve.2024-55950"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-55950 TCC
+    Bypass Dylib Injection via Incorrect Permissions"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"dylib_path\"\s*:\s*\"(\/tmp\/|\/var\/tmp\/|\/dev\/shm\/)[^\"]*\.dylib\"/Pi";
+    classtype:web-application-attack; sid:9075891; rev:1;)
+  - "title: CVE-2025-22136 Node.js Code Injection via JSON Code Parameter\nid: 8101c1ee-000b-571a-a2fc-7319d2386bcf\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2025-22136, a server-side code injection vulnerability\n  in a Node.js/Express\
+    \ application that evaluates attacker-controlled JavaScript\n  submitted via a\
+    \ JSON \"code\" field. Attackers leverage require('child_process'),\n  require('fs'),\
+    \ and similar Node.js built-ins to achieve arbitrary command execution\n  and\
+    \ sensitive file disclosure (CWE-94).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_code_exec:\n    cs-body|re: '(?i)\"code\"\\s*:\\s*\"[^\"]*require\\\
+    s*\\(\\s*[''\"](child_process)[''\"](\\s*\\))'\n  selection_code_fs:\n    cs-body|re:\
+    \ '(?i)\"code\"\\s*:\\s*\"[^\"]*require\\s*\\(\\s*[''\"](fs|os|net|http|path|crypto)[''\"\
+    ](\\s*\\))'\n  selection_code_eval:\n    cs-body|re: '(?i)\"code\"\\s*:\\s*\"\
+    [^\"]*(eval\\s*\\(|Function\\s*\\(|process\\.binding|global\\.|__proto__|constructor\\\
+    s*\\[)'\n  selection_code_generic:\n    cs-body|re: '(?i)\"code\"\\s*:\\s*\"[^\"\
+    ]*(execSync|spawnSync|exec\\s*\\(|spawn\\s*\\(|fork\\s*\\(|readFileSync|writeFileSync|unlinkSync)'\n\
+    \  condition: selection_code_exec or selection_code_fs or selection_code_eval\
+    \ or selection_code_generic\nfalsepositives:\n  - Legitimate code execution APIs\
+    \ in authorized developer sandboxes\n  - Security scanners performing authorized\
+    \ penetration tests\ntags:\n  - attack.execution\n  - attack.t1059.007\n  - attack.t1083\n\
+    \  - cve.CVE-2025-22136\n  - cwe.94\nreferences:\n  - https://www.cve.org/CVERecord?id=CVE-2025-22136"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-22136
+    Node.js Code Injection via JSON Code Field"; flow:to_server,established; content:"\"code\"";
+    http_client_body; content:"require"; http_client_body; pcre:"/\"code\"\s*:\s*\"[^\"]*(?:require\s*\(\s*['\"](?:child_process|fs|os|net|http|path|crypto)['\"]|execSync\s*\(|spawnSync\s*\(|eval\s*\(|Function\s*\(|process\.binding|__proto__|constructor\s*\[)/Pi";
+    classtype:web-application-attack; sid:9055189; rev:1; reference:cve,2025-22136;
+    reference:cwe,94;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-55950
+  level: 1
+  techniques:
+  - CVE-2024-55950 entitlement enumeration via /entitlements endpoint
+  - Dangerous entitlement verification via /check-entitlements (codesign simulation)
+  - DYLD_INSERT_LIBRARIES injection vector demonstration via /dyld-inject?DYLD_INSERT_LIBRARIES=/path/to/payload.dylib
+  - Full TCC bypass attack chain via POST /exploit with LaunchAgent plist generation
+  - Sensitive credential exfiltration from /app/config/secrets.ini (api_key, db_password,
+    admin_token)
+  - Vulnerable entitlements.plist retrieval confirming com.apple.security.cs.allow-dyld-environment-variables
+    and com.apple.security.cs.disable-library-validation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:21:53.057740'
+- cve_id: CVE-2025-22136
+  level: 3
+  techniques:
+  - run_as_node_fuse_code_injection
+  - arbitrary_file_read_secrets_ini
+  - arbitrary_file_read_etc_shadow_etc_passwd
+  - credential_exfiltration_aws_api_key_db_password
+  - arbitrary_file_write_tmp_pwned_txt
+  - child_process_execfilesync_code_injection
+  - environment_variable_exfiltration
+  - inspect_endpoint_rce
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T15:46:52.906028'

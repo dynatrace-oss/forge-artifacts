@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-24355-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2025-24355 Maven Credential Leak in Error Response - CWE-359"; flow:to_client,established; content:"500"; http_stat_code; content:"\"error\""; http_server_body; pcre:"/\"error\"\s*:\s*\"[^\"]*https?:\/\/[^:\"]+:[^@\"]+@/Pi"; classtype:policy-violation; sid:9061287; rev:1;)

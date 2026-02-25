@@ -1,0 +1,39 @@
+title: CVE-2025-27599 Element X Android URL Host Validation Bypass via Exported Component
+id: 01d39045-c5ae-501f-b987-2ba939faf18a
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-27599, an improper export of Android
+  application components (CWE-926) combined with improper input validation (CWE-20)
+  in Element X Android. An attacker crafts a deep-link or Intent URI with a malicious
+  host that bypasses the application''s URL host validation, allowing navigation to
+  attacker- controlled endpoints or SSRF-style abuse via the exported Activity/Service.
+  Detection targets HTTP requests carrying Android deep-link URI patterns with suspicious
+  or malformed host values in the URI or body.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_deeplink_host_bypass:
+    cs-uri-query|re: (?i)(url|uri|redirect|next|target|link|deeplink|intent)\s*[=:]\s*[^\s&"']*(?:%00|%2f%2f|%5c%2f|%252f|0x[0-9a-f]{2,}|\\u00|@[^/&\s]+/|[^a-zA-Z0-9._\-]@)
+  selection_intent_uri_body:
+    cs-method:
+    - POST
+    - PUT
+    cs-body|re: (?i)(intent|deeplink|url|uri|redirect|link)\s*[=:"']\s*[^\s&"']*(?:intent://|element://|matrix://|%00|@[^/\s"']+/|[^a-zA-Z0-9._\-:/]@[^/\s"']+/)
+  selection_malformed_host:
+    cs-uri-query|re: (?i)(url|uri|host|redirect|target|link)=[^&]*(?:%40|%2f%2f|%5c|%00|@[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|@[a-zA-Z0-9\-]+\.[a-zA-Z]{2,})
+  condition: selection_deeplink_host_bypass or selection_intent_uri_body or selection_malformed_host
+falsepositives:
+- Legitimate deep-link testing frameworks in CI/CD pipelines
+- OAuth redirect flows using registered custom URI schemes
+- Authorized mobile application link validation endpoints
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1036
+- cwe.926
+- cwe.20
+- cve.2025-27599
+source: generated
+quality: 1.0

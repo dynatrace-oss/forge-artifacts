@@ -1,0 +1,54 @@
+package: github.com/containerd/containerd
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - UID=2^32 causes uint32 wraparound to 0
+  - UID=2^33 also wraps to uint32=0
+  - Combined UID:GID=2^32:2^32 sets both to 0
+  - Integer overflow via large UID/GID values
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-40635 Integer Overflow in Container UID/GID Assignment\nid: f0d51031-b8f2-55b8-bb48-b6889bc6084e\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-40635,\
+    \ a CWE-190 integer overflow in containerd's WithUser() function. Attackers supply\
+    \ UID or GID values >= 2^32 (e.g. 4294967296) that truncate to 0 (root) after\
+    \ 32-bit wraparound, granting unintended root privileges inside a container.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_overflow_uid:\n   \
+    \ cs-uri-query|re: '(?i)(uid|user|u)=([3-9]\\d{9}|[1-9]\\d{10,})'\n  selection_overflow_body:\n\
+    \    cs-body|re: '(?i)\"?(uid|user|gid|group)\"?\\s*:\\s*\"?([3-9]\\d{9}|[1-9]\\\
+    d{10,})\"?'\n  selection_overflow_body_colon:\n    cs-body|re: '(?i)(uid|gid|user)\\\
+    s*=\\s*([3-9]\\d{9}|[1-9]\\d{10,})'\n  condition: 1 of selection_overflow_*\n\
+    falsepositives:\n  - Legitimate container orchestration APIs using large numeric\
+    \ user identifiers\n  - Automated testing frameworks probing container runtime\
+    \ APIs\ntags:\n  - attack.privilege_escalation\n  - attack.t1611\n  - cve.2024-40635\n\
+    \  - cwe.190"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-40635
+    containerd Integer Overflow UID/GID Wraparound Attempt"; flow:to_server,established;
+    pcre:"/(?:uid|user|gid|group)[=\":\s]+(?:[3-9]\d{9}|[1-9]\d{10,})/Ui"; classtype:web-application-attack;
+    sid:9050974; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-40635
+  level: 1
+  techniques:
+  - Integer overflow via UID=4294967296 (2^32) causing uint32 wraparound to 0 (root)
+  - Integer overflow via UID=8589934592 (2^33) also wrapping to uint32=0
+  - Combined UID:GID overflow with 4294967296:4294967296 setting both to 0
+  - Demo endpoint enumeration of all overflow boundary cases
+  - Systematic payload testing across MaxInt32 boundary values
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T02:53:52.470294'

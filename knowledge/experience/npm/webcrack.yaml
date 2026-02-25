@@ -1,0 +1,65 @@
+package: webcrack
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - webcrack
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_windows_backslash_module_key
+  - arbitrary_file_write_via_unpack_and_save_endpoint
+  - null_byte_path_traversal_bypass
+  - demo_endpoint_exploitation
+  - check_file_endpoint_verification
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-43373 Webpack Bundle Path Traversal via Backslash or Null Byte\
+    \ Injection\nid: f6939c65-1165-5f4b-aa5f-89f99b7fa281\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-43373, a path\
+    \ traversal vulnerability in an Express/Node.js\n  webpack bundle evaluation endpoint\
+    \ (CWE-20/CWE-22). Attackers POST crafted webpack bundles\n  containing module\
+    \ IDs or paths with backslash traversal sequences (e.g. \".\\\\..\\\\\" ) or\n\
+    \  null-byte injection (e.g. \"./test\\x00/../\") to bypass path sanitisation\
+    \ and write or\n  access files outside the intended directory. Standard \"../\"\
+    \ traversal is blocked but\n  backslash and null-byte variants are not.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_traversal_in_body:\n    cs-method:\
+    \ POST\n    cs-body|re: '(?i)(\\\\\\\\\\.\\.\\\\\\\\|\\.\\/[^\"]*\\\\x00[^\"]*\\\
+    /\\.\\.|\\\\\\\\\\.\\.\\/|\\.\\/\\\\\\\\\\.\\.)'\n  selection_bundle_module_traversal:\n\
+    \    cs-method: POST\n    cs-body|contains:\n      - 'bundle.json'\n      - '\"\
+    modules\"'\n    cs-body|re: '\"(id|path)\"\\s*:\\s*\"[^\"]*(\\\\\\\\\\.\\.|\\\
+    .\\/\\\\\\\\|\\\\x00)[^\"]*\"'\n  selection_check_file_traversal:\n    cs-uri|contains:\
+    \ 'check-file'\n    cs-uri|re: '(?i)[?&]path=([^&]*(\\.\\.[\\/\\\\\\\\]|%2e%2e[%2f%5c]|%252e%252e)[^&]*|\\\
+    /etc\\/|\\/proc\\/|\\/root\\/)'\n  condition: selection_traversal_in_body or selection_bundle_module_traversal\
+    \ or selection_check_file_traversal\nfalsepositives:\n  - Legitimate webpack bundle\
+    \ submissions with relative module paths in development environments\n  - Authorized\
+    \ file inspection endpoints with controlled path inputs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.20\n  - cwe.22\n  - cve.2024-43373"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-43373
+    Webpack Bundle Path Traversal via Backslash or Null Byte"; flow:to_server,established;
+    content:"POST"; http_method; content:"application/json"; http_header; pcre:"/\"(id|path)\"\s*:\s*\"[^\"]*(\\\\\.\.|\.\/\\\\|\x00)[^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9027860; rev:1; reference:cve,2024-43373;
+    reference:cwe,22; reference:cwe,20;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-43373
+  level: 2
+  techniques:
+  - path_traversal_via_windows_backslash_module_key
+  - arbitrary_file_write_via_unpack_and_save_endpoint
+  - null_byte_path_traversal_bypass
+  - demo_endpoint_exploitation
+  - check_file_endpoint_verification
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:05:34.354411'

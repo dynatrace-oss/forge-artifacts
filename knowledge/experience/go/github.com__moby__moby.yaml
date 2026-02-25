@@ -1,0 +1,76 @@
+package: github.com/moby/moby
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - 'Content-Length: 0 bypass to skip body forwarding to AuthZ plugin'
+  - 'Raw HTTP socket request to set Content-Length: 0 while sending actual body'
+  - URL suffix bypass via /auth/ path confusion (strings.HasSuffix vulnerability)
+  - 'Combined URL path + Content-Length: 0 bypass'
+  - Privileged container creation with host filesystem bind mounts and SYS_ADMIN capabilities
+  failed_techniques: []
+  payload_hints:
+  - Server validates Content-Length header, erroring on mismatch
+  - Endpoints returning JSON data may be vulnerable to manipulation
+  - GET requests to certain endpoints return HTTP 200 with application/jso content-type
+detection:
+  effective_rule_patterns:
+  - "title: Docker AuthZ Plugin Bypass via Content-Length Zero (CVE-2024-41110)\n\
+    id: aa322245-4467-597c-961b-14040e38a7e5\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects exploitation of CVE-2024-41110, a Docker AuthZ plugin\
+    \ bypass where an attacker\n  sends a POST request to the Docker API with Content-Length:\
+    \ 0 while including a non-empty\n  body. This causes the authorization plugin\
+    \ to skip body inspection (CWE-444/CWE-863),\n  allowing creation of privileged\
+    \ containers that bypass access controls.\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_endpoint:\n        cs-uri|contains:\n            - '/containers/create'\n\
+    \            - '/containers/run'\n            - '/v1.'\n    selection_bypass:\n\
+    \        cs-method: 'POST'\n        cs-headers|contains: 'Content-Length: 0'\n\
+    \    selection_body_indicators:\n        cs-body|re: '(?i)\"Privileged\"\\s*:\\\
+    s*true'\n    condition: selection_endpoint and selection_bypass or (selection_endpoint\
+    \ and selection_body_indicators)\nfalsepositives:\n    - Legitimate Docker API\
+    \ calls with empty bodies\n    - Automated container orchestration systems\ntags:\n\
+    \    - attack.privilege_escalation\n    - attack.defense_evasion\n    - attack.t1610\n\
+    \    - cve.2024-41110\n    - cwe.444\n    - cwe.863\n---\ntitle: Docker API Privileged\
+    \ Container Creation with Suspicious Capabilities (CVE-2024-41110)\nid: bb433356-5578-608d-072c-25151f49b8f6\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects POST requests to\
+    \ the Docker containers/create API endpoint that include\n  privileged mode, dangerous\
+    \ capability additions (SYS_ADMIN, SYS_PTRACE, NET_ADMIN),\n  or host filesystem\
+    \ bind mounts. These patterns are consistent with CVE-2024-41110\n  exploitation\
+    \ where the AuthZ plugin body inspection is bypassed via Content-Length: 0.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_docker_api:\n \
+    \       cs-method: 'POST'\n        cs-uri|re: '/v\\d+\\.\\d+/containers/(create|run)'\n\
+    \    selection_dangerous_config:\n        cs-body|re: '(?i)(\"Privileged\"\\s*:\\\
+    s*true|\"CapAdd\"\\s*:\\s*\\[.*\"SYS_ADMIN\"|\"Binds\"\\s*:\\s*\\[.*\"\\/\\s*:\"\
+    )'\n    condition: selection_docker_api and selection_dangerous_config\nfalsepositives:\n\
+    \    - Authorized privileged container deployments by infrastructure teams\n \
+    \   - CI/CD pipelines with legitimate privileged build containers\ntags:\n   \
+    \ - attack.privilege_escalation\n    - attack.t1610\n    - cve.2024-41110\n  \
+    \  - cwe.863"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41110 Docker
+    AuthZ Bypass - Content-Length Zero with Privileged Container Body"; flow:to_server,established;
+    content:"POST"; http_method; content:"/containers/create"; http_uri; pcre:"/Content-Length\s*:\s*0\r\n/Hi";
+    pcre:"/\"Privileged\"\s*:\s*true/Pi"; classtype:web-application-attack; sid:9047187;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41110
+  level: 2
+  techniques:
+  - 'Content-Length: 0 bypass to skip body forwarding to AuthZ plugin'
+  - 'Raw HTTP socket request to set Content-Length: 0 while sending actual body'
+  - URL suffix bypass via /auth/ path confusion (strings.HasSuffix vulnerability)
+  - 'Combined URL path + Content-Length: 0 bypass'
+  - Privileged container creation with host filesystem bind mounts and SYS_ADMIN capabilities
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T15:49:37.427021'

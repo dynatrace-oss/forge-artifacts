@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-78 Command Injection - pipe or semicolon"; flow:to_server,established; content:"/"; http_uri; pcre:"/[;|`]\s*(id|whoami|cat|ls|pwd|uname|curl|wget|nc)\b/i"; classtype:web-application-attack; sid:9000030; rev:1; reference:cwe,78;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-78 Command Injection - subshell"; flow:to_server,established; content:"/"; http_uri; pcre:"/\$\(\s*(id|whoami|cat|ls)\s*\)/i"; classtype:web-application-attack; sid:9000031; rev:1; reference:cwe,78;)

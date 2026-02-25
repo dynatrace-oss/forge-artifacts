@@ -1,0 +1,34 @@
+title: Kafka UI Groovy Script Injection RCE - CVE-2024-32030
+id: 9ce77e5b-8598-584c-9159-d3da800da53a
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2024-32030 \u2014 Kafka UI Remote Code Execution\
+  \ via Groovy script injection. Attackers submit Groovy scripts via filterType=GROOVY_SCRIPT\
+  \ to the /api/clusters/.../messages endpoint to execute arbitrary OS commands as\
+  \ the application user. Confirmed to achieve root-level RCE (uid=0).\n"
+logsource:
+  category: webserver
+detection:
+  selection_endpoint_filter:
+    cs-uri-stem|contains: /messages
+    cs-uri-query|contains: filterType=GROOVY_SCRIPT
+  selection_groovy_exec_body:
+    cs-body|re: (?i)(\.execute\(\)|Runtime\.getRuntime|ProcessBuilder|\.exec\(|getClass\(\)\.forName|Thread\.currentThread\(\)|evaluate\(|GroovyShell|ScriptEngineManager|new\s+Script)
+  selection_groovy_uri_param:
+    cs-uri-query|re: (?i)(filterScript|filterType).*GROOVY.*(\. execute\(\)|Runtime\.getRuntime|ProcessBuilder|\.exec\(|GroovyShell|evaluate\()
+  condition: selection_endpoint_filter or selection_groovy_exec_body or selection_groovy_uri_param
+falsepositives:
+- Legitimate Kafka UI administrative use of Groovy message filters by authorized users
+- Authorized security testing against Kafka UI instances
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1059.007
+- cve.CVE-2024-32030
+- cwe.94
+- cwe.502
+references:
+- https://github.com/advisories/GHSA-6r43-q2fw-5wrg
+- https://github.com/provectus/kafka-ui/security/advisories/GHSA-6r43-q2fw-5wrg
+source: generated
+quality: 1.0

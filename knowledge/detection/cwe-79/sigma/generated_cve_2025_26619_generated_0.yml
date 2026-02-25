@@ -1,0 +1,41 @@
+title: CVE-2025-26619 XSS via filter Parameter in Express.js App with Dynatrace Agent
+  (CWE-79)
+id: ccb725c9-5b4b-5d14-98cb-1a37a821be72
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-26619, a stored/reflected Cross-Site
+  Scripting vulnerability in an Express.js application instrumented with a Dynatrace
+  agent. Attackers POST XSS payloads (script tags, event handlers, javascript: URIs)
+  into the ''filter'' parameter. The Dynatrace agent also injects unsanitised values
+  into ETag and server-timing response headers that are reflected without proper HTML
+  encoding. Covers raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_filter_script_tag:
+    cs-body|re: (?i)(^|&)filter=[^&]*(%3C|<)\s*script[\s>]
+  selection_filter_event_handler:
+    cs-body|re: (?i)(^|&)filter=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_filter_javascript_uri:
+    cs-body|re: (?i)(^|&)filter=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_filter_cookie_exfil:
+    cs-body|re: (?i)(^|&)filter=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_filter_encoded_xss:
+    cs-body|re: (?i)(^|&)filter=[^&]*(%3Cscript|%3C[^%]*%20on\w+%3D)
+  condition: 'selection_filter_script_tag or selection_filter_event_handler or selection_filter_javascript_uri
+    or selection_filter_cookie_exfil or selection_filter_encoded_xss
+
+    '
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in filter fields
+- Security scanners performing XSS probing against Express.js endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2025-26619
+source: generated
+quality: 1.0

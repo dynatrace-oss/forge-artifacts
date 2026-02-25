@@ -1,0 +1,42 @@
+package: pdfio
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: debian:bookworm-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Install libc6-dev for GNU source headers
+  - Link against libcups for CUPS support
+  - Use --disable-shared for static libpdfio.a
+  - Copy headers directly from source dir
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return varied content-types, including application/json and text/html.
+  - File read operations successful, potentially exposing sensitive files.
+  - Exploit scripts executed successfully, indicating potential vulnerability.
+  - System commands executed, suggesting potential for command injection.
+  - Specific files like ttf.c are being probed, potentially related to font handling
+    vulnerabilities.
+  - curl commands used to fetch specific source code versions, potentially to exploit
+    known vulnerabilities.
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-42358
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - log_analysis
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T17:46:23.749056'

@@ -1,0 +1,28 @@
+title: Server-Side Request Forgery Attempt
+id: forge-cwe918-web-001
+status: experimental
+level: high
+description: Detects SSRF patterns targeting internal services
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-uri-query|contains:
+      - "127.0.0.1"
+      - "localhost"
+      - "0.0.0.0"
+      - "169.254.169.254"
+      - "metadata.google"
+      - "file://"
+      - "gopher://"
+      - "dict://"
+      - "10.0."
+      - "172.16."
+      - "192.168."
+  condition: selection
+falsepositives:
+  - Legitimate internal service calls through API
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.918

@@ -1,0 +1,47 @@
+version: "1.0"
+description: "FORGE 4-tier detection knowledge base — per-CWE reference rules"
+tiers:
+  - name: web
+    description: "HTTP request/response pattern detection"
+    logsource_category: webserver
+  - name: host
+    description: "Linux host-level process and file event detection"
+    logsource_product: linux
+  - name: network
+    description: "Network connection and DNS pattern detection"
+    logsource_product: zeek
+  - name: application
+    description: "Application-specific framework detection"
+    logsource_category: application
+cwes:
+  - id: CWE-79
+    name: "Cross-site Scripting"
+    directory: cwe-79
+  - id: CWE-89
+    name: "SQL Injection"
+    directory: cwe-89
+  - id: CWE-22
+    name: "Path Traversal"
+    directory: cwe-22
+  - id: CWE-78
+    name: "OS Command Injection"
+    directory: cwe-78
+  - id: CWE-94
+    name: "Code Injection"
+    directory: cwe-94
+  - id: CWE-502
+    name: "Deserialization of Untrusted Data"
+    directory: cwe-502
+  - id: CWE-918
+    name: "Server-Side Request Forgery"
+    directory: cwe-918
+  - id: CWE-352
+    name: "Cross-Site Request Forgery"
+    directory: cwe-352
+  - id: CWE-611
+    name: "XML External Entity"
+    directory: cwe-611
+  - id: CWE-77
+    name: "Command Injection"
+    directory: cwe-77
+last_updated: "2026-04-17"

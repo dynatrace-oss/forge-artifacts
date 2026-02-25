@@ -1,0 +1,44 @@
+title: CVE-2025-27399 Unauthorized Access to Restricted Mastodon/ActivityPub API Endpoints
+id: b1d2ff5c-aa6c-50c8-bb1c-d9131d757a06
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-27399, a CWE-200/CWE-285 improper authorization
+  and information disclosure vulnerability in a Ruby/WEBrick-based Mastodon-compatible
+  API. An unapproved or low-privilege Bearer token is used to access admin-restricted
+  endpoints such as /api/v1/instance/domain_blocks, which should require elevated
+  privileges. Successful requests return HTTP 200 with JSON payloads containing sensitive
+  instance configuration data.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_restricted_instance_endpoints:
+    cs-method: GET
+    sc-status: 200
+    cs-uri-stem|re: (?i)/api/v[0-9]+/instance/(domain_blocks|rules|extended_description|translation_languages|languages|peers|activity)
+  selection_admin_api_unauthorized:
+    cs-method: GET
+    sc-status: 200
+    cs-uri-stem|re: (?i)/api/v[0-9]+/(admin|moderation|domain_blocks|domain_allows|email_domain_blocks|ip_blocks)
+  selection_bearer_token_low_priv:
+    cs-method: GET
+    sc-status: 200
+    cs-headers|re: Authorization:\s*Bearer\s+[A-Za-z0-9_\-]{8,}
+    cs-uri-stem|re: (?i)/api/v[0-9]+/(instance|accounts|admin)/
+    rs-content-type|contains: application/json
+  condition: selection_restricted_instance_endpoints or selection_admin_api_unauthorized
+    or selection_bearer_token_low_priv
+falsepositives:
+- Legitimate admin users accessing instance configuration endpoints
+- Authorized API consumers with appropriate elevated permissions
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1552
+- attack.t1083
+- cwe.200
+- cwe.285
+- cve.CVE-2025-27399
+source: generated
+quality: 1.0

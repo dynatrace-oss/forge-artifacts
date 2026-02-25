@@ -1,0 +1,74 @@
+package: bubka/2fauth
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - bubka/2fauth
+  env_requirements: []
+  dockerfile_notes:
+  - Use PHP 8.2 or later as the base image.
+  - Install unzip and curl in the Dockerfile.
+  - Use Composer version 2 for dependency management.
+  - Set DEBIAN_FRONTEND=noninteractive to avoid interactive prompts during apt-get
+    operations.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_svg_upload
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - svg_onload_event_handler_injection
+  failed_techniques: []
+  payload_hints:
+  - /uploads/ endpoint accepts SVG files
+  - Profile settings vulnerable to XSS
+  - Fetch API used for cookie exfiltration
+  - onload handlers in SVG executed
+  - HTTP 200/201 responses mask attack
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52597 XSS via SVG File Upload and Retrieval (CWE-79/CWE-80)\n\
+    id: e11923a5-a675-53d4-8fb7-54bbf61d564f\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-52597, a stored Cross-Site Scripting\
+    \ vulnerability in a PHP application that allows uploading SVG files. Attackers\
+    \ upload SVG files containing embedded script tags, JavaScript URIs, or HTML event\
+    \ handlers. When the SVG is later retrieved and served with content-type image/svg+xml,\
+    \ the browser executes the embedded JavaScript in the victim context. Covers both\
+    \ the upload phase (POST returning a .svg filename) and the retrieval phase (GET\
+    \ serving image/svg+xml with XSS payload).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_svg_upload_xss:\n    cs-method: POST\n    cs-body|re:\
+    \ '(?i)(\\.svg).*(<script[\\s>]|javascript\\s*:|<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|document\\.cookie|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\()'\n  selection_svg_xss_uri:\n\
+    \    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript|javascript\\s*:|javascript%3A|<[^>]+\\\
+    s+on(error|load|click|focus|mouseover)\\s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n\
+    \  selection_svg_body_xss:\n    cs-body|re: '(?i)(<script[\\s>]|<\\/script>|javascript\\\
+    s*:|<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|document\\.cookie|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\()'\n    cs-body|contains:\
+    \ '.svg'\n  condition: selection_svg_upload_xss or selection_svg_xss_uri or selection_svg_body_xss\n\
+    falsepositives:\n  - Legitimate SVG file uploads from trusted design tools\n \
+    \ - Security scanners performing XSS probing against file upload endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cwe.80\n  - cve.2024-52597"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-52597
+    XSS via SVG File Upload Script or Event Handler Injection (CWE-79/CWE-80)"; flow:to_server,established;
+    content:".svg"; http_client_body; nocase; pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|fetch\s*\x28|XMLHttpRequest|eval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9085233; rev:1; reference:cve,2024-52597;
+    reference:cwe,79; reference:cwe,80;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52597
+  level: 2
+  techniques:
+  - stored_xss_via_svg_upload
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - svg_onload_event_handler_injection
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T09:21:31.282047'

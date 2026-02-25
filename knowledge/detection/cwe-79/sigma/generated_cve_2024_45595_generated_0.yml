@@ -1,0 +1,42 @@
+title: CVE-2024-45595 D-Tale chart-data Query Parameter Code Injection (CWE-79)
+id: 988217f9-1554-53d1-b78e-c179a6567e1d
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-45595, a code injection vulnerability
+  in D-Tale 3.14.0. Attackers inject Python expressions into the ''query'' parameter
+  of the /dtale/chart-data endpoint using pandas eval bypass techniques (e.g., @__builtins__.__import__,
+  @pd.eval, @eval) to achieve remote code execution. The vulnerability is classified
+  as CWE-79 but manifests as server-side expression injection via the Werkzeug/Python
+  backend.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_dtale_endpoint:
+    cs-uri-stem|contains: /dtale/chart-data
+  selection_query_import:
+    cs-uri-query|re: (?i)query=.*@(__builtins__|__import__|pd\.eval|eval)\s*[\.(]
+  selection_query_body_import:
+    cs-body|re: (?i)(query|filter)=.*@(__builtins__|__import__|pd\.eval|eval)\s*[\.(]
+  selection_query_os_popen:
+    cs-uri-query|re: (?i)query=.*@[^&]*(os\.(popen|system|execv|execve|spawn)|subprocess\.|commands\.)
+  selection_query_body_os:
+    cs-body|re: (?i)(query|filter)=.*@[^&]*(os\.(popen|system|execv|execve|spawn)|subprocess\.|commands\.)
+  selection_query_builtins_bypass:
+    cs-body|re: (?i)(query|filter)=.*@__builtins__\.__import__\s*\(
+  condition: "selection_dtale_endpoint and (\n  selection_query_import or\n  selection_query_body_import\
+    \ or\n  selection_query_os_popen or\n  selection_query_body_os or\n  selection_query_builtins_bypass\n\
+    )\n"
+falsepositives:
+- Legitimate D-Tale queries using pandas eval with @ syntax for variable references
+- Security scanners probing D-Tale endpoints
+tags:
+- attack.initial_access
+- attack.execution
+- attack.t1059.006
+- attack.t1190
+- cwe.79
+- cve.2024-45595
+source: generated
+quality: 1.0

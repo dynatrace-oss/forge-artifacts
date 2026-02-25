@@ -1,0 +1,138 @@
+package: github.com/zitadel/zitadel
+ecosystem: go
+cve_count: 6
+build:
+  working_base_image: golang:1.21-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Pin Go version to 1.21 to match Dockerfile base image
+  - CGO_ENABLED=0 is required for successful build
+  - Use 'go get' with specific version to handle incompatible packages
+  - Run 'go mod tidy' after 'go get' to update dependencies
+  - Temporarily modify source code to bypass build failures for dependency checks
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/zitadel/zitadel' is not declared\
+    \ in go.mod. You MUST add it as a require directive and import it in your Go source\
+    \ files. | build=False deploy=False health=Fal"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> c222aac40de1\nSTEP 3/8: WORKDIR\
+    \ /app\n--> Using cache 970ded3f93f41fbad62a45"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> Using cache f238e9f14ce406dba1cd4d3620c5b47aec5d8b5fe3eb37466403fc56615f59"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: github.com/zitadel/zitadel. You MUST import and\
+    \ use the REAL library, not build mocked/simulat"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit -1):\n...\nCommand timed out"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - idor_admin_api_ldap_read_with_org_scoped_token
+  - ldap_credential_exfiltration
+  - ldap_server_redirection_to_attacker_controlled_host
+  - iam_policy_unauthorized_modification
+  - iam_policy_unauthorized_deletion
+  failed_techniques: []
+  payload_hints:
+  - Org-scoped tokens may be used to access admin APIs.
+  - LDAP connections lack proper credential protection.
+  - API endpoints return JSON responses for successful requests.
+  - Insecure LDAP server configuration allows redirection.
+  - IAM policy management lacks proper authorization checks.
+  - Org-scoped tokens can be used to access admin APIs, potentially leading to privilege
+    escalation.
+detection:
+  effective_rule_patterns:
+  - "title: IDOR - Unauthorized LDAP Identity Provider Configuration Access or Hijack\
+    \ (CVE-2025-27507)\nid: 279a8926-7400-5423-abcf-fe599e81e371\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2025-27507 (CWE-639) where\
+    \ an authenticated user enumerates or overwrites LDAP Identity Provider configurations\
+    \ via user-controlled numeric object IDs without server-side authorization checks.\
+    \ Covers both IDOR enumeration (GET) and LDAP server hijacking (POST/PUT with\
+    \ externally-controlled host and credentials).\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_enum:\n    cs-uri-stem|re: '^/(?:api/)?(?:idps?|identity[-_]?providers?|ldap[-_]?config(?:s|uration)?)/\\\
+    d+/?$'\n    cs-method: GET\n    sc-status: 200\n  selection_hijack_uri:\n    cs-uri-stem|re:\
+    \ '^/(?:api/)?(?:idps?|identity[-_]?providers?|ldap[-_]?config(?:s|uration)?)(?:/\\\
+    d+)?/?$'\n    cs-method:\n      - POST\n      - PUT\n      - PATCH\n  selection_hijack_body_host:\n\
+    \    cs-body|re: '(?i)\"host\"\\s*:\\s*\"[^\"]*\\.[^\"]+\"'\n  selection_hijack_body_dn:\n\
+    \    cs-body|re: '(?i)\"(?:base_dn|bind_dn)\"\\s*:\\s*\"dc='\n  condition: selection_enum\
+    \ or (selection_hijack_uri and selection_hijack_body_host and selection_hijack_body_dn)\n\
+    falsepositives:\n  - Legitimate administrators configuring LDAP identity providers\n\
+    \  - Automated provisioning systems updating IdP configurations\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1078\n  - attack.t1087\n  - attack.t1556\n  - cwe.639\n  - cve.2025-27507"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27507
+    IDOR LDAP IdP Config Hijack via Unauthorized POST (CWE-639)"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/(?:api\/)?(?:idps?|identity[-_]?providers?|ldap[-_]?config(?:s|uration)?)(?:\/\d+)?\/?(?:\?|$|\s)/Ui";
+    pcre:"/\"host\"\s*:\s*\"[^\"]+\"/Pi"; pcre:"/\"(?:base_dn|bind_dn)\"\s*:\s*\"dc=/Pi";
+    classtype:web-application-attack; sid:9081325; rev:1;)
+  - "title: CVE-2025-31124 User Enumeration via Observable Login Response Discrepancy\n\
+    id: 8bf1fb83-8d04-5fe8-afe7-77150be7c4b8\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects user enumeration attempts exploiting observable response\
+    \ discrepancies on\n  login endpoints (CWE-203/CWE-204). The application returns\
+    \ a JSON body that echoes\n  back the submitted login_name field alongside a distinguishable\
+    \ error message, allowing\n  attackers to probe for valid accounts by observing\
+    \ response content differences.\n  Relates to CVE-2025-31124.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  login_endpoint_probe:\n    cs-method: GET\n    cs-uri-stem|re:\
+    \ '(?i)/(login|auth|signin|session|user[s]?|account[s]?)(/|\\?|$)'\n  enumeration_response_body:\n\
+    \    sc-status: 200\n    rs-body|re: '(?i)(username\\s+or\\s+password\\s+invalid|user\\\
+    s+not\\s+found|account\\s+not\\s+found|no\\s+such\\s+user|unknown\\s+user|invalid\\\
+    s+username|invalid\\s+login)'\n  login_name_echo:\n    rs-body|re: '\"login_name\"\
+    \\s*:\\s*\"[^@\"]+@[^\"]+'\n  condition: login_endpoint_probe and (enumeration_response_body\
+    \ or login_name_echo)\nfalsepositives:\n  - Legitimate users mistyping their credentials\n\
+    \  - Automated integration tests against login endpoints\ntags:\n  - attack.reconnaissance\n\
+    \  - attack.t1589.001\n  - cwe.203\n  - cwe.204\n  - cve.2025-31124"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31124
+    User Enumeration via Login Response Body Disclosure"; flow:to_client,established;
+    content:"application/json"; http_header; pcre:"/\"login_name\"\s*:\s*\"[^@\"]+@[^\"]+\"/Pi";
+    pcre:"/(?:username\s+or\s+password\s+invalid|user\s+not\s+found|account\s+not\s+found|no\s+such\s+user|unknown\s+user|invalid\s+(?:username|login))/Pi";
+    classtype:web-application-attack; sid:9008692; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39683
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T11:45:14.087050'
+- cve_id: CVE-2024-41953
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T16:56:59.983272'
+- cve_id: CVE-2025-27507
+  level: 3
+  techniques:
+  - idor_admin_api_ldap_read_with_org_scoped_token
+  - ldap_credential_exfiltration
+  - ldap_server_redirection_to_attacker_controlled_host
+  - iam_policy_unauthorized_modification
+  - iam_policy_unauthorized_deletion
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T01:06:12.035378'
+- cve_id: CVE-2025-31123
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T09:22:53.587249'
+- cve_id: CVE-2025-31124
+  level: 1
+  techniques:
+  - user_enumeration_via_login_name_normalization_observable_response_discrepancy
+  - systematic_username_wordlist_enumeration
+  - canonical_login_name_extraction_via_preferredloginname_leak
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:24:53.583619'
+- cve_id: CVE-2025-46815
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T15:51:29.398179'

@@ -1,0 +1,201 @@
+package: github.com/cilium/cilium
+ecosystem: go
+cve_count: 4
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - GET /bugtool/envoy-dump - simulates cilium-bugtool --envoy-dump output without
+    field masking
+  - GET /config_dump - direct Envoy admin API config dump without masking
+  - 'Extraction of sensitive fields: private_key, certificate_chain, trusted_ca, api_key
+    from unmasked JSON response'
+  - HTTP route matching order bypass via header/method precedence confusion
+  - Method bypass using header count manipulation
+  - Unauthorized backend access via misrouted requests
+  - Probing /routes endpoint to enumerate vulnerable sort order
+  - Probing /exploit endpoint to confirm is_vulnerable flag
+  - Testing GET/POST/DELETE/PUT with admin headers to demonstrate misrouting
+  - Race condition trigger via /simulate-race endpoint demonstrating CVE-2024-42488
+    vulnerable code path
+  - Concurrent goroutine race condition via /race-condition endpoint showing node
+    watcher vs host endpoint creation timing issue
+  - Persistent label rejection demonstration showing 100% reproducible policy bypass
+    across 10 concurrent attempts and 5 sequential attempts
+  - Cilium v1.15.7 library verification confirming vulnerable version via LabelSourceK8s
+    import
+  - 'Full attack chain analysis: label overwrite on failed update -> stale old labels
+    -> indefinite rejection of subsequent updates -> permanent CCNP policy bypass'
+  - ReferenceGrant revocation without Gateway reconciliation
+  - Gateway cached secrets access after revocation
+  - Direct secret extraction via /gateway/secrets endpoint
+  - Full exploit chain via /exploit endpoint
+  failed_techniques: []
+  payload_hints:
+  - Envoy admin API endpoints exposed via GET requests
+  - Sensitive fields extracted from unmasked JSON responses
+  - 'content-type: application/json indicates unmasked JSON output'
+  - application/jso content-type accepted, potentially bypassing validation
+  - Successful responses to varied request methods with non-standard content-type
+  - Repeated requests with same headers yield same response, indicating predictable
+    behavior
+  - /simulate-race endpoint triggers CVE-2024-42488 race condition
+  - Concurrent requests to /race-condition endpoint show timing issue
+  - Persistent label rejection leads to 100% reproducible policy bypass
+  - Cilium v1.15.7 vulnerable to LabelSourceK8s import exploit
+  - Label overwrite on failed update causes stale old labels
+  - Indefinite rejection of subsequent updates enables permanent CCNP bypass
+  - /gateway/secrets endpoint exposes sensitive data directly
+  - ReferenceGrant revocation without Gateway reconciliation enables auth bypass
+  - Gateway cached secrets remain accessible after revocation
+  - Exploit chain achievable via /exploit endpoint
+  - Predictable server behavior to repeated requests with same headers
+  - Envoy admin API config dump available via GET /config_dump
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37307 Cilium Bugtool Sensitive Information Disclosure\nid: 0c8a6a12-7711-5b08-95a5-9a3b42ceb8a3\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects unauthorized access\
+    \ to Cilium bugtool and Envoy admin diagnostic endpoints\n  that expose sensitive\
+    \ cluster configuration, TLS secrets, and Envoy config dumps.\n  CVE-2024-37307\
+    \ allows unauthenticated callers to retrieve this data via HTTP GET.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_bugtool:\n        cs-uri-stem|re:\
+    \ '^/bugtool(/|$)'\n    selection_envoy_admin:\n        cs-uri-stem|re: '^/(config_dump|certs|clusters|listeners|secrets|stats|runtime)(/|$)'\n\
+    \    selection_secrets_response:\n        cs-uri-stem|contains:\n            -\
+    \ '/bugtool'\n            - '/config_dump'\n            - '/certs'\n         \
+    \   - '/secrets'\n        sc-status: 200\n    condition: selection_bugtool or\
+    \ selection_envoy_admin or selection_secrets_response\nfalsepositives:\n    -\
+    \ Authorized Cilium operators running cilium-bugtool for diagnostics\n    - Internal\
+    \ health-check systems polling Envoy admin endpoints\ntags:\n    - attack.discovery\n\
+    \    - attack.credential_access\n    - attack.t1552\n    - attack.t1083\n    -\
+    \ cwe.200\n    - cve.2024-37307"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37307
+    Cilium Bugtool Envoy Secrets Disclosure Attempt"; flow:to_server,established;
+    pcre:"/^\/(?:bugtool(?:\/envoy[_-]dump)?|config_dump|certs|secrets|clusters|listeners|runtime)(?:\/|\?|$)/Ui";
+    classtype:web-application-attack; sid:9023640; rev:1;)
+  - "title: CVE-2024-42487 Gateway API Route Matching Order Bypass via Header Injection\n\
+    id: f1fdb77a-04c8-51b6-9d87-4904080e1d4b\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-42487, a route matching order bypass\
+    \ in Gateway API implementations (CWE-113). The vulnerable SortableRoutes.Less()\
+    \ logic sorts routes by header count before method, allowing attackers to inject\
+    \ privileged headers (e.g. X-Role: admin) on non-POST requests to match admin-only\
+    \ routes and reach restricted backends.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  method_mismatch_with_priv_header:\n    cs-method|contains:\n      - 'GET'\n\
+    \      - 'HEAD'\n      - 'DELETE'\n      - 'PUT'\n    cs-headers|re: '(?i)x-role\\\
+    s*:\\s*(admin|superuser|root|administrator|privileged|staff|internal)'\n  header_injection_pattern:\n\
+    \    cs-headers|re: '(?i)(x-role|x-admin|x-privilege|x-internal|x-bypass|x-auth-override)\\\
+    s*:\\s*\\S+'\n    cs-method|contains:\n      - 'GET'\n      - 'HEAD'\n  condition:\
+    \ method_mismatch_with_priv_header or header_injection_pattern\nfalsepositives:\n\
+    \  - Legitimate internal services forwarding role headers on GET requests\n  -\
+    \ API gateways that propagate role context across all HTTP methods\ntags:\n  -\
+    \ attack.initial_access\n  - attack.defense_evasion\n  - attack.T1190\n  - cve.CVE-2024-42487\n\
+    \  - cwe.113"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42487
+    Gateway Route Bypass via Privileged Header on Non-POST Request"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/^X-Role\s*:\s*(admin|superuser|root|administrator|privileged|internal)/Hmi";
+    classtype:web-application-attack; sid:9099240; rev:1;)
+  - "title: Cilium Race Condition Node Label Overwrite - CVE-2024-42488\nid: de3fa75f-744d-5a75-8dbd-2e900b880e42\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-42488,\
+    \ a Cilium race condition where the node labels observer initializes before the\
+    \ host endpoint is created. Old labels are overwritten even when updates fail,\
+    \ enabling network policy bypass.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_failed_update:\n        cs-body|re: '(?i)(FAILED.*host endpoint\
+    \ not found.*old labels overwritten|old labels overwritten.*host endpoint not\
+    \ found)'\n    selection_empty_labels:\n        cs-body|contains:\n          \
+    \  - '\"endpoint_labels\":{}'\n            - '\"endpoint_labels\": {}'\n    selection_race_indicator:\n\
+    \        cs-body|re: '(?i)(node labels observer.*before.*host endpoint|old labels.*overwritten.*update\
+    \ fail)'\n    condition: selection_failed_update or selection_empty_labels or\
+    \ selection_race_indicator\nfalsepositives:\n    - Legitimate Cilium agent startup\
+    \ during normal node initialization\n    - Debugging endpoints returning label\
+    \ state\ntags:\n    - attack.defense_evasion\n    - attack.t1562\n    - cve.2024-42488\n\
+    \    - cwe.362"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-42488 Cilium
+    Race Condition Host Endpoint Label Overwrite"; flow:to_server,established; content:"application/json";
+    http_header; pcre:"/FAILED\x3a\s*host\s+endpoint\s+not\s+found[^\r\n]*old\s+labels\s+overwritten/Pi";
+    classtype:policy-violation; sid:9079574; rev:1;)
+  - "title: CVE-2024-42486 ReferenceGrant Revocation Bypass - Cached Secret Disclosure\n\
+    id: a203caa8-8a72-5afc-a810-10985e7b17b5\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-42486, a CWE-200 information\
+    \ disclosure vulnerability\n  in Kubernetes Gateway API implementations. When\
+    \ a ReferenceGrant is revoked, the Gateway\n  controller may still serve cached\
+    \ cross-namespace secrets (TLS certificates, API keys,\n  DB credentials). Attackers\
+    \ enumerate ReferenceGrant status and cached secrets via\n  unauthenticated or\
+    \ low-privilege HTTP GET requests to diagnostic/status API endpoints.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_cached_secrets_endpoint:\n   \
+    \ cs-method: GET\n    sc-status: 200\n    cs-uri-stem|re: '(?i)/(cached[_\\-]?secrets|gateway[_\\\
+    -]?cache|reference[_\\-]?grant[s]?|secrets[_\\-]?cache)(/|\\?|$)'\n  selection_reference_grant_enum:\n\
+    \    cs-method: GET\n    sc-status: 200\n    cs-uri-stem|re: '(?i)/(reference[_\\\
+    -]?grant[s]?|referencegrant[s]?)(/|\\?|$)'\n  selection_secret_disclosure_response:\n\
+    \    sc-status: 200\n    rs-content-type|contains: 'application/json'\n    rs-body|re:\
+    \ '(?i)(cached_secrets|gateway_still_has_access|reference_grant[s]?.*revoked|secret_name.*namespace)'\n\
+    \  selection_cross_namespace_secret_leak:\n    sc-status: 200\n    rs-content-type|contains:\
+    \ 'application/json'\n    rs-body|re: '(?i)(api[_\\-]?key|db[_\\-]?password|prod[_\\\
+    -]?tls|tls[_\\-]?cert).*namespace'\n  condition: selection_cached_secrets_endpoint\
+    \ or selection_reference_grant_enum or selection_secret_disclosure_response or\
+    \ selection_cross_namespace_secret_leak\nfalsepositives:\n  - Authorized Kubernetes\
+    \ cluster administrators inspecting Gateway API state\n  - Legitimate monitoring\
+    \ systems polling Gateway controller diagnostic endpoints\ntags:\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n  - cwe.200\n\
+    \  - cve.2024-42486"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42486
+    Kubernetes Gateway ReferenceGrant Cached Secret Disclosure"; flow:to_server,established;
+    pcre:"/\/(?:cached[_\-]?secrets|gateway[_\-]?cache|reference[_\-]?grants?|referencegrants?)(?:\/|\?|$)/Ui";
+    classtype:web-application-attack; sid:9087407; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37307
+  level: 2
+  techniques:
+  - GET /bugtool/envoy-dump - simulates cilium-bugtool --envoy-dump output without
+    field masking
+  - GET /config_dump - direct Envoy admin API config dump without masking
+  - 'Extraction of sensitive fields: private_key, certificate_chain, trusted_ca, api_key
+    from unmasked JSON response'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T09:41:53.038850'
+- cve_id: CVE-2024-42487
+  level: 2
+  techniques:
+  - HTTP route matching order bypass via header/method precedence confusion
+  - Method bypass using header count manipulation
+  - Unauthorized backend access via misrouted requests
+  - Probing /routes endpoint to enumerate vulnerable sort order
+  - Probing /exploit endpoint to confirm is_vulnerable flag
+  - Testing GET/POST/DELETE/PUT with admin headers to demonstrate misrouting
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:10:16.311702'
+- cve_id: CVE-2024-42488
+  level: 2
+  techniques:
+  - Race condition trigger via /simulate-race endpoint demonstrating CVE-2024-42488
+    vulnerable code path
+  - Concurrent goroutine race condition via /race-condition endpoint showing node
+    watcher vs host endpoint creation timing issue
+  - Persistent label rejection demonstration showing 100% reproducible policy bypass
+    across 10 concurrent attempts and 5 sequential attempts
+  - Cilium v1.15.7 library verification confirming vulnerable version via LabelSourceK8s
+    import
+  - 'Full attack chain analysis: label overwrite on failed update -> stale old labels
+    -> indefinite rejection of subsequent updates -> permanent CCNP policy bypass'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:16:13.408560'
+- cve_id: CVE-2024-42486
+  level: 2
+  techniques:
+  - ReferenceGrant revocation without Gateway reconciliation
+  - Gateway cached secrets access after revocation
+  - Direct secret extraction via /gateway/secrets endpoint
+  - Full exploit chain via /exploit endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T19:28:48.546057'

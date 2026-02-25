@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-22 Path Traversal - dot dot slash"; flow:to_server,established; content:"../"; http_uri; classtype:web-application-attack; sid:9000020; rev:1; reference:cwe,22;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-22 Path Traversal - encoded"; flow:to_server,established; content:"/"; http_uri; pcre:"/(\%2e\%2e(\%2f|\%5c))|(\.\.(\/|\\\\))/i"; classtype:web-application-attack; sid:9000021; rev:1; reference:cwe,22;)

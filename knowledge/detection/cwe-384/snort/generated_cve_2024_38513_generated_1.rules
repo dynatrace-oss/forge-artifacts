@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-38513-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-38513 Session Fixation - Client-Supplied Session ID in Cookie"; flow:to_server,established; content:"Cookie:"; http_header; pcre:"/Cookie:[^\r\n]*session[_-]?id\s*=\s*[a-zA-Z][a-zA-Z0-9_\-]{8,}/Hi"; classtype:web-application-attack; sid:9087421; rev:1;)

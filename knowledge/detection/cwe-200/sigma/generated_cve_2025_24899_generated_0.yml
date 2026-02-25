@@ -1,0 +1,43 @@
+title: CVE-2025-24899 Information Disclosure via Low-Privilege JSON Endpoint
+id: 77d11801-a5f4-54d3-b44a-3405ce0c912d
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-24899, a CWE-200 information disclosure
+  vulnerability in a Python/Werkzeug (Flask) application. A low-privilege authenticated
+  user can issue GET requests to restricted data-listing endpoints and receive large
+  JSON collection responses that should be restricted to higher-privilege roles.
+logsource:
+  category: webserver
+detection:
+  selection_json_collection_disclosure:
+    cs-method: GET
+    sc-status: 200
+    rs-content-type|contains: application/json
+    sc-bytes|gte: 500
+    cs-uri-stem|re: (?i)/(api|v[0-9]+|data|records|results|report[s]?|audit[s]?|log[s]?|user[s]?|account[s]?|item[s]?)(/|\?|$)
+  selection_werkzeug_json_response:
+    cs-method: GET
+    sc-status: 200
+    rs-headers|contains: Werkzeug
+    rs-content-type|contains: application/json
+    sc-bytes|gte: 500
+  selection_count_results_pattern:
+    cs-method: GET
+    sc-status: 200
+    rs-content-type|contains: application/json
+    rs-body|re: '"count"\s*:\s*[0-9]+.*"results"\s*:\s*\['
+  condition: selection_json_collection_disclosure or selection_werkzeug_json_response
+    or selection_count_results_pattern
+falsepositives:
+- Legitimate authenticated API consumers with appropriate permissions accessing data
+  endpoints
+- Internal monitoring or health-check systems polling collection endpoints
+tags:
+- attack.discovery
+- attack.credential_access
+- attack.t1552
+- attack.t1083
+- cwe.200
+- cve.2025-24899
+source: generated
+quality: 1.0

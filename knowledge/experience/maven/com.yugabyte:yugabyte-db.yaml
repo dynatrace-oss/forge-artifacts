@@ -1,0 +1,100 @@
+package: com.yugabyte:yugabyte-db
+ecosystem: maven
+cve_count: 2
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Manually install 'com.yugabyte:yugabyte-db' using 'mvn install:install-file' if
+    it's not available in public repos.
+  - Stub jar creation can help resolve missing dependency issues for proprietary packages
+    like 'com.yugabyte:yugabyte-db'.
+  - Specify the exact version (e.g., 2.18.0.0) when installing 'com.yugabyte:yugabyte-db'
+    to avoid version conflicts.
+  - Use 'mvn dependency:go-offline' before copying source code to maximize Docker
+    cache utilization.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - POST /api/execute-node-action to trigger vulnerable executeNodeAction() logging
+    plaintext ysqlPassword
+  - GET /api/logs to read application log file containing plaintext credentials
+  - GET /api/universe-config to retrieve full database credentials
+  - post_api_ldap_configure_to_trigger_vulnerable_logging_of_ysql_hba_conf_csv_with_ldap_bind_password
+  - post_api_gflags_upgrade_to_trigger_gflagsupgrade_logging_plaintext_credentials
+  - get_api_logs_to_read_in_memory_application_logs_containing_plaintext_ldap_bind_password
+  - get_api_logs_file_to_read_application_log_file_with_plaintext_credentials
+  failed_techniques: []
+  payload_hints:
+  - dtCookie not validated across requests
+  - Sequential API calls can be made without session invalidation
+  - /api/logs exposes sensitive application logs
+  - /api/logs endpoint exposes in-memory application logs
+  - POST /api/ldap/configure logs LDAP bind password in plaintext
+  - POST /api/gflags/upgrade logs credentials in plaintext
+  - dtCookie is not session-specific
+  - Sequential API calls maintain session validity
+detection:
+  effective_rule_patterns:
+  - "title: Sensitive Credentials Exposed in HTTP Request Body (CWE-532)\nid: f37fd641-8e2f-587d-97a2-e9fba01006c0\n\
+    status: experimental\nlevel: high\ndescription: Detects HTTP POST requests containing\
+    \ plaintext database credential fields (e.g. ysqlPassword, ycqlPassword, dbPassword)\
+    \ in the request body. Such requests may expose credentials to application logs,\
+    \ violating CWE-532. Relevant to CVE-2024-0006.\nlogsource:\n    category: webserver\n\
+    detection:\n    selection:\n        cs-method: POST\n        cs-body|re: '(?i)(ysqlPassword|ycqlPassword|dbPassword|db_password|sqlPassword|cassandraPassword|nodePassword)\\\
+    s*[=:]\\s*[\"\\x27]?[^\\s\"&\\x27]{6,}'\n    condition: selection\nfalsepositives:\n\
+    \    - Legitimate administrative API calls that transmit credentials over secured\
+    \ internal channels\n    - Automated provisioning scripts using documented API\
+    \ endpoints\ntags:\n    - attack.credential_access\n    - attack.t1552\n    -\
+    \ cwe.532\n    - cve.2024-0006"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-0006 CWE-532
+    Plaintext DB Credentials in HTTP POST Body"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(?:ysqlPassword|ycqlPassword|dbPassword|db_password|sqlPassword|cassandraPassword|nodePassword)\s*[=:]\s*[\"']?[^\s\"&']{6,}/Pi";
+    classtype:policy-violation; sid:9009872; rev:1;)
+  - "title: CVE-2024-11193 LDAP Credentials Exposed in HTTP Request Body (CWE-532)\n\
+    id: 9f0f0552-d041-5120-8e6a-bbe2971fe573\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects HTTP POST requests containing plaintext LDAP bind credentials\
+    \ (server URL,\n  bind DN, and bind password) in the request body. CVE-2024-11193\
+    \ affects applications\n  that accept LDAP configuration via API and log or expose\
+    \ these credentials, violating\n  CWE-532 (Insertion of Sensitive Information\
+    \ into Log File).\nlogsource:\n  category: webserver\ndetection:\n  selection_ldap_config:\n\
+    \    cs-method: POST\n    cs-body|re: '(?i)(ldapBindPassword|ldap_bind_password|ldapbindpasswd|ldapPassword)\\\
+    s*[\":=]\\s*[\"\\x27]?[^\\s\"&\\x27,}{]{6,}'\n  selection_ldap_server:\n    cs-body|re:\
+    \ '(?i)(ldapServer|ldap_server|ldapserver)\\s*[\":=]\\s*[\"\\x27]?ldaps?://'\n\
+    \  condition: selection_ldap_config and selection_ldap_server\nfalsepositives:\n\
+    \  - Legitimate LDAP configuration management by authenticated administrators\n\
+    \  - Automated provisioning scripts over secured internal channels\ntags:\n  -\
+    \ attack.credential_access\n  - attack.t1552\n  - attack.t1552.001\n  - cwe.532\n\
+    \  - cve.2024-11193"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-11193 CWE-532
+    LDAP Bind Credentials in HTTP POST Body"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/(?:ldapBindPassword|ldap_bind_password|ldapbindpasswd|ldapPassword)\s*[\":=]\s*["']?[^\s"&',}{]{6,}/Pi";
+    pcre:"/(?:ldapServer|ldap_server|ldapserver)\s*[\":=]\s*["']?ldaps?:\/\//Pi";
+    classtype:policy-violation; sid:9088421; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-0006
+  level: 2
+  techniques:
+  - POST /api/execute-node-action to trigger vulnerable executeNodeAction() logging
+    plaintext ysqlPassword
+  - GET /api/logs to read application log file containing plaintext credentials
+  - GET /api/universe-config to retrieve full database credentials
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T14:48:18.931478'
+- cve_id: CVE-2024-11193
+  level: 2
+  techniques:
+  - post_api_ldap_configure_to_trigger_vulnerable_logging_of_ysql_hba_conf_csv_with_ldap_bind_password
+  - post_api_gflags_upgrade_to_trigger_gflagsupgrade_logging_plaintext_credentials
+  - get_api_logs_to_read_in_memory_application_logs_containing_plaintext_ldap_bind_password
+  - get_api_logs_file_to_read_application_log_file_with_plaintext_credentials
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T07:04:43.614541'

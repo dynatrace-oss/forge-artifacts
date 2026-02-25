@@ -1,0 +1,58 @@
+package: laravel/framework
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - laravel/framework
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'Laravel debug endpoint: /validate-demo responds to GET requests'
+  - File.php in Validation/Rules/ is a potential target for LFI
+  - Path /app/vendor/laravel/framework/src/Illuminate/Validation/Rules/File.php is
+    a likely file to exploit
+  - curl commands can be used to probe /validate-demo endpoint
+  - exec commands can be used to read and explore Laravel framework files
+detection:
+  effective_rule_patterns:
+  - "title: Laravel File Validation Wildcard Bypass - CVE-2025-27515\nid: 5d52007a-12ed-5b27-bdf8-cc1b6f2fb7e7\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-27515,\
+    \ a CWE-155 vulnerability in Laravel's File validation rule where special wildcard\
+    \ keys (e.g., __asterisk__) in JSON file upload payloads are used to bypass MIME/extension\
+    \ validation and upload arbitrary files such as PHP webshells.\nlogsource:\n \
+    \   category: webserver\ndetection:\n    selection_wildcard_key:\n        cs-body|re:\
+    \ '\"files\"\\s*:\\s*\\{[^}]*\"(__asterisk__|__star__|__glob__|\\*)\"'\n    selection_dangerous_mime:\n\
+    \        cs-body|re: '\"mime\"\\s*:\\s*\"(application/x-php|application/x-httpd-php|text/x-php|application/x-sh|text/x-shellscript)\"\
+    '\n    selection_php_content:\n        cs-body|re: '\"content\"\\s*:\\s*\"<\\\
+    ?php|\\beval\\s*\\(|\\bbase64_decode\\s*\\(|\\bsystem\\s*\\(|\\bexec\\s*\\(|\\\
+    bpassthru\\s*\\('\n    condition: selection_wildcard_key or (selection_dangerous_mime\
+    \ and selection_php_content)\nfalsepositives:\n    - Legitimate file upload APIs\
+    \ that use asterisk-named keys\n    - Security testing and penetration testing\
+    \ activity\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - cwe.155\n\
+    \    - cve.2025-27515"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27515
+    Laravel File Validation Wildcard Bypass Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"files"; http_client_body; pcre:"/\"files\"\s*:\s*\{[^}]*\"(__asterisk__|__star__|\*)\"/Pi";
+    classtype:web-application-attack; sid:9034350; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27515
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T01:11:02.256191'

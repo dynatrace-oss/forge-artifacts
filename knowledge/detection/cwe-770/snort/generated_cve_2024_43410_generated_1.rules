@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-43410-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET 22 (msg:"CVE-2024-43410 russh SSH Oversized Packet Length OOM DoS Attempt"; flow:to_server,established; content:"SSH-2.0-"; depth:8; pcre:"/^SSH-2\.0-[^\r\n]{1,64}\r?\n/"; byte_test:4,>,65535,0,relative; classtype:attempted-dos; reference:cve,2024-43410; sid:9043410; rev:1;)

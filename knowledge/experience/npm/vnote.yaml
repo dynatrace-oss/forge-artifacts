@@ -1,0 +1,31 @@
+package: vnote
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> bb2ee3a26e34\nSTEP 4/7: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "MISSING VULNERABLE PACKAGE \u2014 'vnote' is not declared in package.json dependencies.\
+    \ You MUST add it and require/import it in your application code. | build=False\
+    \ deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-41662
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T15:56:22.827868'

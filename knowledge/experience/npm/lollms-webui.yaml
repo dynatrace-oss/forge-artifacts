@@ -1,0 +1,89 @@
+package: lollms-webui
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - multer
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: axios, lollms-webui. You MUST import and use\
+    \ the REAL library, not build mocked/simulated code"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: lollms-webui. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | bui"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Unrestricted SVG file upload (CWE-434) - uploaded malicious SVG with embedded
+    JavaScript via POST /upload
+  - Stored XSS via SVG served as image/svg+xml without sanitization or Content-Security-Policy
+  - Open redirect via SVG onload attribute (window.location redirect)
+  - HTML file upload for direct XSS execution (text/html content-type)
+  - Path traversal via URL-encoded slash (%2F) in /uploads/:filename endpoint
+  - Arbitrary file read - /etc/passwd read via GET /uploads/..%2F..%2Fetc%2Fpasswd
+  - Secrets exfiltration - /app/config/secrets.ini read via path traversal
+  - Source code disclosure - /app/server.js read via path traversal
+  - Direct secrets API - /api/config endpoint returns credentials without authentication
+  failed_techniques: []
+  payload_hints:
+  - /uploads/:filename endpoint vulnerable to path traversal via URL-encoded slash
+    (%2F)
+  - /api/config endpoint returns credentials without authentication
+  - Express server doesn't sanitize SVG files, allowing Stored XSS
+  - SVG onload attribute allows open redirect via window.location
+  - text/html file upload allows direct XSS execution
+  - 'Sensitive files readable via path traversal: /etc/passwd, /app/config/secrets.ini,
+    /app/server.js'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-5125 Unrestricted SVG File Upload and Path Traversal (CWE-434)\n\
+    id: 4d670a25-a6b9-59b5-9ed6-9c4e334a39ef\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects unrestricted file upload exploitation targeting Express.js\
+    \ applications (CVE-2024-5125 / CWE-434).\n  Covers two attack vectors: (1) SVG\
+    \ upload with embedded JavaScript for stored XSS,\n  and (2) path-traversal sequences\
+    \ in multipart filenames to escape the upload directory\n  and read sensitive\
+    \ files such as /etc/passwd or application secrets.\nlogsource:\n  category: webserver\n\
+    detection:\n  upload_svg_xss:\n    cs-method: POST\n    cs-uri|re: '(?i)(upload|file|attach|import|media)'\n\
+    \    c-type|contains: 'multipart/form-data'\n    cs-body|re: '(?i)(\\.svg|\\.svgz|image\\\
+    /svg)'\n  upload_svg_content:\n    cs-method: POST\n    cs-body|re: '(?i)(<script[\\\
+    s>]|javascript:|on\\w+\\s*=\\s*[\"\\x27]|<\\?xml|<!DOCTYPE\\s+svg)'\n  upload_path_traversal:\n\
+    \    cs-method: POST\n    cs-body|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|\\.\\.%2[fF]|\\\
+    .\\.%5[cC])'\n  serve_svg_xss:\n    cs-uri|re: '(?i)\\.(svg|svgz)(\\?|$)'\n  \
+    \  cs-uri|contains:\n      - '/uploads/'\n      - '/files/'\n      - '/media/'\n\
+    \      - '/static/'\n  condition: upload_svg_xss or upload_svg_content or upload_path_traversal\
+    \ or serve_svg_xss\nfalsepositives:\n  - Legitimate SVG uploads in design or media\
+    \ management applications where server-side sanitization is confirmed\n  - Legitimate\
+    \ relative path resolution in controlled environments\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.persistence\n  - attack.t1505\n  - cwe.434\n  -\
+    \ cve.2024-5125"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5125 Unrestricted
+    SVG Upload with Embedded Script or Path Traversal (CWE-434)"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/(?:upload|file|attach|import|media)/Ui"; http_uri;
+    content:"multipart/form-data"; http_header; pcre:"/(?:\.svg|\.svgz|image\/svg)/Pi";
+    pcre:"/(?:<script[\s>]|javascript:|on\w+=|<\?xml|<!DOCTYPE\s+svg|\.\.[\x2f\x5c]|%2e%2e[%2f%5c])/Pi";
+    classtype:web-application-attack; sid:9047213; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-5125
+  level: 2
+  techniques:
+  - Unrestricted SVG file upload (CWE-434) - uploaded malicious SVG with embedded
+    JavaScript via POST /upload
+  - Stored XSS via SVG served as image/svg+xml without sanitization or Content-Security-Policy
+  - Open redirect via SVG onload attribute (window.location redirect)
+  - HTML file upload for direct XSS execution (text/html content-type)
+  - Path traversal via URL-encoded slash (%2F) in /uploads/:filename endpoint
+  - Arbitrary file read - /etc/passwd read via GET /uploads/..%2F..%2Fetc%2Fpasswd
+  - Secrets exfiltration - /app/config/secrets.ini read via path traversal
+  - Source code disclosure - /app/server.js read via path traversal
+  - Direct secrets API - /api/config endpoint returns credentials without authentication
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:27:45.205521'

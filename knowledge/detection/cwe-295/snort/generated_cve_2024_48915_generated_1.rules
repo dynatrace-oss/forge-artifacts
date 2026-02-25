@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-48915-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-48915 Rogue Subnet Delegation Certificate Injection Attempt (CWE-295)"; flow:to_server,established; content:"POST"; http_method; content:"delegation"; http_client_body; content:"subnetId"; http_client_body; content:"publicKey"; http_client_body; content:"canisterId"; http_client_body; pcre:"/\"delegation\"\s*:\s*\{[^}]*\"subnetId\"\s*:\s*\"[^\"]{8,}\"/Pi"; classtype:web-application-attack; sid:9082424; rev:1;)

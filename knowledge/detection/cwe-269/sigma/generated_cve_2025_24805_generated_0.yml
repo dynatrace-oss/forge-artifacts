@@ -1,0 +1,35 @@
+title: CVE-2025-24805 MobSF Source Tree API Key Leakage and Privilege Escalation
+id: 8bd0bd2a-57fe-5163-b321-5390dcd35015
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-24805 in MobSF where a low-privilege
+  analyst user accesses the source_tree web UI to harvest a leaked API key, then uses
+  that key to access privileged API endpoints without proper authorization. Covers
+  source tree access and subsequent unauthorized API calls.
+logsource:
+  category: webserver
+detection:
+  selection_source_tree_access:
+    cs-method: GET
+    cs-uri-stem|re: (?i)/source_tree(/|$|\?)
+  selection_privileged_api_access:
+    cs-method: GET
+    cs-uri-stem|re: (?i)/api/v1/(dynamic_analysis|upload|scan|report|delete|api_docs)(/|$|\?)
+    cs-status:
+    - 200
+    - 403
+  selection_api_key_in_request:
+    cs-uri-query|re: (?i)(apikey|api_key|Authorization)[=:\s]+[0-9a-f]{32,}
+    cs-uri-stem|re: (?i)/api/v1/
+  condition: selection_source_tree_access or selection_privileged_api_access or selection_api_key_in_request
+falsepositives:
+- Legitimate MobSF administrators accessing source tree and API endpoints
+- Authorized security researchers using the MobSF API
+tags:
+- attack.privilege_escalation
+- attack.t1548
+- attack.t1552.001
+- cve.CVE-2025-24805
+- cwe.269
+source: generated
+quality: 1.0

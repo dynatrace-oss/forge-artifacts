@@ -1,0 +1,34 @@
+title: Flask-AppBuilder Missing Cache-Control on Sensitive Endpoints - CVE-2024-45314
+id: 14e5e42d-f4d1-5544-9f7e-ba3769f0eb38
+status: experimental
+level: medium
+description: 'Detects responses from Flask-AppBuilder sensitive endpoints (login,
+  user management, password reset) that set a session cookie but lack Cache-Control:
+  no-store/no-cache headers. This indicates CWE-525 browser cache exposure exploited
+  by CVE-2024-45314, allowing attackers to harvest credentials or session tokens from
+  shared/proxy caches.
+
+  '
+logsource:
+  category: webserver
+detection:
+  sensitive_endpoint:
+    cs-uri-stem|re: ^/(login|logout|users|roles|resetmypassword|resetpassword|userinfo)(/|$)
+  has_session_cookie:
+    sc-response-header|contains: 'set-cookie: session='
+  has_cache_control:
+    sc-response-header|contains:
+    - 'cache-control: no-store'
+    - 'cache-control: no-cache'
+    - 'pragma: no-cache'
+  condition: sensitive_endpoint and has_session_cookie and not has_cache_control
+falsepositives:
+- Web servers that intentionally cache public login pages
+- Reverse proxies that strip or rewrite cache headers before logging
+tags:
+- attack.credential_access
+- attack.t1539
+- cwe.525
+- cve.2024-45314
+source: generated
+quality: 1.0

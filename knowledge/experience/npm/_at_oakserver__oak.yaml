@@ -1,0 +1,65 @@
+package: '@oakserver/oak'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@oakserver/oak'
+  env_requirements: []
+  dockerfile_notes:
+  - Check app code for crashes or health check failures.
+  - Review npm install --force for masked dependency issues.
+  - Ensure @oakserver/oak is compatible with Node.js 20.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - url_encoded_directory_traversal_via_percent2f
+  - arbitrary_file_read_of_app_env_credentials
+  - arbitrary_file_read_of_git_config
+  - isHidden_subpath_bypass_direct
+  failed_techniques: []
+  payload_hints:
+  - 'Server returns ''accept-ranges: bytes'' for successful file reads'
+  - 404 responses contain 'text/plain' content type
+  - Successful exploitation returns HTTP 200
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-49770 Path Traversal Arbitrary File Read (CWE-35/CWE-22)\nid:\
+    \ 3c6b1ad1-1f29-5277-9c87-6813fec5cf10\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-49770, a path traversal vulnerability\
+    \ (CWE-35/CWE-22).\n  Attackers issue GET requests containing dot-dot traversal\
+    \ sequences, encoded variants,\n  or absolute paths to read arbitrary files outside\
+    \ the web root. A single crafted GET\n  request is sufficient to reach full exploitation\
+    \ (L2), returning HTTP 200 with\n  accept-ranges: bytes indicating raw file content\
+    \ delivery.\nlogsource:\n  category: webserver\ndetection:\n  selection_traversal_uri:\n\
+    \    cs-uri|re: '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e|\\.\\. %2f|\\.\\.\
+    \ %5c)'\n  selection_sensitive_target:\n    cs-uri|re: '(?i)(\\/etc\\/passwd|\\\
+    /etc\\/shadow|\\/etc\\/hosts|\\/proc\\/self\\/|\\/root\\/|\\/home\\/[^/]+\\/(\\\
+    .env|\\.ssh|\\.bash_history)|\\/app\\/config\\/|secrets\\.(ini|cfg|env|json|yml)|\\\
+    .env[^a-z]|config\\.(ini|json|yml|cfg)|wp-config\\.php)'\n  selection_absolute_path_param:\n\
+    \    cs-uri|re: '(?i)[?&\\/](file|path|filename|filepath|name|doc|page|template|resource|src|load|read|dir|folder)=(\\\
+    /(etc|proc|root|home|app|var|tmp|usr)|\\.\\.)'\n  condition: selection_traversal_uri\
+    \ or selection_sensitive_target or selection_absolute_path_param\nfalsepositives:\n\
+    \  - Legitimate relative path resolution in controlled environments\n  - Authorized\
+    \ administrative file inspection utilities\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cwe.35\n  - cve.2024-49770"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-49770
+    Path Traversal Arbitrary File Read CWE-35/CWE-22"; flow:to_server,established;
+    pcre:"/(\.\.[\\/]|%2e%2e[%2f%5c]|%252e%252e)/Ui"; classtype:web-application-attack;
+    sid:9022104; rev:1; reference:cve,2024-49770; reference:cwe,22; reference:cwe,35;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49770
+  level: 2
+  techniques:
+  - url_encoded_directory_traversal_via_percent2f
+  - arbitrary_file_read_of_app_env_credentials
+  - arbitrary_file_read_of_git_config
+  - isHidden_subpath_bypass_direct
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T05:21:53.823161'

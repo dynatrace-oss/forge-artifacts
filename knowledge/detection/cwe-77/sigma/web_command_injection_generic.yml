@@ -1,0 +1,32 @@
+title: Generic Command Injection in HTTP Request
+id: forge-cwe77-web-001
+status: experimental
+level: high
+description: Detects generic command injection patterns in HTTP parameters
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-uri-query|contains:
+      - "&&"
+      - "||"
+      - ";"
+      - "|"
+      - "`"
+      - "$("
+    cs-body|contains:
+      - "&&"
+      - "||"
+      - "`"
+      - "$("
+  filter_safe:
+    cs-uri-stem|contains:
+      - "/api/search"
+      - "/api/query"
+  condition: selection and not filter_safe
+falsepositives:
+  - Legitimate use of special characters in parameters
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.77

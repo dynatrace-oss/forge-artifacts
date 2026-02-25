@@ -1,0 +1,102 @@
+package: transformers
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - transformers
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  - log_analysis
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential debug mode
+  - Successful POST requests suggest vulnerable endpoint accepts user input
+  - Timeouts from run_exploit_script indicate potential for denial-of-service
+  - Log analysis revealed potential error messages containing sensitive info
+  - ReDoS payloads caused timeouts, suggesting regex vulnerabilities
+  - Concurrent requests showed timing variations, indicating potential side-channel
+  - Log analysis revealed error messages with sensitive information
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-12720 HuggingFace Transformers ReDoS via Crafted Heading Text\n\
+    id: a5f91a72-80e4-583f-914e-7837bccafe6e\nstatus: experimental\nlevel: high\n\
+    description: Detects potential exploitation of CVE-2024-12720, a ReDoS vulnerability\
+    \ in HuggingFace Transformers. The vulnerable regex ^#+ (?:\\.?(?:\\d|[ixv])+)*\\\
+    s*(?:$|\\n\\s*) suffers catastrophic backtracking when processing text containing\
+    \ a Markdown heading marker (#) followed by a long sequence of digits/Roman-numeral\
+    \ characters and a trailing non-matching character (e.g., colon). Attackers POST\
+    \ crafted text payloads to cause thread/event-loop blocking and denial of service.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_heading_redos_body:\n\
+    \    cs-body|re: '#+\\s+[\\d.ivxIVX]{30,}[^ivxIVX\\d.\\s\\n]'\n  selection_heading_repeated_segments:\n\
+    \    cs-body|re: '#+\\s+(?:\\.?[\\divxIVX]+\\.?){20,}'\n  selection_large_text_field:\n\
+    \    cs-body|re: '\"text\"\\s*:\\s*\"[^\"]{100,}\"'\n  condition: (selection_heading_redos_body\
+    \ or selection_heading_repeated_segments) and selection_large_text_field\nfalsepositives:\n\
+    \  - Legitimate Markdown documents with deeply nested numbered headings\n  - Load\
+    \ testing tools sending large text payloads\ntags:\n  - attack.availability\n\
+    \  - attack.t1499.004\n  - cve.2024-12720\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-12720
+    HuggingFace Transformers ReDoS Crafted Heading Payload"; flow:to_server,established;
+    content:"text"; http_client_body; pcre:"/\"text\"\s*:\s*\"[^\"]*#+\s+[\d.ivxIVX]{30,}[^ivxIVX\d.\s]/Pi";
+    threshold:type limit,track by_src,count 3,seconds 10; classtype:web-application-attack;
+    sid:9073295; rev:1;)
+  - "title: CVE-2025-1194 GPT-NeoX-Japanese Tokenizer ReDoS Exploitation Attempt\n\
+    id: 49e8812f-165d-5128-a2a5-88d858aa5823\nstatus: experimental\nlevel: high\n\
+    description: Detects potential exploitation of CVE-2025-1194, a ReDoS vulnerability\
+    \ in the GPT-NeoX-Japanese tokenizer served via a Werkzeug/Python web application.\
+    \ Attackers send crafted HTTP POST requests with oversized text payloads containing\
+    \ long repeated CJK character sequences or repetitive token patterns to NLP inference\
+    \ endpoints, triggering catastrophic backtracking in the tokenizer's internal\
+    \ regex and causing denial of service via thread blocking.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_large_text_body:\n    cs-body|re: '\"(?:text|input|sentence|query|prompt)\"\
+    \\s*:\\s*\"[^\"]{500,}\"'\n  selection_redos_repeated_cjk:\n    cs-body|re: '[\\\
+    u3040-\\u30ff\\u4e00-\\u9fff\\uff00-\\uffef]{100,}'\n  selection_redos_repeated_ascii_pattern:\n\
+    \    cs-body|re: '(?:[a-zA-Z0-9]{1,5}\\s){50,}'\n  selection_werkzeug_target:\n\
+    \    cs-uri-stem|re: '^/(tokenize|encode|predict|infer|api|nlp|process)'\n  condition:\
+    \ (selection_large_text_body or selection_redos_repeated_cjk or selection_redos_repeated_ascii_pattern)\
+    \ and selection_werkzeug_target\nfalsepositives:\n  - Legitimate NLP API requests\
+    \ with large Japanese or mixed-script text inputs\n  - Load testing tools sending\
+    \ large text payloads to tokenizer endpoints\ntags:\n  - attack.availability\n\
+    \  - attack.t1499.004\n  - cve.2025-1194\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-1194
+    GPT-NeoX-Japanese Tokenizer ReDoS Crafted Payload"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"(?:text|input|sentence|query|prompt)\"\s*:\s*\"[^\"]{500,}\"/Pi";
+    threshold:type limit,track by_src,count 3,seconds 10; classtype:web-application-attack;
+    sid:9024537; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-12720
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - event_loop_blocking_demonstration
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T07:00:46.511194'
+- cve_id: CVE-2025-1194
+  level: 2
+  techniques:
+  - http_probing
+  - redos_payload_crafting
+  - concurrent_request_timing_analysis
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T13:14:11.961613'

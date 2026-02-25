@@ -1,0 +1,64 @@
+title: CVE-2025-26624 Rufus DLL Side-Loading via Untrusted Search Path
+id: 41c2cef1-033a-57b7-b5d5-d6fcef636dd1
+status: experimental
+level: high
+description: 'Detects DLL side-loading exploitation of CVE-2025-26624 in Rufus 4.6
+  and earlier. An attacker plants a malicious cfgmgr32.dll (or other Windows Setup
+  API DLL) in the application directory, which is searched before the legitimate System32
+  path due to an untrusted/uncontrolled DLL search order (CWE-426/CWE-427). Covers
+  both the host-level DLL planting and the resulting suspicious process execution.
+
+  '
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_dll_sideload_parent:
+    ParentImage|endswith:
+    - \rufus.exe
+    - \rufus-4.exe
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \wscript.exe
+    - \cscript.exe
+    - \rundll32.exe
+    - \regsvr32.exe
+  selection_suspicious_dll_load:
+    Image|endswith:
+    - \rufus.exe
+    - \rufus-4.exe
+    ImageLoaded|endswith:
+    - \cfgmgr32.dll
+    - \setupapi.dll
+    - \newdev.dll
+  filter_legitimate_system_paths:
+    ImageLoaded|startswith:
+    - C:\Windows\System32\
+    - C:\Windows\SysWOW64\
+  selection_recon_after_load:
+    ParentImage|endswith:
+    - \rufus.exe
+    - \rufus-4.exe
+    Image|endswith:
+    - \whoami.exe
+    - \cmd.exe
+    - \net.exe
+    - \ipconfig.exe
+    - \hostname.exe
+  condition: selection_dll_sideload_parent or (selection_suspicious_dll_load and not
+    filter_legitimate_system_paths) or selection_recon_after_load
+falsepositives:
+- Legitimate Rufus plugin or extension loading from non-system paths
+- Software development environments testing DLL loading
+tags:
+- attack.persistence
+- attack.privilege_escalation
+- attack.defense_evasion
+- attack.t1574.001
+- attack.t1574.002
+- cwe.426
+- cwe.427
+- cve.2025-26624
+source: generated
+quality: 1.0

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-24803-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24803 XSS via bundle_id String Context Breakout in Mobile App Management (CWE-79)"; flow:to_server,established; content:"bundle_id="; http_client_body; nocase; pcre:"/(?:^|&)bundle_id=[^&]*(?:%27|')[^&]*(?:%29|\x29)[^&]*(?:%3B|;)[^&]*(?:alert\s*\x28|eval\s*\x28|fetch\s*\x28|document\.cookie|localStorage|XMLHttpRequest|<script[\s>]|on(?:error|load|click|focus|mouseover)\s*=)/Pi"; classtype:web-application-attack; sid:9073314; rev:1; reference:cve,2025-24803; reference:cwe,79;)

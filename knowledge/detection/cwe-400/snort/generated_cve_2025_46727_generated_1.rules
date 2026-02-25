@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46727-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-46727 Rack QueryParser Unbounded Parameter Parsing DoS Attempt"; flow:to_server,established; pcre:"/(?:[^=&\s]+=[^&\s]*&){50,}/U"; classtype:attempted-dos; reference:cve,2025-46727; reference:cwe,400; sid:9011510; rev:1;)

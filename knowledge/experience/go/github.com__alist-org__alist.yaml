@@ -1,0 +1,69 @@
+package: github.com/alist-org/alist
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.21-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - reflected_xss_via_plist_endpoint
+  - xhtml_namespace_script_injection
+  - svg_onload_injection
+  - jwt_localstorage_exfiltration_payload
+  - xml_context_breakout
+  failed_techniques: []
+  payload_hints:
+  - Endpoints return JSON data, potentially exposing sensitive info
+  - XML parsing vulnerabilities present due to xml_context_breakout success
+  - LocalStorage used for JWT storage, indicating potential for token theft
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47067 AList Reflected XSS via Base64-Encoded Plist Link Endpoint\n\
+    id: 8b27b189-fc15-5b50-bdf6-108d7410ad54\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-47067, a reflected Cross-Site Scripting\
+    \ vulnerability in AList's /i/:link_name endpoint. Attackers supply a base64-encoded\
+    \ URL containing a malformed Apple plist XML payload that breaks out of the plist\
+    \ structure and injects an XHTML-namespaced script tag (e.g., <x:script xmlns:x=\"\
+    http://www.w3.org/1999/xhtml\">) or other XSS vectors. The server decodes the\
+    \ base64 path parameter and reflects the injected content unsanitised into the\
+    \ HTML response, enabling JWT/cookie exfiltration and arbitrary JavaScript execution.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_alist_plist_endpoint:\n\
+    \    cs-uri-stem|re: '^/i/[A-Za-z0-9+/=_-]{20,}'\n  selection_xhtml_script_namespace:\n\
+    \    cs-uri|re: '(?i)(%3Cx%3Ascript|x%3Ascript|xmlns%3Ax|%3Cscript[\\s%]|%3C%2Fscript)'\n\
+    \  selection_plist_xss_body:\n    cs-body|re: '(?i)(<x:script\\s+xmlns:x=|xmlns:x\\\
+    s*=\\s*[\"\\x27]http://www\\.w3\\.org/1999/xhtml[\"\\x27][^>]*>|<script[\\s>]|javascript\\\
+    s*:)'\n  selection_plist_event_handler:\n    cs-body|re: '(?i)(<\\/plist>|<\\\
+    /dict>|<\\/array>).*(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|<script[\\s>]|javascript\\s*:)'\n  selection_xss_exfil:\n    cs-body|re: '(?i)(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  condition: selection_alist_plist_endpoint or selection_xhtml_script_namespace\
+    \ or selection_plist_xss_body or selection_plist_event_handler or selection_xss_exfil\n\
+    falsepositives:\n  - Legitimate AList iOS OTA install links with valid plist content\n\
+    \  - Security scanners probing AList endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-47067"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47067
+    AList Reflected XSS via Plist Link Endpoint XHTML Namespace Script Injection (CWE-79)";
+    flow:to_server,established; content:"/i/"; http_uri; pcre:"/\/i\/[A-Za-z0-9+\/=_-]{20,}/Ui";
+    pcre:"/(%3Cx%3Ascript|x%3Ascript|xmlns%3Ax|%3Cscript[\s%]|javascript%3A|<x:script\s)/Pi";
+    classtype:web-application-attack; sid:9013479; rev:1; reference:cve,2024-47067;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47067
+  level: 2
+  techniques:
+  - reflected_xss_via_plist_endpoint
+  - xhtml_namespace_script_injection
+  - svg_onload_injection
+  - jwt_localstorage_exfiltration_payload
+  - xml_context_breakout
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T00:11:23.653530'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-50347-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT Pusher API Signature Bypass CVE-2024-50347 Private Channel Event Injection"; flow:to_server,established; content:"POST"; http_method; pcre:"/\/apps\/[^\/]+\/events?\b/Ui"; content:"\"channel\""; http_client_body; pcre:"/\"channel\"\s*:\s*\"(private-|presence-)/Pi"; classtype:web-application-attack; sid:9035724; rev:1;)

@@ -1,0 +1,64 @@
+package: cjwt
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - JWT Algorithm Confusion Attack (CVE-2024-54150)
+  - RSA public key used as HMAC-SHA256 secret
+  - Forged HS256 JWT submitted to RS256-expecting endpoint
+  - Server-generated attack token via /generate-attack-token endpoint
+  - Authentication bypass via /verify-token endpoint
+  failed_techniques: []
+  payload_hints:
+  - /generate-attack-token endpoint generates vulnerable JWT
+  - RS256-expecting endpoints vulnerable to alg=HS256
+  - Public RSA key used as HMAC secret enables forgery
+  - Authentication bypass via /verify-token with forged JWT
+  - 'Content-type: application/jso indicates JWT-based API'
+detection:
+  effective_rule_patterns:
+  - "title: JWT Signature Verification Bypass Attempt - CVE-2024-54150\nid: 33140106-a2cd-5a2d-b670-6f4fe740cef9\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-54150,\
+    \ an improper JWT signature verification\n  vulnerability (CWE-347). An attacker\
+    \ crafts a JWT token with a self-chosen\n  algorithm (e.g., HS256) and arbitrary\
+    \ claims (such as elevated roles) and\n  submits it to a token-validation endpoint.\
+    \ Indicators include POST requests\n  carrying a JWT body parameter where the\
+    \ decoded header specifies a symmetric\n  algorithm and the claims contain privilege-escalation\
+    \ fields (role, admin, isAdmin).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_jwt_post:\n    cs-method: POST\n    cs-body|re: '\"token\"\\s*:\\\
+    s*\"eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\"'\n  selection_alg_confusion:\n\
+    \    cs-body|re: '(?i)\"alg\"\\s*:\\s*\"(none|HS256|HS384|HS512)\"'\n  selection_privilege_claims:\n\
+    \    cs-body|re: '(?i)(role|admin|isAdmin|is_admin|group|permission)\\s*.*\\s*(admin|root|superuser|true|1)'\n\
+    \  condition: selection_jwt_post and (selection_alg_confusion or selection_privilege_claims)\n\
+    falsepositives:\n  - Legitimate JWT-based authentication flows using HS256 with\
+    \ valid signatures\n  - Internal token introspection or validation services\n\
+    tags:\n  - attack.initial_access\n  - attack.credential_access\n  - attack.t1606\n\
+    \  - cve.2024-54150\n  - cwe.347"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT JWT Signature
+    Bypass CVE-2024-54150 CWE-347 Privilege Escalation Token"; flow:to_server,established;
+    content:"POST"; http_method; content:"token"; http_client_body; pcre:"/\"token\"\s*:\s*\"eyJ[A-Za-z0-9_\x2d]+\.eyJ[A-Za-z0-9_\x2d]+\.[A-Za-z0-9_\x2d]*\"/Pi";
+    pcre:"/(?:\"role\"|\"admin\"|\"isAdmin\"|\"is_admin\"|\"group\")\s*:\s*(?:\"admin\"|\"root\"|\"superuser\"|true|1\b)/Pi";
+    classtype:web-application-attack; sid:9073756; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-54150
+  level: 2
+  techniques:
+  - JWT Algorithm Confusion Attack (CVE-2024-54150)
+  - RSA public key used as HMAC-SHA256 secret
+  - Forged HS256 JWT submitted to RS256-expecting endpoint
+  - Server-generated attack token via /generate-attack-token endpoint
+  - Authentication bypass via /verify-token endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:22:47.406928'

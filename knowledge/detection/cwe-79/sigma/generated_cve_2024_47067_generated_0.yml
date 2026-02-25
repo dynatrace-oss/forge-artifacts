@@ -1,0 +1,37 @@
+title: CVE-2024-47067 AList Reflected XSS via Base64-Encoded Plist Link Endpoint
+id: 8b27b189-fc15-5b50-bdf6-108d7410ad54
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-47067, a reflected Cross-Site Scripting
+  vulnerability in AList's /i/:link_name endpoint. Attackers supply a base64-encoded
+  URL containing a malformed Apple plist XML payload that breaks out of the plist
+  structure and injects an XHTML-namespaced script tag (e.g., <x:script xmlns:x="http://www.w3.org/1999/xhtml">)
+  or other XSS vectors. The server decodes the base64 path parameter and reflects
+  the injected content unsanitised into the HTML response, enabling JWT/cookie exfiltration
+  and arbitrary JavaScript execution.
+logsource:
+  category: webserver
+detection:
+  selection_alist_plist_endpoint:
+    cs-uri-stem|re: ^/i/[A-Za-z0-9+/=_-]{20,}
+  selection_xhtml_script_namespace:
+    cs-uri|re: (?i)(%3Cx%3Ascript|x%3Ascript|xmlns%3Ax|%3Cscript[\s%]|%3C%2Fscript)
+  selection_plist_xss_body:
+    cs-body|re: (?i)(<x:script\s+xmlns:x=|xmlns:x\s*=\s*["\x27]http://www\.w3\.org/1999/xhtml["\x27][^>]*>|<script[\s>]|javascript\s*:)
+  selection_plist_event_handler:
+    cs-body|re: (?i)(<\/plist>|<\/dict>|<\/array>).*(<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|<script[\s>]|javascript\s*:)
+  selection_xss_exfil:
+    cs-body|re: (?i)(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_alist_plist_endpoint or selection_xhtml_script_namespace or
+    selection_plist_xss_body or selection_plist_event_handler or selection_xss_exfil
+falsepositives:
+- Legitimate AList iOS OTA install links with valid plist content
+- Security scanners probing AList endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-47067
+source: generated
+quality: 1.0

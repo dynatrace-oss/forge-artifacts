@@ -1,0 +1,59 @@
+package: better-auth
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - better-auth
+  - express
+  - better-sqlite3
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node.js version 20 or compatible for better-auth.
+  - Install build tools (python3, make, g++) before npm install for native extensions.
+  - Use --force with npm install to bypass peer dependency issues in better-auth.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server likely vulnerable to command injection via run_exploit_script
+  - sqlite3 command executed successfully, indicating potential for data extraction
+  - python3 available for exploit execution, enabling sqlite3 database interaction
+  - docker ps command executed to check container environment
+detection:
+  effective_rule_patterns:
+  - "title: Open Redirect via callbackURL Parameter - CVE-2024-56734\nid: 383def3a-4a29-5fa6-bdcd-9a1a5257d873\n\
+    status: experimental\nlevel: medium\ndescription: >\n  Detects open redirect exploitation\
+    \ attempts targeting better-auth endpoints\n  that accept a callbackURL parameter.\
+    \ Attackers supply an external or\n  protocol-relative URL in the callbackURL\
+    \ field of email verification or\n  authentication requests, causing the server\
+    \ to redirect users to an\n  attacker-controlled destination (CWE-601).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_body_param:\n    cs-body|re: '\"\
+    callbackURL\"\\s*:\\s*\"(https?://(?!localhost|127\\.|10\\.|192\\.168\\.|::1)[^\"\
+    ]+ |//[^\"]+|%2F%2F[^\"]+)'\n  selection_method:\n    cs-method: POST\n  condition:\
+    \ selection_method and selection_body_param\nfalsepositives:\n  - Legitimate SSO\
+    \ or OAuth flows redirecting to known trusted external identity providers\n  -\
+    \ Applications explicitly configured to allow external callback URLs\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1566\n  - cwe.601\n  - cve.2024-56734"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56734
+    Open Redirect via callbackURL Parameter (better-auth)"; flow:to_server,established;
+    content:"callbackURL"; http_client_body; pcre:"/\"callbackURL\"\s*:\s*\"(https?:\/\/(?!localhost|127\.|10\.|192\.168\.)[^\"]+
+    |\/\/[^\"]+|%2F%2F)/Pi"; classtype:web-application-attack; sid:9002072; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56734
+  level: 1
+  techniques:
+  - http_probing
+  - log_analysis
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T14:45:14.108372'

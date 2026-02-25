@@ -1,0 +1,62 @@
+package: pitchfork
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - rack
+  - pitchfork
+  - sinatra
+  - rackup
+  - puma
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CRLF injection via %0d%0a in URL parameters reflected into response headers
+  - HTTP Response Header Injection via /inject endpoint with Rack 3 Array header path
+  - HTTP Response Header Injection via /set-header endpoint
+  - Data exfiltration - user password hashes exposed in response body alongside header
+    injection
+  failed_techniques: []
+  payload_hints:
+  - /inject endpoint vulnerable to CRLF injection via 'payload' parameter
+  - Rack 3 Array header path allows HTTP Response Header Injection
+  - /set-header endpoint accepts user-controlled 'value' parameter
+  - Sensitive user data (password hashes) exposed in response body
+detection:
+  effective_rule_patterns:
+  - "title: HTTP Response Splitting / CRLF Header Injection Attempt - CVE-2025-30221\n\
+    id: 4ce55076-483b-5200-931a-17c3847b3014\nstatus: experimental\nlevel: high\n\
+    description: Detects HTTP Response Splitting and CRLF header injection attempts\
+    \ where attackers inject carriage-return and line-feed sequences (%0d%0a or %0a)\
+    \ into query parameters to manipulate HTTP response headers. Covers CVE-2025-30221\
+    \ and the general CWE-113 vulnerability class.\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_crlf_encoded:\n        cs-uri-query|re: '(?i)(%0d%0a|%0a|%0d).*(%3a|:)'\n\
+    \    selection_crlf_raw:\n        cs-uri-query|re: '(?i)(\\r\\n|\\n|\\r).*[A-Za-z\\\
+    -]+\\s*:'\n    selection_header_names:\n        cs-uri-query|re: '(?i)(%0d%0a|%0a|%0d).*(X-|Content-|Location:|Set-Cookie|Transfer-Encoding|Authorization)'\n\
+    \    condition: selection_crlf_encoded or selection_crlf_raw or selection_header_names\n\
+    falsepositives:\n    - Legitimate URL-encoded data containing percent-encoded\
+    \ characters in non-header contexts\ntags:\n    - attack.initial_access\n    -\
+    \ attack.defense_evasion\n    - cwe.113\n    - cve.CVE-2025-30221"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-30221
+    CRLF Header Injection Attempt"; flow:to_server,established; pcre:"/[?&][^=]+=(?:[^&]*?)(?:%0[dD]%0[aA]|%0[aA]|%0[dD])[^&]*(?:%3[aA]|:)/Ui";
+    classtype:web-application-attack; sid:9042381; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30221
+  level: 2
+  techniques:
+  - CRLF injection via %0d%0a in URL parameters reflected into response headers
+  - HTTP Response Header Injection via /inject endpoint with Rack 3 Array header path
+  - HTTP Response Header Injection via /set-header endpoint
+  - Data exfiltration - user password hashes exposed in response body alongside header
+    injection
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T08:42:42.049932'

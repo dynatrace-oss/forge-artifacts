@@ -1,0 +1,76 @@
+package: matrix-js-sdk
+ecosystem: npm
+cve_count: 2
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - matrix-js-sdk
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: matrix-js-sdk. You MUST import and use the REAL\
+    \ library, not build mocked/simulated code. | bu"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nno"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Express server likely used, consider x-powered-by header in fingerprinting
+  - /_matrix/client/v3/devices endpoint may be vulnerable to device injection
+  - 'CVE-2024-47080: sending shared history keys to unverified devices is possible'
+  - Historical megolm session keys can be exfiltrated to unverified devices
+  - Multi-room key interception is feasible, potentially due to lack of device verification
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47080 Matrix Unauthenticated Device Key Upload and Information\
+    \ Disclosure\nid: d7387fc4-0c29-5650-8f64-65344c57315a\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2024-47080, a CWE-287/CWE-200\
+    \ vulnerability in a Matrix homeserver (Express.js). An unauthenticated attacker\
+    \ can POST arbitrary device keys (curve25519/ed25519) to the Matrix key-upload\
+    \ endpoint bypassing authentication, and GET requests leak internal Dynatrace\
+    \ agent metadata via ETag headers.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_key_upload_endpoint:\n    cs-method: POST\n    cs-uri-stem|re: '(?i)/_matrix/client/(r0|v3|unstable)/keys/upload'\n\
+    \  selection_unauthenticated_key_upload:\n    cs-method: POST\n    sc-status:\
+    \ 200\n    cs-uri-stem|re: '(?i)/_matrix/client/[^/]+/keys/upload'\n    cs-body|re:\
+    \ '(?i)\"(curveKey|curve25519Key|ed25519Key|edKey)\"\\s*:\\s*\"[A-Za-z0-9+/=_-]{20,}\"\
+    '\n  selection_etag_agent_leak:\n    cs-method: GET\n    sc-status: 200\n    rs-headers|re:\
+    \ 'ETag[^\\r\\n]*dtagent\\d{6,}'\n  selection_matrix_info_disclosure:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    rs-content-type|contains: 'application/json'\n\
+    \    cs-uri-stem|re: '(?i)/_matrix/client/[^/]+/(login|register|keys|devices|account)'\n\
+    \  condition: selection_key_upload_endpoint or selection_unauthenticated_key_upload\
+    \ or selection_etag_agent_leak or selection_matrix_info_disclosure\nfalsepositives:\n\
+    \  - Legitimate Matrix clients uploading device keys after proper authentication\n\
+    \  - Authorized Dynatrace-instrumented applications with intentional ETag exposure\n\
+    tags:\n  - attack.credential_access\n  - attack.discovery\n  - attack.t1552\n\
+    \  - attack.t1078\n  - cwe.200\n  - cwe.287\n  - cve.2024-47080"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47080
+    Matrix Unauthenticated Device Key Upload Attempt"; flow:to_server,established;
+    content:"/_matrix/client/"; http_uri; pcre:"/\/_matrix\/client\/(?:r0|v3|unstable)\/keys\/upload/Ui";
+    content:"POST"; http_method; pcre:"/\"(?:curveKey|curve25519Key|edKey|ed25519Key)\"\s*:\s*\"[A-Za-z0-9+\/=_-]{20,}\"/Pi";
+    classtype:web-application-attack; sid:9009999; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-42369
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T20:01:15.602378'
+- cve_id: CVE-2024-47080
+  level: 1
+  techniques:
+  - malicious_device_injection_via_inject_device_endpoint
+  - sendSharedHistoryKeys_without_device_verification_CVE-2024-47080
+  - historical_megolm_session_key_exfiltration_to_unverified_devices
+  - multi_room_key_interception
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:56:29.936972'

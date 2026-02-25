@@ -1,0 +1,593 @@
+package: lunary
+ecosystem: npm
+cve_count: 30
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - lunary
+  - better-sqlite3
+  - jsonwebtoken
+  - uuid
+  env_requirements: []
+  dockerfile_notes:
+  - Install build-essential packages (python3, make, g++) before npm install for lunary.
+  - Copy package.json before npm install to leverage Docker cache.
+  - Exposing port 8080 is required for lunary's default setup.
+  - Clean apt cache after installing build dependencies to reduce image size.
+  - Verify that 'server.js' is the correct entry point for the lunary application.
+  - Using node:20-slim as base image is compatible with lunary.
+  - Installing python3, make, and g++ before npm install resolves native dependencies.
+  - Order COPY package.json before npm install to maximize Docker caching benefits.
+  - Exposing port 8080 is necessary for lunary's default configuration.
+  - Verify server.js is the correct entry point for lunary application.
+  - Installing fontconfig-config and libavif15 may be unnecessary for lunary.
+  - Using --force with npm install may mask potential dependency issues in lunary.
+  - Using --legacy-peer-deps with npm install can help resolve peer dependency issues
+    in lunary.
+  - Using --legacy-peer-deps with npm install helps resolve peer dependency issues
+    for lunary.
+  - Using --legacy-peer-deps with npm install can resolve peer dependency issues for
+    lunary.
+  - Verify that server.js is the correct entry point for lunary.
+  - Verify server.js is the correct entry point for lunary application to avoid runtime
+    errors.
+  - "MISSING VULNERABLE PACKAGE \u2014 Add 'lunary' to package.json dependencies and\
+    \ require/import it in application code."
+  - Verify server.js is the correct entry point for lunary to avoid runtime errors.
+  - Installing python3, make, and g++ resolves native dependencies for lunary.
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> e9109e53cd0b\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n\nnpm warn using --force Recommended\
+    \ protections disabled.\nnpm error code ETARG"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 4/8: COPY package.json .\n\
+    --> 721f9052cebc\nSTEP 5/8: RUN npm install --leg"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 1d7624f56495\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 904341366e0c\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> d6e7cf0f6161\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> b64c6487da2f\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> b64c6487da2f\nSTEP 5/8: RUN\
+    \ npm install --force --ignore-scripts=false\n\nnpm"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 429102bcc1d7\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 44df51aeee29\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 217aa2edf023\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 4b5b66ecd66e\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> a9c5887f17cb\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\n/a"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSetting up libavif15:amd64 (0.11.1-1+deb12u1)\
+    \ ...\nSetting up fontconfig-config"
+  - "MISSING VULNERABLE PACKAGE \u2014 'lunary' is not declared in package.json dependencies.\
+    \ You MUST add it and require/import it in your application code. | build=False\
+    \ deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 4/8: COPY package.json .\n\
+    --> 1b22900ae5e9\nSTEP 5/8: RUN npm install --leg"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 4/8: COPY package.json .\n\
+    --> da5e48b6967f\nSTEP 5/8: RUN npm install --leg"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> 5d558dbbf6dc\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> f5eddb1ec345\nSTEP 5/8: RUN\
+    \ npm install --force\n\nnpm warn using --force Rec"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - unauthorized_project_data_read_via_direct_get
+  - complete_project_credential_takeover
+  - chained_read_then_rotate_attack
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - multi_target_email_bombing
+  - improper_authorization_bigquery_endpoint_no_role_check
+  - low_privilege_user_full_database_exfiltration
+  - viewer_role_bypass_to_access_owner_credentials
+  - idor_cross_project_template_version_injection
+  - broken_access_control_post_v1_templates_id_versions
+  - attacker_jwt_against_victim_template_id
+  - missing_access_control_get_v1_evaluators
+  - low_privilege_billing_role_bypass
+  - low_privilege_viewer_role_bypass
+  - evaluator_data_exfiltration_with_api_keys
+  - user_enumeration_via_v1_users
+  - Authenticated GET /api/v1/projects with low-privilege viewer JWT token to exfiltrate
+    private API keys
+  - Login as viewer@example.com to obtain JWT Bearer token
+  - Queried /api/v1/projects endpoint which unconditionally returns both public and
+    private API keys regardless of user role
+  failed_techniques: []
+  payload_hints:
+  - User update API accepts 'role' field verbatim
+  - GET endpoints return JSON for unauthorized requests
+  - PATCH /api/v1/users/:userId allows role escalation
+  - DELETE requests accepted without auth
+  - User list API exposes billing fields
+  - GET endpoints return JSON data without auth headers
+  - PATCH /api/v1/users/:userId allows arbitrary role assignment
+  - No rate-limiting on privileged actions enables escalation
+  - DELETE requests accepted without auth or authorization headers
+  - User list API exposes sensitive billing info
+  - DELETE requests bypass auth checks
+  - GET endpoints leak data without auth headers
+  - No rate-limiting on privileged actions enables brute-force
+  - GET endpoints return JSON without auth
+  - User list API exposes billing info
+  - User list API exposes sensitive billing info (card_last4, plan)
+  - /api/v1/projects endpoint leaks private API keys to low-privilege users
+  - Authenticated GET requests with JWT token can exfiltrate sensitive data
+  - Viewer role can obtain JWT token via login and access sensitive endpoints
+  - 'x-powered-by: Express header indicates potential Express misconfigurations'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-5129 Missing Authorization on Dataset Deletion\nid: a366d52f-5399-51bf-9353-defe2f14a717\n\
+    status: experimental\nlevel: high\ndescription: Detects unauthorized DELETE requests\
+    \ to dataset endpoints in Express.js applications, indicative of CVE-2024-5129\
+    \ Missing Authorization (CWE-862). A low-privileged or unauthenticated user issuing\
+    \ DELETE requests that succeed (HTTP 200) against dataset resources is a strong\
+    \ indicator of exploitation.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_method:\n        cs-method: 'DELETE'\n        cs-uri|re: '(?i)/(datasets?|data|collections?|records?|items?|resources?)(/[^/]+)?$'\n\
+    \    selection_response:\n        sc-status:\n            - 200\n            -\
+    \ 204\n    filter_admin:\n        cs-uri|contains:\n            - '/admin/'\n\
+    \            - '/management/'\n    condition: selection_method and selection_response\
+    \ and not filter_admin\nfalsepositives:\n    - Legitimate administrative DELETE\
+    \ operations by authorized users\n    - REST API clients with proper authorization\
+    \ performing dataset cleanup\ntags:\n    - attack.initial_access\n    - attack.t1078\n\
+    \    - attack.t1548\n    - cve.2024-5129\n    - cwe.862"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-5129 Missing
+    Authorization Dataset DELETE - CWE-862"; flow:to_server,established; content:"DELETE";
+    http_method; pcre:"/\/(datasets?|data|collections?|records?|items?|resources?)(\x2f[^\x2f\x3f]+)?(\x3f|$|\x20)/Ui";
+    classtype:web-application-attack; sid:9040344; rev:1;)
+  - "title: Malicious SAML Metadata Upload via Improper Access Control - CVE-2024-7475\n\
+    id: dbc8d933-137d-5c87-8757-a64281fbc448\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized SAML IdP metadata uploads where an attacker-controlled\
+    \ entityID is submitted to hijack SSO authentication. Exploits CWE-284 improper\
+    \ access control in Lunary (CVE-2024-7475). A second stage POST sets an arbitrary\
+    \ admin email, completing account takeover.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_saml_metadata_upload:\n    cs-method: POST\n    cs-body|contains:\
+    \ 'md:EntityDescriptor'\n    cs-body|re: '(?i)entityID\\s*=\\s*\"https?://(?!localhost|127\\\
+    .|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.).+'\n  selection_saml_external_idp:\n\
+    \    cs-body|contains:\n      - 'IDPSSODescriptor'\n      - 'SingleLogoutService'\n\
+    \    cs-body|re: '(?i)entityID\\s*=\\s*\"https?://[^\"]+'\n  selection_admin_email_claim:\n\
+    \    cs-method: POST\n    cs-body|re: '(?i)\\{\\s*\"email\"\\s*:\\s*\"[^\"]+@[^\"\
+    ]+\"\\s*\\}'\n    cs-uri|re: '(?i)/(saml|sso|auth|login|user|account|profile|settings)s?(/[^/]+)?'\n\
+    \  condition: selection_saml_metadata_upload or (selection_saml_external_idp and\
+    \ selection_admin_email_claim)\nfalsepositives:\n  - Legitimate SAML IdP metadata\
+    \ registration by authorized SSO administrators\n  - Authorized identity provider\
+    \ configuration workflows\ntags:\n  - attack.privilege_escalation\n  - attack.initial_access\n\
+    \  - attack.t1548\n  - attack.t1556.006\n  - cwe.284\n  - cve.2024-7475"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-7475
+    Malicious SAML Metadata Upload - CWE-284 Improper Access Control"; flow:to_server,established;
+    content:"POST"; http_method; content:"md:EntityDescriptor"; http_client_body;
+    pcre:"/entityID\s*=\s*\"https?:\/\/(?!localhost|127\.|10\.|192\.168\.)[^\"]+/Pi";
+    classtype:web-application-attack; sid:9059604; rev:1;)
+  - "title: Email Header Injection via HTTP API - CVE-2024-7472\nid: 55f05636-c9e7-55cd-8119-ce75d1c030d2\n\
+    status: experimental\nlevel: high\ndescription: Detects email header injection\
+    \ attempts via HTTP API endpoints. Attackers inject newline characters (CRLF)\
+    \ and additional content into name/email fields to manipulate outgoing email headers\
+    \ or body, enabling phishing and spam relay (CWE-75).\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    newline_injection:\n        cs-body|re: '(?i)(\\\\\
+    n|%0a|%0d|\\\\r)(to:|cc:|bcc:|from:|subject:|content-type:|mime-version:|reply-to:)'\n\
+    \    crlf_in_name_field:\n        cs-body|re: '\"name\"\\s*:\\s*\"[^\"]*(?:\\\\\
+    n|%0[aAdD])[^\"]*\"'\n    phishing_url_injection:\n        cs-body|re: '\"name\"\
+    \\s*:\\s*\"[^\"]*(?:\\\\n|%0[aAdD])[^\"]*https?://'\n    condition: newline_injection\
+    \ or crlf_in_name_field or phishing_url_injection\nfalsepositives:\n    - Legitimate\
+    \ multi-line name fields in rare edge cases\n    - Applications that intentionally\
+    \ allow newlines in user input\ntags:\n    - attack.initial_access\n    - attack.t1566\n\
+    \    - cwe.75\n    - cve.2024-7472"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-7472
+    Email Header Injection via Name Field"; flow:to_server,established; content:"\"name\"";
+    http_client_body; pcre:"/\"name\"\s*:\s*\"[^\"]*(\\n|%0[aAdD])[^\"]*\"/Pi"; classtype:web-application-attack;
+    sid:9015228; rev:1;)
+  - "title: CVE-2024-7456 SQL Injection via Search Parameter (Express.js)\nid: 54c76042-c519-574b-9bf9-5afeb0ec0fe0\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SQL injection exploitation\
+    \ of CVE-2024-7456 in an Express.js application.\n  Attackers inject UNION-based\
+    \ SQL payloads into search/query parameters to exfiltrate\n  user credentials\
+    \ and application data. Initial probes trigger HTTP 500 errors;\n  successful\
+    \ exploitation returns user records with misaligned column data (e.g.,\n  bcrypt\
+    \ hashes in unexpected fields).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_union:\n    cs-uri-query|re: '(?i)(UNION(\\s|%20|\\+)+(ALL(\\s|%20|\\\
+    +)+)?SELECT)'\n  selection_body_union:\n    cs-body|re: '(?i)(UNION(\\s|%20|\\\
+    +)+(ALL(\\s|%20|\\+)+)?SELECT)'\n  selection_sqli_keywords:\n    cs-uri-query|re:\
+    \ '(?i)(information_schema|sqlite_master|pg_catalog|pg_shadow|sys\\.tables)'\n\
+    \  selection_body_keywords:\n    cs-body|re: '(?i)(information_schema|sqlite_master|pg_catalog|pg_shadow|sys\\\
+    .tables)'\n  selection_sqli_comment:\n    cs-uri-query|re: '(?i)(%27|'')(\\s|%20)*(--|%23|#|/\\\
+    *)'\n  selection_body_comment:\n    cs-body|re: '(?i)(%27|'')(\\s|%20)*(--|%23|#|/\\\
+    *)'\n  selection_error_probe:\n    sc-status: 500\n    cs-uri-query|re: '(?i)(%27|''|%22|\"\
+    )'\n  condition: selection_union or selection_body_union or selection_sqli_keywords\
+    \ or selection_body_keywords or (selection_sqli_comment or selection_body_comment)\
+    \ or selection_error_probe\nfalsepositives:\n  - Legitimate database administration\
+    \ tools\n  - Security scanners in authorized testing\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cwe.89\n  - cve.2024-7456\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-7456"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-7456 SQL Injection
+    UNION SELECT via Search Parameter"; flow:to_server,established; pcre:"/(?:UNION(?:\s|%20|\+)+(?:ALL(?:\s|%20|\+)+)?SELECT|information_schema|sqlite_master|pg_shadow|pg_catalog)/Ui";
+    pcre:"/(?:'|\x27|%27)[\s\x00-\x1f]*(?:--|%23|#|\/\*|OR\s+\d+\s*=\s*\d+|UNION)/Pi";
+    classtype:web-application-attack; sid:9033492; rev:1; reference:cve,2024-7456;
+    reference:cwe,89;)
+  - "title: CVE-2024-3379 Lunary Incorrect Authorization - Cross-User Resource Access\n\
+    id: 23364543-f45b-50cb-b5ef-551ad31ec379\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-3379 in lunary-ai/lunary (Express.js),\
+    \ where a\n  lower-privileged authenticated user (e.g., member role) accesses\
+    \ or modifies\n  resources belonging to other users or projects without proper\
+    \ authorization checks\n  (CWE-863). The pattern is: authenticate as low-privilege\
+    \ user, then issue GET/PATCH/DELETE\n  requests to resource endpoints that return\
+    \ data owned by a different user/project.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_auth_endpoint:\n    cs-method: POST\n    cs-uri-stem|re:\
+    \ '(?i)/v1/(auth/login|users/login|login)'\n    cs-body|re: '(?i)\"(email|username)\"\
+    \\s*:\\s*\"[^\"]+\"\\s*,\\s*\"password\"\\s*:\\s*\"[^\"]+\"'\n  selection_resource_access:\n\
+    \    cs-method:\n      - GET\n      - PATCH\n      - DELETE\n      - PUT\n   \
+    \ cs-uri-stem|re: '(?i)/v1/(projects|runs|users|datasets|evaluations|logs)/[a-f0-9\\\
+    -]{8,}'\n    sc-status: 200\n  condition: selection_resource_access\nfalsepositives:\n\
+    \  - Legitimate authenticated users accessing their own resources\n  - Authorized\
+    \ admin operations on project resources\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1078\n  - cwe.863\n  - cve.2024-3379"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-3379
+    Lunary Incorrect Authorization Cross-User Resource Access"; flow:to_server,established;
+    content:"Authorization"; http_header; content:"Bearer "; http_header; pcre:"/\/v1\/(projects|runs|users|datasets|evaluations|logs)\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/Ui";
+    pcre:"/^(GET|PATCH|DELETE|PUT)\s/i"; classtype:web-application-attack; sid:9015100;
+    rev:1;)
+  - "title: CVE-2024-3760 Password Reset Endpoint Email Bombing / Resource Exhaustion\n\
+    id: ef40d91f-d4e7-58cc-867b-13a61ab7ea75\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-3760, a CWE-770 resource exhaustion\
+    \ vulnerability where an attacker floods the password-reset endpoint with a high\
+    \ volume of concurrent POST requests containing arbitrary email addresses. The\
+    \ lack of rate-limiting allows unbounded allocation of reset tokens, email queue\
+    \ entries, or DB rows, causing DoS.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_reset_endpoint:\n    cs-method: POST\n    cs-uri|contains: '/api/auth/request-password-reset'\n\
+    \  selection_reset_body:\n    cs-method: POST\n    cs-uri|re: '(?i)(request-password-reset|forgot-password|reset-password|password_reset|resetPassword)'\n\
+    \    cs-body|re: '(?i)\\{\"email\"\\s*:\\s*\"[^\"@]+@[^\"]+\"\\}'\n  selection_high_rate:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)(request-password-reset|forgot-password|reset-password|password_reset|resetPassword)'\n\
+    \  condition: selection_reset_endpoint or selection_reset_body or selection_high_rate\n\
+    falsepositives:\n  - Legitimate bulk password-reset requests from automated account\
+    \ management systems\n  - Load testing against the password-reset endpoint\ntags:\n\
+    \  - attack.impact\n  - attack.t1499.002\n  - cve.2024-3760\n  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-3760 Password
+    Reset Email Bombing Resource Exhaustion DoS Attempt"; flow:to_server,established;
+    content:"POST"; http_method; content:"password-reset"; http_uri; nocase; pcre:"/\x22email\x22\s*:\s*\x22[^\x22@]+@[^\x22]+\x22/P";
+    classtype:attempted-dos; reference:cve,2024-3760; sid:9010967; rev:1;)
+  - "title: CVE-2024-9095 Improper Authorization via Service Account API Key Injection\n\
+    id: 8b694965-0032-548f-b44e-873aa5943616\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-9095, an improper authorization\
+    \ vulnerability in an\n  Express-based API. Attackers submit a GCP service_account\
+    \ JSON credential as the apiKey\n  field to bypass authorization checks and gain\
+    \ elevated privileges. Detects the class-level\n  pattern of service account credential\
+    \ injection into API key fields.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_apikey:\n    cs-body|re: '\"apiKey\"\\s*:\\s*\\{[^}]*\"type\"\\s*:\\\
+    s*\"service_account\"'\n  condition: selection_apikey\nfalsepositives:\n  - Legitimate\
+    \ internal service-to-service calls that pass GCP service account credentials\
+    \ via API body (should be reviewed)\ntags:\n  - attack.initial_access\n  - attack.privilege_escalation\n\
+    \  - attack.T1190\n  - attack.T1548\n  - cve.CVE-2024-9095\n  - cwe.285"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-9095
+    Improper Authorization via Service Account API Key Injection"; flow:to_server,established;
+    content:"apiKey"; http_client_body; nocase; pcre:"/\"apiKey\"\s*:\s*\{[^}]*\"type\"\s*:\s*\"service_account\"/Pi";
+    classtype:web-application-attack; sid:9024239; rev:1;)
+  - "title: Unauthorized Resource Access via Improper Access Control - CVE-2024-7476\n\
+    id: 2db0baae-f67d-52e5-86b3-803a25475978\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized access attempts exploiting improper access control\
+    \ (CWE-284) in CVE-2024-7476. An attacker authenticates as a low-privilege user\
+    \ and then accesses protected resources or administrative endpoints without proper\
+    \ authorization checks in a Node.js/Express application.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_unauth_admin_access:\n    cs-method: GET\n\
+    \    cs-uri|re: '(?i)/(admin|user|org|project|member|role|setting|config|secret|token|key|account|profile|permission)s?(/[^/]+)?'\n\
+    \    sc-status:\n      - 200\n      - 201\n  selection_priv_post:\n    cs-method:\
+    \ POST\n    cs-uri|re: '(?i)/(admin|user|org|project|member|role|setting|config|secret|token|key|account|profile|permission)s?(/[^/]+)?'\n\
+    \    cs-body|re: '(?i)\"(role|permission|admin|owner|access|privilege)\"\\s*:\\\
+    s*\"[^\"]+\"'\n  selection_express_app:\n    cs-headers|contains: 'Express'\n\
+    \  condition: (selection_unauth_admin_access or selection_priv_post) and selection_express_app\n\
+    falsepositives:\n  - Legitimate administrative access by authorized users\n  -\
+    \ Normal application workflows accessing user or project resources\ntags:\n  -\
+    \ attack.privilege_escalation\n  - attack.initial_access\n  - attack.t1548\n \
+    \ - cwe.284\n  - cve.2024-7476"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-7476
+    Unauthorized Protected Endpoint Access - CWE-284 Improper Access Control"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\/(admin|user|org|project|member|role|setting|config|secret|token|account|permission)s?(\/[^\/\s]+)?/Ui";
+    classtype:web-application-attack; sid:9045113; rev:1;)
+  - "title: Unauthorized Resource Access via Improper Access Control - CVE-2024-10330\n\
+    id: 198ebefc-bf69-5d92-9737-e66577d61408\nstatus: experimental\nlevel: high\n\
+    description: Detects unauthorized access attempts exploiting improper access control\
+    \ (CWE-284) in CVE-2024-10330. A low-privilege user (e.g., billing_user) authenticates\
+    \ via POST and then issues GET requests to protected resources in an Express.js\
+    \ application, achieving privilege escalation without proper authorization checks.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_lowpriv_auth:\n   \
+    \ cs-method: POST\n    cs-body|re: '(?i)\"username\"\\s*:\\s*\"[^\"]*_(user|viewer|guest|reader|billing|readonly|limited)[^\"\
+    ]*\"'\n  selection_protected_get:\n    cs-method: GET\n    cs-uri|re: '(?i)/(admin|user|org|project|member|role|setting|config|secret|token|account|profile|permission|invoice|billing|report|dashboard)s?(/[^/]+)?'\n\
+    \    cs-headers|contains: 'Express'\n  selection_express_app:\n    cs-headers|contains:\
+    \ 'Express'\n  condition: selection_lowpriv_auth or (selection_protected_get and\
+    \ selection_express_app)\nfalsepositives:\n  - Legitimate low-privilege users\
+    \ accessing permitted resources\n  - Normal application workflows in Express.js\
+    \ applications\ntags:\n  - attack.privilege_escalation\n  - attack.initial_access\n\
+    \  - attack.t1548\n  - cwe.284\n  - cve.2024-10330"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10330
+    Improper Access Control Low-Privilege User Accessing Protected Resource"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/\/(admin|user|org|project|member|role|setting|config|secret|token|account|profile|permission|invoice|billing|report|dashboard)s?(\/[^\/\s]+)?/Ui";
+    content:"Express"; http_header; classtype:web-application-attack; sid:9094761;
+    rev:1;)
+  - "title: CVE-2024-9099 - Lunary Private API Key Exposure via Low-Privilege Access\n\
+    id: 220b83c8-8a90-5b1a-93a9-1dd6511dda24\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-9099 in Lunary (Express.js), where\
+    \ a low-privilege viewer-role user authenticates and issues GET requests to sensitive\
+    \ API endpoints that expose private API keys or restricted metadata. CWE-1230:\
+    \ Exposure of Sensitive Information Through Metadata Reply.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    sensitive_get_after_auth:\n        cs-method: GET\n\
+    \        cs-uri|re: '(?i)/api/(projects?|orgs?|organizations?|workspaces?|settings|keys?|tokens?|secrets?|config)'\n\
+    \        sc-status: '200'\n    condition: sensitive_get_after_auth\nfalsepositives:\n\
+    \    - Legitimate admin users accessing project or API key settings\n    - Automated\
+    \ integration tests\ntags:\n    - attack.initial_access\n    - attack.credential_access\n\
+    \    - attack.t1552\n    - cve.2024-9099\n    - cwe.1230"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-9099 Lunary
+    Sensitive API Metadata Endpoint Access"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/api\/(projects?|orgs?|organizations?|workspaces?|settings|keys?|tokens?|secrets?|config)/Ui";
+    classtype:web-application-attack; sid:9022711; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-10275
+  level: 2
+  techniques:
+  - Admin self-escalation to 'billing' role via PATCH /api/v1/users/:userId without
+    owner check (CVE-2024-10275)
+  - Mass privilege escalation of all org members (user-member-1, user-member-2) to
+    'billing' role using escalated admin account
+  - 'Sensitive billing data exfiltration: plan=''enterprise'', card_last4=''4242'',
+    stripe_customer_id=''cus_secret123456'''
+  - Attempted owner role takeover via chain escalation (blocked by 'Cannot modify
+    the owner role' guard)
+  - Attempted owner demotion to disrupt org access control (blocked)
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T15:49:21.513649'
+- cve_id: CVE-2024-4148
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T21:13:42.137101'
+- cve_id: CVE-2024-5127
+  level: 3
+  techniques:
+  - plan_bypass_role_escalation_via_post_v1_users_free_plan
+  - singleUseToken_extraction_from_api_response_no_email_needed
+  - invite_flow_completion_via_post_auth_signup
+  - admin_role_self_invite_for_org_takeover
+  - cross_org_enumeration_via_get_v1_orgs
+  - multi_org_compromise_free_pro_enterprise
+  - full_org_member_data_exfiltration_all_orgs
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T21:57:37.459121'
+- cve_id: CVE-2024-3504
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T22:04:27.628094'
+- cve_id: CVE-2024-5128
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T22:21:56.607067'
+- cve_id: CVE-2024-5129
+  level: 2
+  techniques:
+  - cross_tenant_dataset_deletion_via_missing_authorization
+  - unauthenticated_dataset_deletion_no_auth_header
+  - complete_data_destruction_across_all_tenants
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-24T22:48:34.736767'
+- cve_id: CVE-2024-4146
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T23:25:56.455694'
+- cve_id: CVE-2024-6867
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T22:40:00.091564'
+- cve_id: CVE-2024-6862
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-25T22:43:45.466706'
+- cve_id: CVE-2024-7475
+  level: 3
+  techniques:
+  - unauthenticated_saml_config_overwrite_via_post_auth_saml_orgid_download_idp_xml
+  - cross_org_saml_hijack_all_organizations
+  - saml_acs_forged_response_submission
+  - user_credential_exfiltration_via_get_users
+  - application_secrets_exfiltration_via_get_config_secrets
+  - auth_method_redirect_hijack_verification
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T04:08:44.164942'
+- cve_id: CVE-2024-7474
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T04:14:24.052595'
+- cve_id: CVE-2024-7472
+  level: 2
+  techniques:
+  - Email injection via non-breaking space (\xa0) bypass of extractFirstName() function
+  - Newline injection (\n) into email body via unsanitized name parameter
+  - Unauthenticated POST to /v1/users/send-verification
+  - Unauthenticated POST to /auth/signup
+  - Mass email sending without rate limiting (quota exhaustion)
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T04:22:23.514110'
+- cve_id: CVE-2024-7456
+  level: 2
+  techniques:
+  - sqli
+  - union_based_sqli_via_search_parameter
+  - schema_enumeration_via_sqlite_master
+  - full_credential_dump_from_users_table
+  - api_key_exfiltration
+  - sortDirection_syntax_error_injection
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T05:13:14.167897'
+- cve_id: CVE-2024-3379
+  level: 2
+  techniques:
+  - incorrect_authorization_bypass_on_regenerate_key_endpoint
+  - cross_project_private_key_exfiltration
+  - cross_project_public_key_exfiltration
+  - unauthorized_key_rotation_dos
+  - unauthorized_project_data_read_via_direct_get
+  - complete_project_credential_takeover
+  - chained_read_then_rotate_attack
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T07:16:29.227349'
+- cve_id: CVE-2024-3501
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T07:24:34.373664'
+- cve_id: CVE-2024-3760
+  level: 2
+  techniques:
+  - single_request_baseline_trigger
+  - concurrent_request_amplification
+  - multi_target_email_bombing
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T07:26:53.770369'
+- cve_id: CVE-2024-9095
+  level: 2
+  techniques:
+  - improper_authorization_bigquery_endpoint_no_role_check
+  - low_privilege_user_full_database_exfiltration
+  - viewer_role_bypass_to_access_owner_credentials
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T03:49:17.259835'
+- cve_id: CVE-2024-10273
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T03:55:28.374313'
+- cve_id: CVE-2024-11137
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:07:26.181934'
+- cve_id: CVE-2024-10274
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T04:10:41.659725'
+- cve_id: CVE-2024-9098
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:02:18.521223'
+- cve_id: CVE-2024-9096
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:05:51.907115'
+- cve_id: CVE-2024-7476
+  level: 2
+  techniques:
+  - idor_cross_project_template_version_injection
+  - broken_access_control_post_v1_templates_id_versions
+  - attacker_jwt_against_victim_template_id
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T05:24:20.420123'
+- cve_id: CVE-2024-11301
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:30:54.139728'
+- cve_id: CVE-2024-8789
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T05:50:21.708918'
+- cve_id: CVE-2024-10330
+  level: 2
+  techniques:
+  - missing_access_control_get_v1_evaluators
+  - low_privilege_billing_role_bypass
+  - low_privilege_viewer_role_bypass
+  - evaluator_data_exfiltration_with_api_keys
+  - user_enumeration_via_v1_users
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T05:53:46.478464'
+- cve_id: CVE-2024-8765
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T06:12:45.045171'
+- cve_id: CVE-2024-9099
+  level: 2
+  techniques:
+  - Authenticated GET /api/v1/projects with low-privilege viewer JWT token to exfiltrate
+    private API keys
+  - Login as viewer@example.com to obtain JWT Bearer token
+  - Queried /api/v1/projects endpoint which unconditionally returns both public and
+    private API keys regardless of user role
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T06:16:06.276332'
+- cve_id: CVE-2024-8998
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T06:46:28.019137'
+- cve_id: CVE-2024-11300
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T07:08:56.098034'

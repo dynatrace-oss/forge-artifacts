@@ -1,0 +1,29 @@
+title: Pterodactyl Panel - Plaintext Password in 2FA Disable Request (CVE-2024-49762)
+id: 28534fa8-9f68-5954-bd00-f1af49dcac4f
+status: experimental
+level: high
+description: 'Detects DELETE requests to the Pterodactyl Panel two-factor authentication
+  disable endpoint that include a password query parameter in cleartext. CVE-2024-49762
+  (CWE-313): the password is logged verbatim in access logs, exposing credentials
+  to anyone with log access.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: DELETE
+    cs-uri-stem|contains: /api/client/account/two-factor
+  selection_password_param:
+    cs-uri-query|re: (?i)(^|&)password=
+  condition: selection_method and selection_password_param
+falsepositives:
+- Legitimate 2FA disable requests (the vulnerability is in the logging, not the request
+  itself; monitor for log exposure)
+tags:
+- attack.credential_access
+- attack.t1552.001
+- cve.2024-49762
+- cwe.313
+source: generated
+quality: 1.0

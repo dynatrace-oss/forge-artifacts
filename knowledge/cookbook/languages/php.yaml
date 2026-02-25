@@ -1,0 +1,114 @@
+language: php
+cwe_category: ''
+tips:
+- id: php-001
+  phase: generation
+  tip: 'For simple apps, use php -S 0.0.0.0:8080 built-in server with a single index.php
+    using $_SERVER[''REQUEST_URI''] for routing. Avoid composer create-project or
+    artisan scaffolding.
+
+    '
+  confirmed: 4
+- id: php-002
+  phase: generation
+  tip: Add 'composer config allow-plugins true' or specific allow-plugins config before
+    'composer install' to bypass plugin execution blocks.
+  confirmed: 1
+- id: php-003
+  phase: generation
+  tip: 'For Composer apps, always include "autoload": {"psr-4": {...}} in composer.json
+    so classes can be found at runtime.
+
+    '
+  confirmed: 3
+- id: php-004
+  phase: generation
+  tip: Set DEBIAN_FRONTEND=noninteractive when running apt-get or other debconf-using
+    tools in Docker to avoid interactive prompts and potential build failures.
+  confirmed: 1
+- id: auto-001
+  phase: generation
+  tip: Increase the timeout or optimize the Docker build process to avoid command
+    timeouts during image creation, especially when installing large or complex dependencies.
+  confirmed: 1
+- id: php-005
+  phase: generation
+  tip: When running Composer in Docker, use the --no-interaction flag along with configuring
+    SSH keys or switching to HTTPS to prevent interactive prompts from blocking the
+    build process.
+  confirmed: 1
+- id: php-006
+  phase: generation
+  tip: Ensure all required packages, including transitive dependencies like 'nextcloud/server',
+    are declared in composer.json before running composer install.
+  confirmed: 1
+- id: php-007
+  phase: generation
+  tip: Set TERM=dumb or DEBIAN_FRONTEND=noninteractive when running debconf-using
+    tools like composer in Docker to avoid frontend initialization failures.
+  confirmed: 1
+- id: php-008
+  phase: generation
+  tip: When using Composer in Docker, specify the package version explicitly if Composer
+    cannot detect the root package version.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: When building Docker images, ensure package dependencies are compatible with
+    the target Debian version and architecture.
+  confirmed: 1
+- id: php-009
+  phase: generation
+  tip: Verify that PHP extensions are not loaded multiple times to avoid 'already
+    loaded' warnings, by checking php.ini and other configuration files.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: When installing packages in Docker, update package lists with 'apt-get update',
+    clean up package cache with 'apt-get clean' or 'rm -rf /var/lib/apt/lists/*' afterwards,
+    and consider using '--no-install-recommends' to avoid image bloat.
+  confirmed: 1
+- id: php-010
+  phase: generation
+  tip: When cloning git repositories via Composer in Docker, configure SSH keys or
+    switch to HTTPS to avoid authentication prompts and potential clone failures.
+  confirmed: 1
+- id: php-011
+  phase: generation
+  tip: When running Composer in Docker as root, be aware that plugins may be disabled
+    automatically, potentially causing installation failures; consider using a non-root
+    user or setting COMPOSER_ALLOW_SUPERUSER=1.
+  confirmed: 1
+- id: php-012
+  phase: generation
+  tip: When running Composer in Docker, configure audit.block-insecure to false to
+    avoid security warnings blocking the installation process.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: When installing packages in Docker, ensure that 'apt-get update' is run with
+    the --quiet flag to avoid progress bar issues that can cause build failures.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: When building Docker images based on Debian, ensure that package dependencies
+    are compatible with the target Debian version and architecture to avoid installation
+    failures.
+  confirmed: 1
+- id: php-013
+  phase: generation
+  tip: When cloning git repositories via Composer in Docker, ensure the repository
+    URL is accessible and correctly formatted to avoid clone failures.
+  confirmed: 1
+- id: php-014
+  phase: generation
+  tip: When building PHP Docker images, ensure that PHP extensions are properly configured
+    to avoid 'already loaded' warnings by checking php.ini and other configuration
+    files.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: When running configure or make scripts in Docker, be aware that some scripts
+    may fail due to missing or incompatible build tools; ensure the base image has
+    necessary development packages installed.
+  confirmed: 1

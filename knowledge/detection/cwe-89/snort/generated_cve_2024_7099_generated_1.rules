@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-7099-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-7099 SQL Injection UNION SELECT via kb_ids JSON Parameter"; flow:to_server,established; content:"kb_ids"; http_client_body; pcre:"/\"kb_ids\"\s*:\s*\[[^\]]*'[^\]]*(?:UNION(?:\s|%20|\+)+(?:ALL(?:\s|%20|\+)+)?SELECT|(?:%55|U)(?:%4e|N)(?:%49|I)(?:%4f|O)(?:%4e|N))/Pi"; classtype:web-application-attack; sid:9012361; rev:1; reference:cve,2024-7099; reference:cwe,89;)

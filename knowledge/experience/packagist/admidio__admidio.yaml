@@ -1,0 +1,102 @@
+package: admidio/admidio
+ecosystem: packagist
+cve_count: 2
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - admidio/admidio
+  env_requirements: []
+  dockerfile_notes:
+  - Use php:8.2-cli as base image for admidio/admidio
+  - Install libpng-dev, libjpeg-dev, libfreetype6-dev for gd extension
+  - Configure gd with --with-freetype --with-jpeg
+  - Install zip, intl, xml PHP extensions
+  - Use --ignore-platform-reqs with composer install for admidio/admidio
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf prompts
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - UNION-based SQL injection via ecard_recipients[] parameter
+  - SQLite schema enumeration via sqlite_master
+  - Full credential dump from adm_users table
+  - Role and membership table enumeration
+  - Attempted file read via readfile() - not available
+  - Attempted webshell write via writefile() - not available in PDO SQLite
+  - php_webshell_upload_via_message_attachment
+  - unrestricted_file_type_upload
+  - rce_via_webshell_execution
+  - arbitrary_file_read_etc_passwd_proc_self_environ
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37906 SQL Injection via ecard_recipients Parameter\nid: 061f1031-ce81-51f3-a80d-1ef64e857896\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SQL injection exploitation\
+    \ of CVE-2024-37906 via the ecard_recipients[]\n  POST parameter. The vulnerable\
+    \ application fails to sanitize recipient IDs before\n  constructing SQL queries,\
+    \ allowing UNION-based injection to exfiltrate user\n  credentials (usr_login_name,\
+    \ usr_password) from the adm_users table.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_param:\n    cs-body|re: '(?i)ecard_recipients\\[\\]=[^&]*(\\\
+    )|%29)?\\s*(UNION|UNION%20|UNION\\+)'\n  selection_union_select:\n    cs-body|re:\
+    \ '(?i)(UNION(\\s|%20|\\+)+(ALL(\\s|%20|\\+)+)?SELECT)'\n  selection_sqli_keywords:\n\
+    \    cs-body|re: '(?i)(adm_users|adm_members|usr_password|usr_login_name|information_schema|sqlite_master)'\n\
+    \  selection_sqli_comment:\n    cs-body|re: '(?i)(\\-\\-|%23|#|/\\*)\\s*(&|$)'\n\
+    \  condition: selection_param or (selection_union_select and selection_sqli_comment)\
+    \ or (selection_union_select and selection_sqli_keywords)\nfalsepositives:\n \
+    \ - Legitimate ecard recipient IDs that coincidentally contain SQL-like substrings\
+    \ (extremely unlikely)\ntags:\n  - attack.initial_access\n  - attack.t1190\n \
+    \ - cwe.89\n  - cve.2024-37906\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-37906"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37906 SQL
+    Injection UNION SELECT via ecard_recipients Parameter"; flow:to_server,established;
+    content:"ecard_recipients"; http_client_body; pcre:"/ecard_recipients\[\][^&]*[\)%29]?\s*(?:UNION(?:\s|%20|\+)+(?:ALL(?:\s|%20|\+)+)?SELECT|(?:%55|U)(?:%4e|N)(?:%49|I)(?:%4f|O)(?:%4e|N))/Pi";
+    classtype:web-application-attack; sid:9086168; rev:1; reference:cve,2024-37906;
+    reference:cwe,89;)
+  - "title: CVE-2024-38529 Unrestricted PHP File Upload Leading to RCE\nid: bf3c386b-042b-5277-983a-fe64b7791ba9\n\
+    status: experimental\nlevel: critical\ndescription: Detects unrestricted upload\
+    \ of executable PHP files (CWE-434) and subsequent webshell access. Attackers\
+    \ upload a PHP file via a file-attachment endpoint, then retrieve it to execute\
+    \ arbitrary OS commands. Observed path pattern is /adm_my_files/messages_attachments/*.php.\n\
+    logsource:\n  category: webserver\ndetection:\n  upload_php:\n    cs-method: POST\n\
+    \    cs-uri|re: '(?i)(upload|attach|file|send|message)'\n    cs-headers|re: '(?i)filename\\\
+    s*=\\s*[^\\r\\n]*\\.(php\\d?|phtml|phar|php3|php4|php5|shtml)'\n  webshell_access:\n\
+    \    cs-method: GET\n    cs-uri|re: '(?i)\\/(uploads?|files?|attachments?|adm_my_files)\\\
+    /.*\\.(php\\d?|phtml|phar|php3|php4|php5)'\n  rce_params:\n    cs-method: GET\n\
+    \    cs-uri|re: '(?i)\\/(uploads?|files?|attachments?|adm_my_files)\\/.*\\.php'\n\
+    \    cs-uri|contains:\n      - 'cmd='\n      - 'exec='\n      - 'system='\n  \
+    \    - 'shell='\n      - 'c='\n  condition: upload_php or webshell_access or rce_params\n\
+    falsepositives:\n  - Legitimate PHP file management applications with proper upload\
+    \ restrictions\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - attack.persistence\n\
+    \  - attack.t1505.003\n  - cwe.434\n  - cve.2024-38529"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-38529 Unrestricted
+    PHP Webshell Upload Attempt"; flow:to_server,established; content:"POST"; http_method;
+    pcre:"/Content-Disposition\s*:[^\r\n]*filename\s*=\s*[^\r\n]*\.(php\d?|phtml|phar|php3|php4|php5|shtml)/Pi";
+    classtype:web-application-attack; sid:9064309; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37906
+  level: 2
+  techniques:
+  - UNION-based SQL injection via ecard_recipients[] parameter
+  - SQLite schema enumeration via sqlite_master
+  - Full credential dump from adm_users table
+  - Role and membership table enumeration
+  - Attempted file read via readfile() - not available
+  - Attempted webshell write via writefile() - not available in PDO SQLite
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T16:23:36.903233'
+- cve_id: CVE-2024-38529
+  level: 3
+  techniques:
+  - php_webshell_upload_via_message_attachment
+  - unrestricted_file_type_upload
+  - rce_via_webshell_execution
+  - arbitrary_file_read_etc_passwd_proc_self_environ
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T16:30:03.874200'

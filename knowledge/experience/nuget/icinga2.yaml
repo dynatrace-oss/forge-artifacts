@@ -1,0 +1,33 @@
+package: icinga2
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'icinga2' is not declared in requirements.txt\
+    \ or pyproject.toml. You MUST add it as a dependency and import/use it in your\
+    \ code. | build=False deploy=False health=False"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: pyOpenSSL. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build="
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n  Downloading cryptography-42.0.5-cp39-abi3-manylinux_2_28_x86_64.whl.metadata"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-49369
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T06:35:00.893530'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-7472-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-7472 Email Header Injection via Name Field"; flow:to_server,established; content:"\"name\""; http_client_body; pcre:"/\"name\"\s*:\s*\"[^\"]*(\\n|%0[aAdD])[^\"]*\"/Pi"; classtype:web-application-attack; sid:9015228; rev:1;)

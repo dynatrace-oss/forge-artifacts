@@ -1,0 +1,25 @@
+title: Sensitive File Access from Web Process
+id: forge-cwe78-host-003
+status: experimental
+level: high
+description: Detects access to sensitive system files from web server context
+logsource:
+  product: linux
+  category: file_event
+detection:
+  selection:
+    TargetFilename:
+      - "/etc/passwd"
+      - "/etc/shadow"
+      - "/proc/self/environ"
+      - "/etc/hosts"
+      - "/root/.ssh/authorized_keys"
+      - "/root/.bash_history"
+  condition: selection
+falsepositives:
+  - System administration scripts
+tags:
+  - attack.credential_access
+  - attack.t1552
+  - cwe.78
+  - cwe.22

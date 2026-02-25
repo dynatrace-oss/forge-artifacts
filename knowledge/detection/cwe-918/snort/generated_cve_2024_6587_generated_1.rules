@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-6587-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-6587 SSRF - Internal/Loopback Address in LLM Proxy api_base or base_url Parameter"; flow:to_server,established; content:"api_base"; http_client_body; nocase; pcre:"/\"(?:api_base|base_url)\"\s*:\s*\"(?:https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect):\/\/)/Pi"; classtype:web-application-attack; sid:9057821; rev:1; reference:cve,2024-6587; reference:cwe,918;)

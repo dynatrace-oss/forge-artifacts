@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-10725-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10725 Stored XSS via HTML Attribute Breakout in Network Rule Form (CWE-79)"; flow:to_server,established; content:"dst="; http_client_body; nocase; pcre:"/(?:^|&)dst=[^&]*(?:%22|\x22)[^&]*on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(?:\s*=|%3D)/Pi"; classtype:web-application-attack; sid:9021595; rev:1; reference:cve,2024-10725; reference:cwe,79;)

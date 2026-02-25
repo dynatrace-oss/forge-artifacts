@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46553-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46553 Redirect Filter Bypass SSRF Attempt - Internal Target"; flow:to_server,established; pcre:"/[?&](redirect|url|next|return|returnurl|goto|dest|destination|callback|callbackurl|target|location)=(https?(%3A|:)(\/|%2F){2}|%2F%2F|\/\/)(localhost|127[.[\[]|0\.0\.0\.0|10[.[\[]|192\.168[.[\[]|172\.(1[6-9]|2[0-9]|3[01])[.[\[]|0x7f|2130706433|file(%3A|:)|gopher(%3A|:)|dict(%3A|:))/Ui"; classtype:web-application-attack; sid:9034895; rev:1; reference:cve,2025-46553; reference:cwe,601; reference:cwe,669;)

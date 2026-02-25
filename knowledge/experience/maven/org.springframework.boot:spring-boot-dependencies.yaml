@@ -1,0 +1,61 @@
+package: org.springframework.boot:spring-boot-dependencies
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "MISSING VULNERABLE PACKAGE \u2014 'org.springframework.boot:spring-boot-dependencies'\
+    \ is not declared in pom.xml/build.gradle. You MUST add it as a dependency. |\
+    \ build=False deploy=False health=False"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nno"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - dtCookie header present in multiple responses
+  - Successful file read via read_file()
+  - Exploit script execution successful
+  - ysoserial presence checked via command execution
+  - Java environment setup via apt-get and wget
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-32030 Groovy RCE via Java Deserialization\nid: 9ce77e5b-8598-584c-9159-d3da800da53a\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2024-32030\
+    \ - unsafe Java deserialization leading to Groovy code injection RCE in JVM-based\
+    \ web applications such as Kafka UI. Attackers POST ysoserial CommonsCollections\
+    \ gadget chain payloads that are deserialized server-side to execute arbitrary\
+    \ commands.\nlogsource:\n  category: webserver\ndetection:\n  selection_java_magic:\n\
+    \    cs-body|re: '(?i)(rO0AB|aced0005)'\n  selection_groovy_keywords:\n    cs-body|re:\
+    \ '(?i)(GroovyShell|GroovyClassLoader|ScriptBytecodeAdapter|invokeMethod|evaluate\\\
+    s*\\()'\n  selection_gadget_chain:\n    cs-body|re: '(?i)(CommonsCollections|InvokerTransformer|ChainedTransformer|ConstantTransformer|Runtime\\\
+    .getRuntime|ProcessBuilder|readObject)'\n  condition: selection_java_magic or\
+    \ selection_groovy_keywords or selection_gadget_chain\nfalsepositives:\n  - Legitimate\
+    \ serialized Java objects in application traffic\n  - Groovy-based frameworks\
+    \ with benign dynamic evaluation\ntags:\n  - attack.execution\n  - attack.t1059.007\n\
+    \  - attack.t1190\n  - cve.2024-32030\n  - cwe.94\n  - cwe.502"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"FORGE CVE-2024-32030
+    Groovy RCE Java Deserialization Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:"|ac ed 00 05|"; http_client_body; pcre:"/(rO0AB|CommonsCollections|InvokerTransformer|GroovyShell|GroovyClassLoader|ScriptBytecodeAdapter|ProcessBuilder|Runtime\.getRuntime)/Pi";
+    classtype:web-application-attack; sid:9021107; rev:1; reference:cve,2024-32030;
+    reference:cwe,94; reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-32030
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T15:57:18.127394'

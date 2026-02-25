@@ -1,0 +1,32 @@
+title: CVE-2024-45037 Authorization Bypass via Unprotected Endpoint
+id: 3f006bfa-795f-5b7d-af62-8ad0a97a035a
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-45037, an incorrect authorization (CWE-863)
+  vulnerability in an Express.js application. An unauthenticated or low-privileged
+  attacker accesses a sensitive /vuln endpoint that bypasses authorization checks,
+  returning application internals (e.g., CDK version, configuration data). Repeated
+  GET requests to this endpoint with large JSON responses are characteristic of the
+  exploit pattern.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-method: GET
+    cs-uri-stem|contains: /vuln
+  selection_response:
+    sc-status: 200
+    sc-bytes|gte: 500
+  condition: selection_endpoint and selection_response
+falsepositives:
+- Legitimate internal health-check or diagnostic endpoints named similarly
+- Authorized penetration testing activity
+tags:
+- attack.privilege_escalation
+- attack.t1078
+- cwe.863
+- cve.2024-45037
+source: generated
+quality: 1.0

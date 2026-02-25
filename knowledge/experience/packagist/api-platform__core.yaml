@@ -1,0 +1,140 @@
+package: api-platform/core
+ecosystem: packagist
+cve_count: 3
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - api-platform/core
+  - symfony/security-core
+  - symfony/expression-language
+  - webonyx/graphql-php
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - graphql_security_after_resolver_bypass
+  - unauthorized_data_exfiltration_via_bypassed_resolver
+  - differential_response_analysis
+  - graphql_relay_node_security_bypass
+  - unauthenticated_data_exfiltration_via_node_query
+  - id_enumeration_via_relay_node
+  - GraphQL property security cache poisoning via ItemNormalizer cache key bypass
+  - Collection query traversal to trigger cross-object security grant reuse
+  - Source code analysis of vulnerable ItemNormalizer::normalize() method
+  - Comparison of vulnerable vs. fixed normalization behavior to confirm data exfiltration
+  failed_techniques: []
+  payload_hints:
+  - API endpoint vulnerable to GraphQL resolver bypass via POST requests
+  - localhost:53455 responds with HTTP 200 to crafted GraphQL queries
+  - Differential response analysis reveals sensitive data exposure
+  - GraphQL Relay Node queries allow unauthenticated ID enumeration
+  - POST requests can bypass GraphQL resolvers
+  - Sensitive data exposed via differential response analysis
+  - localhost:* responds with HTTP 200 to crafted GraphQL queries
+  - Unauthenticated data exfiltration possible via Node queries
+  - ItemNormalizer cache key predictable via property manipulation
+  - Collection query traversal enables cross-object security grant reuse
+  - GraphQL Relay Node queries allow ID enumeration
+  - Differential response analysis reveals data exposure
+  - Cache poisoning via ItemNormalizer enables data exfiltration
+  - Unauthenticated access to sensitive data via GraphQL query manipulation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-23204 GraphQL Security Resolver Bypass via IRI Resource ID\n\
+    id: 70da3257-600e-5e74-9f70-af6fea67022c\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-23204, an improper input validation\
+    \ (CWE-20) flaw\n  in a PHP/GraphQL application where the securityAfterResolver\
+    \ is not invoked due to\n  a missing break in a switch statement. Attackers submit\
+    \ GraphQL queries using\n  IRI-style resource identifiers (e.g. \"/resource_type/ID\"\
+    ) to bypass post-resolution\n  security checks. Detection targets POST requests\
+    \ to GraphQL endpoints containing\n  IRI-format resource IDs in query arguments.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_graphql_iri_id:\n \
+    \   cs-method: POST\n    cs-uri|contains:\n      - /graphql\n      - /api/graphql\n\
+    \      - /graphql/v1\n    cs-body|re: '(?i)\"[a-zA-Z]+\\s*\\(\\s*id\\s*:\\s*\"\
+    \\/[a-zA-Z_][a-zA-Z0-9_]*\\/[^\"]*\"'\n  selection_graphql_resolver_bypass:\n\
+    \    cs-method: POST\n    cs-body|re: '(?i)(query|mutation)\\s*\\{[^}]*\\([^)]*id\\\
+    s*:\\s*\"\\/[a-zA-Z_][a-zA-Z0-9_]*\\/[0-9]+'\n  condition: selection_graphql_iri_id\
+    \ or selection_graphql_resolver_bypass\nfalsepositives:\n  - Legitimate GraphQL\
+    \ queries using IRI-style resource identifiers in compliant APIs\n  - API Platform\
+    \ or Relay-style GraphQL clients using global object IDs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cwe.20\n  - cve.2025-23204"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23204
+    GraphQL Security Resolver Bypass via IRI Resource ID"; flow:to_server,established;
+    content:"POST"; http_method; content:"/graphql"; http_uri; nocase; pcre:"/\"[a-zA-Z]+\s*\(\s*id\s*:\s*\"\/[a-zA-Z_][a-zA-Z0-9_]*\/[0-9]+/Pi";
+    classtype:web-application-attack; sid:9087649; rev:1; reference:cve,2025-23204;
+    reference:cwe,20;)
+  - "title: CVE-2025-31481 GraphQL Authorization Bypass via Node Interface\nid: 118a6731-24e0-56ed-91d7-ec6658bffecb\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-31481,\
+    \ an incorrect authorization (CWE-863) vulnerability in a GraphQL API (PHP/API\
+    \ Platform). Attackers bypass field-level authorization on protected queries by\
+    \ using the generic GraphQL node interface with inline fragments to access restricted\
+    \ fields. Batch alias queries are also used to enumerate multiple resources in\
+    \ a single request.\nlogsource:\n  category: webserver\ndetection:\n  selection_node_bypass:\n\
+    \    cs-body|re: '(?i)\\bnode\\s*\\(\\s*id\\s*:'\n    cs-body|contains:\n    \
+    \  - '... on '\n  selection_sensitive_fields:\n    cs-body|re: '(?i)(secret_|private_|restricted_|internal_)'\n\
+    \  selection_batch_alias:\n    cs-body|re: '(?i)\\b(n\\d+|alias\\d*)\\s*:\\s*node\\\
+    s*\\(\\s*id\\s*:'\n  condition: (selection_node_bypass and selection_sensitive_fields)\
+    \ or selection_batch_alias\nfalsepositives:\n  - Legitimate GraphQL clients using\
+    \ the node interface for authorized resource fetching\n  - Authorized API consumers\
+    \ performing batch queries\ntags:\n  - attack.privilege_escalation\n  - attack.t1078\n\
+    \  - cwe.863\n  - cve.2025-31481"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2025-31481
+    GraphQL Authorization Bypass via Node Interface"; flow:to_server,established;
+    content:"POST"; http_method; content:"application/json"; http_header; pcre:"/\bnode\s*\(\s*id\s*:/Ui";
+    pcre:"/\.\.\.\s*on\s+\w+\s*\{[^}]*(secret|private|restricted|internal)/Ui"; classtype:web-application-attack;
+    sid:9063371; rev:1;)
+  - "title: API Platform GraphQL Property Security Cache Bypass - CVE-2025-31485\n\
+    id: 1af523ed-601a-5b28-853e-01bdbc82397b\nstatus: experimental\nlevel: high\n\
+    description: Detects potential exploitation of CVE-2025-31485, a CWE-696 Incorrect\
+    \ Behavior Order vulnerability in API Platform Core GraphQL ItemNormalizer. An\
+    \ attacker sends batched or aliased GraphQL queries referencing different objects\
+    \ to trigger cached security grant reuse, bypassing per-object property-level\
+    \ authorization.\nlogsource:\n    category: webserver\ndetection:\n    graphql_endpoint:\n\
+    \        cs-uri-stem|contains: '/graphql'\n    batch_query:\n        cs-method:\
+    \ 'POST'\n        cs-body|re: '(?i)\\[\\s*\\{[^}]*\"query\"\\s*:[^}]*\\}\\s*,\\\
+    s*\\{[^}]*\"query\"\\s*:'\n    aliased_multi_object:\n        cs-method: 'POST'\n\
+    \        cs-body|re: '(?i)(query|mutation)\\s*\\{[^}]*\\b(\\w+)\\s*:\\s*\\w+[^}]*\\\
+    b\\2\\s*:\\s*\\w+'\n    condition: graphql_endpoint and (batch_query or aliased_multi_object)\n\
+    falsepositives:\n    - Legitimate GraphQL batch queries from trusted clients\n\
+    \    - GraphQL clients using aliased fields for UI data fetching\ntags:\n    -\
+    \ attack.initial_access\n    - attack.t1190\n    - cwe.696\n    - cve.2025-31485"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31485
+    API Platform GraphQL Property Security Cache Bypass Attempt"; flow:to_server,established;
+    content:"/graphql"; http_uri; content:"POST"; http_method; pcre:"/\[\s*\{[^}]{0,200}\"query\"\s*:[^}]{0,500}\}\s*,\s*\{[^}]{0,200}\"query\"\s*:/Pi";
+    classtype:web-application-attack; reference:cve,2025-31485; sid:9036832; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-23204
+  level: 2
+  techniques:
+  - graphql_security_after_resolver_bypass
+  - unauthorized_data_exfiltration_via_bypassed_resolver
+  - differential_response_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T07:42:58.850238'
+- cve_id: CVE-2025-31481
+  level: 2
+  techniques:
+  - graphql_relay_node_security_bypass
+  - unauthenticated_data_exfiltration_via_node_query
+  - id_enumeration_via_relay_node
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:51:11.956684'
+- cve_id: CVE-2025-31485
+  level: 2
+  techniques:
+  - GraphQL property security cache poisoning via ItemNormalizer cache key bypass
+  - Collection query traversal to trigger cross-object security grant reuse
+  - Source code analysis of vulnerable ItemNormalizer::normalize() method
+  - Comparison of vulnerable vs. fixed normalization behavior to confirm data exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:55:50.895800'

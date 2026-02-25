@@ -1,0 +1,31 @@
+title: SQL Injection Attempt in HTTP Request
+id: forge-cwe89-web-001
+status: experimental
+level: medium
+description: Detects SQL injection patterns in HTTP request parameters
+logsource:
+  category: webserver
+detection:
+  selection_uri:
+    cs-uri-query|contains:
+      - "' OR "
+      - "' AND "
+      - "1=1"
+      - "UNION SELECT"
+      - "UNION ALL SELECT"
+      - "ORDER BY 1"
+      - "GROUP BY 1"
+  selection_body:
+    cs-body|contains:
+      - "' OR "
+      - "' AND "
+      - "UNION SELECT"
+      - "1=1--"
+      - "' OR '1'='1"
+  condition: selection_uri or selection_body
+falsepositives:
+  - Legitimate SQL-like content in application parameters
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.89

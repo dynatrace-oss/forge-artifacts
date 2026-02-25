@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-53263-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53263 Git LFS Credential CRLF/Newline Injection in URL Parameter"; flow:to_server,established; content:"lfs"; http_uri; pcre:"/(?:lfs[\-_]?creds|lfs\/objects|info\/lfs)[^\r\n]*\?[^\r\n]*url=[^\r\n]*(?:%0[aAdD]|%0[dD]%0[aA])[^\r\n]*(?:host|%68%6[fF]%73%74)/Ui"; classtype:web-application-attack; sid:9014357; rev:1;)

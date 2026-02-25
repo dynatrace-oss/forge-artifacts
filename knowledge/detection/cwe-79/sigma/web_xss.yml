@@ -1,0 +1,29 @@
+title: Cross-site Scripting Attempt in HTTP Request
+id: forge-cwe79-web-001
+status: experimental
+level: medium
+description: Detects XSS patterns in HTTP request parameters
+logsource:
+  category: webserver
+detection:
+  selection_script:
+    cs-uri-query|contains:
+      - "<script"
+      - "javascript:"
+      - "onerror="
+      - "onload="
+      - "onfocus="
+      - "onmouseover="
+  selection_body:
+    cs-body|contains:
+      - "<script"
+      - "javascript:"
+      - "document.cookie"
+      - "alert("
+  condition: selection_script or selection_body
+falsepositives:
+  - Legitimate HTML content in rich text editors
+tags:
+  - attack.initial_access
+  - attack.t1189
+  - cwe.79

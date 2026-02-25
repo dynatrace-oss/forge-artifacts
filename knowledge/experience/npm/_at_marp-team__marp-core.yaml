@@ -1,0 +1,71 @@
+package: '@marp-team/marp-core'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@marp-team/marp-core'
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - html_comment_boundary_xss_bypass
+  - img_onerror_event_handler_injection
+  - script_tag_injection_via_malformed_comment
+  - div_onmouseover_event_handler_injection
+  - comment_splitting_sanitizer_bypass
+  failed_techniques: []
+  payload_hints:
+  - Server is Express, potentially vulnerable to known Express weaknesses
+  - Multiple GET requests succeeded, indicating possible lack of input validation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56510 XSS Sanitizer Bypass via HTML Comment in Event Handler\
+    \ (CWE-79)\nid: 91ff9593-5ea1-57d2-885b-65631099d2d0\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2024-56510, a Cross-Site\
+    \ Scripting vulnerability in an\n  Express.js application where the HTML sanitizer\
+    \ is bypassed by injecting an HTML comment\n  (<!---->) between an HTML tag attribute\
+    \ and an event handler (e.g., <img src=x <!---->onerror=...>).\n  The comment\
+    \ node causes the sanitizer to fail to recognise the event handler, leaving it\n\
+    \  unescaped in the rendered output. Covers img/svg/body/input tags with interleaved\
+    \ HTML\n  comments before onerror/onload/onfocus and similar handlers, as well\
+    \ as cookie exfiltration\n  payloads. Targets Express.js applications (x-powered-by:\
+    \ Express).\nlogsource:\n  category: webserver\ndetection:\n  selection_comment_event_handler_bypass:\n\
+    \    cs-body|re: '(?i)<(img|svg|body|input|video|audio|iframe|object|embed|source|track)[^>]*<!--[^>]*-->[^>]*\\\
+    s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste)\\\
+    s*='\n  selection_uri_comment_bypass:\n    cs-uri-query|re: '(?i)<(img|svg|body|input|video|audio|iframe|object|embed)[^>]*<!--[^>]*-->[^>]*\\\
+    s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_encoded_comment_bypass:\n    cs-body|re: '(?i)(%3C(img|svg|body|input|iframe)[^%>]*(%3C!--|<!--)[^%>]*(-->|%2D%2D%3E)[^%>]*on(error|load|click|focus|mouseover)%3D)'\n\
+    \  selection_comment_script_bypass:\n    cs-body|re: '(?i)<!--[^>]*-->\\s*<script[\\\
+    s>]'\n  selection_comment_with_exfil:\n    cs-body|re: '(?i)<!--[^>]*-->[^>]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  condition: selection_comment_event_handler_bypass or selection_uri_comment_bypass\
+    \ or selection_encoded_comment_bypass or selection_comment_script_bypass or selection_comment_with_exfil\n\
+    falsepositives:\n  - Legitimate HTML content containing HTML comments adjacent\
+    \ to event handlers in rich-text editors\n  - Security scanners performing XSS\
+    \ sanitizer bypass probing\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2024-56510"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56510
+    XSS Sanitizer Bypass via HTML Comment Before Event Handler (CWE-79)"; flow:to_server,established;
+    pcre:"/(<(img|svg|body|input|video|audio|iframe|object|embed)[^>]*<!--[^>]*-->[^>]*\s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9095210; rev:1; reference:cve,2024-56510;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56510
+  level: 2
+  techniques:
+  - html_comment_boundary_xss_bypass
+  - img_onerror_event_handler_injection
+  - script_tag_injection_via_malformed_comment
+  - div_onmouseover_event_handler_injection
+  - comment_splitting_sanitizer_bypass
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T14:16:35.765859'

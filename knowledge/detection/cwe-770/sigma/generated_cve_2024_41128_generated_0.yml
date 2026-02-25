@@ -1,0 +1,30 @@
+title: CVE-2024-41128 ActionDispatch ReDoS via Oversized Query Parameter
+id: 51ef22b9-65d4-5f89-812d-f175ea10faaf
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-41128, a ReDoS vulnerability in ActionDispatch::Http::FilterParameters
+  (Ruby on Rails). The vulnerable PAIR_RE regex undergoes catastrophic backtracking
+  when a query string contains a long key with an empty value (e.g. a=1&BBB...B=),
+  causing O(n^2) CPU exhaustion and server unavailability (CWE-770).
+logsource:
+  category: webserver
+detection:
+  selection_long_empty_value_param:
+    cs-uri-query|re: '[^&=]{200,}=$'
+  selection_long_empty_value_param_mid:
+    cs-uri-query|re: '[^&=]{200,}=&'
+  selection_large_query_token:
+    cs-uri-query|re: '[^&=]{500,}'
+  condition: selection_long_empty_value_param or selection_long_empty_value_param_mid
+    or selection_large_query_token
+falsepositives:
+- Applications that legitimately accept very long parameter names or base64-encoded
+  keys
+- Search engines or crawlers submitting large query strings
+tags:
+- attack.impact
+- attack.t1499.002
+- cve.2024-41128
+- cwe.770
+source: generated
+quality: 1.0

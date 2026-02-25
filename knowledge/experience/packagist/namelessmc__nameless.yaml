@@ -1,0 +1,116 @@
+package: namelessmc/nameless
+ecosystem: packagist
+cve_count: 3
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - namelessmc/nameless
+  env_requirements: []
+  dockerfile_notes:
+  - Set TERM env var or use non-interactive frontend for debconf to avoid build stalls
+  - Install php extensions after updating apt cache to ensure correct versions
+  - Use --no-install-recommends to minimize image size when installing dependencies
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Cookie omission to bypass view count deduplication (CWE-565)
+  - Unauthenticated repeated GET requests without nl-topic-{tid} cookie
+  - Threaded mass inflation across multiple topics (500 requests per topic)
+  - Direct /etc/passwd read from exploit sandbox
+  - HTTP API verification of inflated view counts
+  failed_techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  - log_analysis
+  payload_hints:
+  - SQLite DB files are accessible at /tmp/namelessmc_demo.db
+  - PHP installation is detectable via 'which' and 'ls' commands
+  - Health check endpoint available at /health
+  - NamelessMC uses SQLite database, tables include nl2_users and nl2_topics
+  - /health endpoint available for health checks
+  - /etc/passwd readable via direct path traversal
+  - 'SQLite DB path: /app/forum.db'
+  - nl2_users and nl2_topics tables contain sensitive user data
+  - Cookie 'nl-topic-{tid}' is used for view count deduplication
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-30357 NamelessMC Unauthorized API Data Exposure\nid: 065ab1fe-f304-5373-816e-e1c1453e98c0\n\
+    status: experimental\nlevel: high\ndescription: Detects unauthenticated access\
+    \ to NamelessMC internal API endpoints that expose sensitive user, topic, or post\
+    \ data due to improper name/reference resolution (CWE-706). Successful exploitation\
+    \ returns JSON payloads containing user records including admin credentials.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_uri:\n        cs-uri-stem|re:\
+    \ '(?i)/(api|users|topics|posts|forum)(/[^?#]*)?(\\?.*)?$'\n    selection_method:\n\
+    \        cs-method: 'GET'\n    selection_response:\n        sc-status: 200\n \
+    \       sc-bytes|gt: 50\n    filter_authenticated:\n        cs-uri-query|contains:\n\
+    \            - 'token='\n            - 'api_key='\n            - 'auth='\n   \
+    \ condition: selection_uri and selection_method and selection_response and not\
+    \ filter_authenticated\nfalsepositives:\n    - Legitimate authenticated API consumers\
+    \ without token in URL (token in header)\n    - Public forum listing pages\ntags:\n\
+    \    - attack.initial_access\n    - attack.credential_access\n    - attack.t1190\n\
+    \    - cve.2025-30357\n    - cwe.706"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-30357 NamelessMC
+    Unauthorized API Endpoint Access - CWE-706"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/(api|users|topics|posts|forum)(\/[^\s?#]*)?(\?[^\s]*)?\s/Ui";
+    content:!"Authorization"; http_header; content:!"token="; http_uri; classtype:web-application-attack;
+    sid:9054012; rev:1;)
+  - "title: CVE-2025-31120 Cookie-Based View Count Manipulation (CWE-565)\nid: 1f064e0f-c618-5a6d-94d1-2d71d9101cc8\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-31120\
+    \ where an attacker manipulates or forges\n  nl-topic-* cookies to bypass server-side\
+    \ deduplication and inflate forum topic\n  view counts. The vulnerability (CWE-565)\
+    \ arises from trusting client-supplied\n  cookies without server-side validation\
+    \ or integrity checking.\nlogsource:\n    category: webserver\ndetection:\n  \
+    \  high_frequency_topic_requests:\n        cs-uri-stem|re: '^/(?:topic|forum|thread|view)[_\\\
+    -]?\\d+'\n        cs-method: 'GET'\n    cookie_manipulation:\n        cs-cookie|re:\
+    \ '(?i)nl[\\-_]topic[\\-_]\\d+\\s*=\\s*(true|1|yes)'\n    condition: high_frequency_topic_requests\
+    \ and cookie_manipulation\nfalsepositives:\n    - Legitimate high-traffic forum\
+    \ pages with many concurrent readers\n    - Load testing tools against forum endpoints\n\
+    tags:\n    - attack.defense_evasion\n    - attack.t1565\n    - cwe.565\n    -\
+    \ cve.2025-31120"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-31120 CWE-565
+    Cookie View-Count Manipulation Attempt"; flow:to_server,established; http_method;
+    content:"GET"; pcre:"/\/(?:topic|forum|thread|view)[_\-]?\d+/Ui"; http_cookie;
+    pcre:"/nl[\-_]topic[\-_]\d+\s*=\s*(?:true|1|yes)/i"; threshold:type threshold,
+    track by_src, count 20, seconds 10; classtype:web-application-attack; sid:9059685;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30357
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:04:29.252453'
+- cve_id: CVE-2025-31118
+  level: 0
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:10:52.827418'
+- cve_id: CVE-2025-31120
+  level: 2
+  techniques:
+  - Cookie omission to bypass view count deduplication (CWE-565)
+  - Unauthenticated repeated GET requests without nl-topic-{tid} cookie
+  - Threaded mass inflation across multiple topics (500 requests per topic)
+  - Direct /etc/passwd read from exploit sandbox
+  - HTTP API verification of inflated view counts
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T12:18:06.591643'

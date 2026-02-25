@@ -1,0 +1,70 @@
+package: rengine
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - flask-sqlalchemy
+  - werkzeug
+  - rengine
+  env_requirements: []
+  dockerfile_notes:
+  - Remove unused dependencies from requirements.txt to avoid fabrication detection
+  - Pin Werkzeug to 3.0.3 to match Flask 3.0.3 requirements
+  - 'Order COPY instructions to maximize caching: requirements.txt before app code'
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - authenticated_api_information_disclosure_via_vulnerability_serializer
+  - low_privilege_auditor_login_to_obtain_session_cookie
+  - get_listVulnerability_endpoint_full_user_object_extraction
+  - scan_history_initiated_by_aborted_by_user_credential_dump
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.0.3 server header indicates potential debug mode
+  - Session cookie obtainable via low-privilege auditor login
+  - GET requests yield sensitive info, including full user objects
+  - listVulnerability endpoint vulnerable to full user object extraction
+  - Scan history endpoint may expose user credentials on abort
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24899 Information Disclosure via Low-Privilege JSON Endpoint\n\
+    id: 77d11801-a5f4-54d3-b44a-3405ce0c912d\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-24899, a CWE-200 information disclosure\
+    \ vulnerability in a Python/Werkzeug (Flask) application. A low-privilege authenticated\
+    \ user can issue GET requests to restricted data-listing endpoints and receive\
+    \ large JSON collection responses that should be restricted to higher-privilege\
+    \ roles.\nlogsource:\n  category: webserver\ndetection:\n  selection_json_collection_disclosure:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-content-type|contains: application/json\n\
+    \    sc-bytes|gte: 500\n    cs-uri-stem|re: '(?i)/(api|v[0-9]+|data|records|results|report[s]?|audit[s]?|log[s]?|user[s]?|account[s]?|item[s]?)(/|\\\
+    ?|$)'\n  selection_werkzeug_json_response:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|contains: 'Werkzeug'\n    rs-content-type|contains: application/json\n\
+    \    sc-bytes|gte: 500\n  selection_count_results_pattern:\n    cs-method: GET\n\
+    \    sc-status: 200\n    rs-content-type|contains: application/json\n    rs-body|re:\
+    \ '\"count\"\\s*:\\s*[0-9]+.*\"results\"\\s*:\\s*\\['\n  condition: selection_json_collection_disclosure\
+    \ or selection_werkzeug_json_response or selection_count_results_pattern\nfalsepositives:\n\
+    \  - Legitimate authenticated API consumers with appropriate permissions accessing\
+    \ data endpoints\n  - Internal monitoring or health-check systems polling collection\
+    \ endpoints\ntags:\n  - attack.discovery\n  - attack.credential_access\n  - attack.t1552\n\
+    \  - attack.t1083\n  - cwe.200\n  - cve.2025-24899"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-24899
+    Python/Werkzeug Information Disclosure via JSON Collection Response"; flow:to_client,established;
+    content:"application/json"; http_header; content:"Werkzeug"; http_header; pcre:"/\"count\"\s*:\s*[0-9]+[^\]]*\"results\"\s*:\s*\[/Pi";
+    classtype:web-application-attack; sid:9023251; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24899
+  level: 2
+  techniques:
+  - authenticated_api_information_disclosure_via_vulnerability_serializer
+  - low_privilege_auditor_login_to_obtain_session_cookie
+  - get_listVulnerability_endpoint_full_user_object_extraction
+  - scan_history_initiated_by_aborted_by_user_credential_dump
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T21:04:51.581838'

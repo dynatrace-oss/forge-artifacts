@@ -1,0 +1,70 @@
+package: net.sf.mpxj:mpxj
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - zip_slip_path_traversal_via_malicious_zip_file
+  - path_traversal_via_read_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Server responds with HTTP 200 to GET requests, potentially indicating vulnerable
+    endpoints.
+  - dtCookie is set to 'v_4_srv_' in response to GET requests, potentially indicating
+    a trackable session or mechanism.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-49771 Path Traversal via /read Endpoint - Arbitrary File Read\n\
+    id: e5c32d7f-6a98-5f89-9f2a-02d01333cb09\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-49771, a path traversal vulnerability\
+    \ exposing a /read\n  endpoint that fails to restrict file paths. Attackers supply\
+    \ absolute paths or dot-dot\n  traversal sequences to read arbitrary files such\
+    \ as /etc/passwd, /etc/shadow, or\n  application secrets (e.g. config/secrets.ini).\
+    \ Successful exploitation returns HTTP 200\n  with sensitive file content.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_read_endpoint:\n    cs-uri-stem|re:\
+    \ '(?i)^/read(/|$)'\n  selection_traversal_uri:\n    cs-uri|re: '(\\.\\.[\\/\\\
+    \\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_absolute_path:\n    cs-uri|re:\
+    \ '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/etc\\/hosts|\\/proc\\/self\\/|\\/root\\\
+    /|\\/app\\/config\\/|\\/home\\/[^/]+\\/(\\.env|\\.ssh|\\.bash_history)|secrets\\\
+    .(ini|cfg|env|json|yml)|\\.env[^a-z])'\n  selection_sensitive_body:\n    cs-body|re:\
+    \ '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/proc\\/self\\/|\\/app\\/config\\/|secrets\\\
+    .(ini|cfg|env|json|yml)|\\.env[^a-z]|\\.\\.[\\/\\\\])'\n  condition: selection_read_endpoint\
+    \ or selection_traversal_uri or (selection_read_endpoint and selection_sensitive_absolute_path)\
+    \ or selection_sensitive_body\nfalsepositives:\n  - Legitimate read APIs with\
+    \ controlled and validated file path inputs\n  - Authorized administrative file\
+    \ inspection utilities\ntags:\n  - attack.initial_access\n  - attack.t1190\n \
+    \ - attack.t1083\n  - cwe.22\n  - cve.2024-49771"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-49771
+    Path Traversal Arbitrary File Read via /read Endpoint"; flow:to_server,established;
+    content:"/read"; http_uri; pcre:"/\/read[^\s]*[?&\/](\.\.[\/ \\]|%2e%2e[%2f%5c]|%252e%252e|\/etc\/|\/proc\/self\/|\/app\/config\/|secrets\.(ini|cfg|env)|\.env)/Ui";
+    classtype:web-application-attack; sid:9073380; rev:1; reference:cve,2024-49771;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-49771
+  level: 2
+  techniques:
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  - zip_slip_path_traversal_via_malicious_zip_file
+  - path_traversal_via_read_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T04:00:21.894594'

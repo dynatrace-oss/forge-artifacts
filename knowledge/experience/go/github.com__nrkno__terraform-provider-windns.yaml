@@ -1,0 +1,33 @@
+package: github.com/nrkno/terraform-provider-windns
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading golang.org/x/text\
+    \ v0.24.0\ngo: downloading github.com/masterzen"
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/nrkno/terraform-provider-windns'\
+    \ is not declared in go.mod. You MUST add it as a require directive and import\
+    \ it in your Go source files. | build=False deploy="
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> Using cache e6c762c6a3b7e74d6ded11adaf7f9db6cda15ff1b43ccde3206adc0fd6125a"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-46735
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T15:45:17.004128'

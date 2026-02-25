@@ -1,0 +1,39 @@
+title: CVE-2024-47536 Stored XSS via realname Parameter (CWE-80/CWE-79)
+id: 183c93d8-aec1-5265-9444-7a279c9fb249
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-47536, a stored Cross-Site Scripting
+  vulnerability in a PHP application. Attackers inject XSS payloads (script tags,
+  event handlers, javascript: URIs) into the ''realname'' POST parameter. The unsanitised
+  value is stored and later reflected into HTML responses, enabling session hijacking
+  and arbitrary JavaScript execution. Covers both raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_realname_script_tag:
+    cs-body|re: (?i)realname=[^&]*(%3C|<)\s*script[\s>]
+  selection_realname_event_handler:
+    cs-body|re: (?i)realname=[^&]*(%3C|<)[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_realname_javascript_uri:
+    cs-body|re: (?i)realname=[^&]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_realname_cookie_exfil:
+    cs-body|re: (?i)realname=[^&]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_realname_encoded_script:
+    cs-body|re: (?i)realname=[^&]*(%3Cscript|%3C%2Fscript|%3C[^%]*on(error|load|click|focus|mouseover)%3D)
+  condition: selection_realname_script_tag or selection_realname_event_handler or
+    selection_realname_javascript_uri or selection_realname_cookie_exfil or selection_realname_encoded_script
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors in realname/display
+  name fields
+- Security scanners performing XSS probing
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cwe.80
+- cve.2024-47536
+source: generated
+quality: 1.0

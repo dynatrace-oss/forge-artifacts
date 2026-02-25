@@ -1,0 +1,42 @@
+title: CVE-2024-43787 CSRF State-Changing POST Without Token
+id: 8407c13f-c29a-5843-a5cd-27d8dbc9de24
+status: experimental
+level: high
+description: 'Detects Cross-Site Request Forgery (CSRF) exploitation matching CVE-2024-43787.
+  A forged POST request is submitted to a state-changing endpoint (e.g., profile/account
+  update) with user-supplied form fields (name, email) but without any recognizable
+  CSRF token in the request body or headers. A successful response (HTTP 200 with
+  JSON) indicates the application processed the forged request, matching CWE-352 pattern.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: POST
+  selection_form_fields:
+    cs-body|re: (?i)(name|email|username|user_email)\s*=[^&]+
+  filter_csrf_body:
+    cs-body|contains:
+    - csrf_token
+    - _token
+    - csrfmiddlewaretoken
+    - authenticity_token
+  filter_csrf_header:
+    cs-headers|contains:
+    - X-CSRF-Token
+    - X-CSRFToken
+    - X-Requested-With
+  condition: (selection_method and selection_form_fields) and not (filter_csrf_body
+    or filter_csrf_header)
+falsepositives:
+- API endpoints using Bearer/JWT token authentication instead of CSRF tokens
+- Legitimate AJAX requests with custom anti-CSRF headers not listed in filter
+- Internal service-to-service calls without browser-based CSRF requirements
+tags:
+- attack.initial_access
+- attack.t1189
+- cwe.352
+- cve.2024-43787
+source: generated
+quality: 1.0

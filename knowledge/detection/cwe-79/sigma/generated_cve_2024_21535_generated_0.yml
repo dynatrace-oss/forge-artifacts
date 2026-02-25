@@ -1,0 +1,36 @@
+title: CVE-2024-21535 XSS via JavaScript URI in Markdown JSON Field (CWE-79)
+id: b4ad3cb4-ee7d-5e49-ac4e-0f7632813c0b
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-21535, a Cross-Site Scripting vulnerability
+  in an Express.js Markdown rendering application. Attackers POST a JSON body with
+  an "md" field containing HTML tags (iframe, frame, embed, img, svg, a) whose src/href/data
+  attributes use javascript: URI schemes, or inject event handlers / script tags,
+  to execute arbitrary JavaScript. Payloads commonly exfiltrate document.cookie or
+  session tokens via fetch() or XMLHttpRequest. Covers raw and URL-encoded variants.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_md_javascript_uri:
+    cs-body|re: '(?i)"md"\s*:\s*"[^"]*(<iframe|<frame|<embed|<object|<img|<svg|<a)[^"]*\s+(src|href|data|action)\s*=\s*["\x27]?\s*javascript\s*:'
+  selection_md_script_tag:
+    cs-body|re: (?i)"md"\s*:\s*"[^"]*(<script[\s>]|<\/script>)
+  selection_md_event_handler:
+    cs-body|re: (?i)"md"\s*:\s*"[^"]*(<[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_md_cookie_exfil:
+    cs-body|re: (?i)"md"\s*:\s*"[^"]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: selection_md_javascript_uri or selection_md_script_tag or selection_md_event_handler
+    or selection_md_cookie_exfil
+falsepositives:
+- Legitimate Markdown editors submitting HTML-containing content with javascript: links
+- Security scanners performing XSS probing against Markdown endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-21535
+source: generated
+quality: 1.0

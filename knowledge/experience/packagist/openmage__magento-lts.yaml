@@ -1,0 +1,70 @@
+package: openmage/magento-lts
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - openmage/magento-lts
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_script_tag_injection_in_skin_theme_config
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27400 XSS via Theme/Package Parameter Script Tag Injection in\
+    \ PHP Admin Panel\nid: 013abba2-b5a2-50e9-b2fa-4fa1ab2802bf\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2025-27400, a stored Cross-Site\
+    \ Scripting vulnerability in a PHP admin panel (e.g., Magento or similar). Attackers\
+    \ POST a JSON body containing theme/package/area configuration parameters (_theme,\
+    \ _package, _area) where the _theme value contains a script tag context-breakout\
+    \ payload or other XSS vectors. The unsanitised value is stored and later rendered\
+    \ inside an existing script block, enabling cookie exfiltration and arbitrary\
+    \ JavaScript execution.\nlogsource:\n  category: webserver\ndetection:\n  selection_theme_script_breakout:\n\
+    \    cs-body|re: '(?i)\"_theme\"\\s*:\\s*\"[^\"]*<\\/script\\s*>[^\"]*<script[\\\
+    s>]'\n  selection_theme_script_tag:\n    cs-body|re: '(?i)\"_theme\"\\s*:\\s*\"\
+    [^\"]*(%3C|<)\\s*script[\\s>]'\n  selection_theme_event_handler:\n    cs-body|re:\
+    \ '(?i)\"_theme\"\\s*:\\s*\"[^\"]*(<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_theme_javascript_uri:\n    cs-body|re: '(?i)\"_theme\"\\s*:\\\
+    s*\"[^\"]*javascript\\s*:'\n  selection_theme_cookie_exfil:\n    cs-body|re: '(?i)\"\
+    _theme\"\\s*:\\s*\"[\"]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_package_xss:\n   \
+    \ cs-body|re: '(?i)\"_package\"\\s*:\\s*\"[^\"]*(%3C|<)(script[\\s>]|[^\"]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  selection_admin_area_xss:\n    cs-body|re: '(?i)\"_area\"\\s*:\\s*\"\
+    [^\"]*(%3C|<)(script[\\s>]|[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=)'\n  condition: selection_theme_script_breakout or selection_theme_script_tag\
+    \ or selection_theme_event_handler or selection_theme_javascript_uri or selection_theme_cookie_exfil\
+    \ or selection_package_xss or selection_admin_area_xss\nfalsepositives:\n  - Legitimate\
+    \ theme or package names containing HTML in developer/test environments\n  - Security\
+    \ scanners performing XSS probing against admin configuration endpoints\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-27400"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27400
+    XSS via Theme Parameter Script Tag Injection in PHP Admin Panel (CWE-79)"; flow:to_server,established;
+    content:"_theme"; http_client_body; nocase; pcre:"/\"_theme\"\s*:\s*\"[^\"]*((<\/script\s*>[^\"]*<script[\s>]|(%3C|<)\s*script[\s>]|<[^\"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28))/Pi";
+    classtype:web-application-attack; sid:9083518; rev:1; reference:cve,2025-27400;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27400
+  level: 2
+  techniques:
+  - stored_xss_via_script_tag_injection_in_skin_theme_config
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - img_onerror_event_handler_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T00:15:06.826568'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-2288-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-2288 CSRF Avatar Upload - HTML File Upload Without CSRF Token"; flow:to_server,established; content:"POST"; http_method; content:"/upload_avatar"; http_uri; content:"multipart/form-data"; http_header; content:!("csrf_token"|"_token"|"csrfmiddlewaretoken"); http_client_body; pcre:"/filename\s*=\s*\"[^\"]*\.html\"/Pi"; classtype:web-application-attack; sid:9029785; rev:1; reference:cve,2024-2288; reference:cwe,352;)

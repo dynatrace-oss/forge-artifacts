@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-39315-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-39315 Pomerium Sensitive Session Data Disclosure in Response"; flow:to_client,established; content:"application/json"; http_header; content:"csrfToken"; http_server_body; content:"session"; http_server_body; pcre:"/\"csrfToken\"\s*:\s*\"[^\"]{8,}\"/i"; classtype:policy-violation; sid:9023676; rev:1;)

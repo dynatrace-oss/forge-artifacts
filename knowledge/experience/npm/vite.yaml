@@ -1,0 +1,281 @@
+package: vite
+ecosystem: npm
+cve_count: 6
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - vite
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - vite_fs_deny_bypass_import_raw_query_params
+  - arbitrary_file_read_via_at_fs_endpoint
+  - credential_exfiltration_from_config_ini
+  - proc_self_environ_extraction
+  - etc_passwd_read
+  - dom_clobbering_img_name_currentscript
+  - html_attribute_injection_xss
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - event_handler_injection
+  - vite_fs_deny_bypass_via_svg_query_param_and_wasm_init
+  - arbitrary_file_read_via_etc_passwd
+  - server_js_source_code_exfiltration
+  - setup_files_js_source_code_exfiltration
+  - server_fs_deny_bypass_via_trailing_slash_dot
+  - arbitrary_file_read_of_env_credentials
+  - arbitrary_file_read_of_pem_certificate
+  - arbitrary_file_read_via_fs_prefix_path
+  failed_techniques: []
+  payload_hints:
+  - Event handlers injectable in user-controlled input.
+  - SVG onload events can be used for XSS.
+  - Cookie exfiltration possible with crafted payloads.
+  - Script tag injection allows arbitrary JavaScript execution.
+  - /src/node_modules/ contains sensitive info in config files
+  - GET requests to /@fs/ can bypass file system restrictions
+  - proc/self/environ readable via path traversal
+  - /etc/passwd readable via arbitrary file read
+  - Sensitive data in config.ini can be exfiltrated
+  - /src/node_modules/ contains sensitive config files
+  - /@fs/ endpoint allows file reads via path traversal
+  - GET requests can bypass FS restrictions
+  - etc/passwd readable via /@fs/ endpoint
+  - proc/self/environ readable via /@fs/ endpoint
+  - Sensitive data in config files can be exfiltrated
+  - Trailing slash dot technique bypasses FS restrictions
+  - /.env/. returns sensitive environment variables
+  - Arbitrary file reads possible via /@fs/ endpoint
+  - Path traversal allows reading sensitive files like /etc/passwd
+  - proc/self/environ readable via path traversal in /@fs/
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45811 Information Disclosure via Dynatrace Agent Metadata in\
+    \ HTTP Response Headers\nid: 021286b5-6736-5f3e-89c9-68b8b4b2316e\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2024-45811, a CWE-200/CWE-284\
+    \ information disclosure vulnerability in an Express.js application. Unauthenticated\
+    \ HTTP GET requests return responses leaking internal Dynatrace agent metadata\
+    \ in ETag headers and distributed trace IDs in server-timing headers. Wildcard\
+    \ CORS on asset endpoints compounds the improper access control aspect.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_etag_dtagent_leak:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    rs-headers|re: 'ETag[^\\r\\n]*dtagent\\d{6,}'\n\
+    \  selection_server_timing_trace_leak:\n    cs-method: GET\n    sc-status: 200\n\
+    \    rs-headers|contains: 'dtTrId'\n  selection_wildcard_cors_js:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    rs-headers|contains: 'access-control-allow-origin:\
+    \ *'\n    cs-uri-stem|re: '(?i)\\.(js|json|ts|map)(\\?|$)'\n  condition: selection_etag_dtagent_leak\
+    \ or selection_server_timing_trace_leak or selection_wildcard_cors_js\nfalsepositives:\n\
+    \  - Legitimate Dynatrace-instrumented applications with intentional header exposure\n\
+    \  - Internal monitoring systems that consume Dynatrace trace headers\ntags:\n\
+    \  - attack.discovery\n  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n\
+    \  - cwe.200\n  - cwe.284\n  - cve.2024-45811"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-45811
+    Dynatrace Agent Metadata Disclosure via ETag Header"; flow:to_client,established;
+    content:"ETag"; http_header; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi"; classtype:web-application-attack;
+    sid:9023313; rev:1;)
+  - "title: CVE-2024-45812 Vite DOM Clobbering XSS Exploitation Attempt\nid: 2fd54234-058d-5632-a08b-3ee592a613c4\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-45812,\
+    \ a DOM Clobbering Cross-Site Scripting\n  vulnerability in Vite (versions prior\
+    \ to 5.4.6). Attackers request the Vite IIFE\n  bundle (typically served as a\
+    \ static JS asset) and then craft HTML pages that\n  leverage DOM clobbering to\
+    \ override global variables defined in the bundle,\n  enabling arbitrary JavaScript\
+    \ execution. The application is identified by the\n  Express x-powered-by header\
+    \ and Vite-served JavaScript bundles. Patterns cover\n  DOM clobbering via id/name\
+    \ attribute injection, script tag injection, and\n  javascript: URI schemes in\
+    \ HTML served by Vite/Express applications.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_dom_clobber_body:\n    cs-body|re: '(?i)(<[^>]+\\s+id\\\
+    s*=\\s*[\"\\x27][a-zA-Z_$][a-zA-Z0-9_$]*[\"\\x27][^>]*>.*<[^>]+\\s+id\\s*=\\s*[\"\
+    \\x27][a-zA-Z_$][a-zA-Z0-9_$]*[\"\\x27]|<a\\s[^>]*\\s+id\\s*=\\s*[\"\\x27][^\"\
+    ]*[\"\\x27][^>]*\\s+href\\s*=\\s*[\"\\x27]javascript:)'\n  selection_script_injection:\n\
+    \    cs-body|re: '(?i)(<script[\\s>]|<\\/script>|javascript\\s*:)'\n  selection_event_handler:\n\
+    \    cs-body|re: '(?i)<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_xss_uri:\n    cs-uri|re: '(?i)(<script[\\s>]|%3Cscript[\\s%]|javascript\\\
+    s*:|javascript%3A|<[^>]+\\s+on(error|load|click|focus|mouseover)\\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)%3D)'\n\
+    \  selection_dom_clobber_id:\n    cs-uri-query|re: '(?i)(id\\s*=\\s*[\"\\x27]?[a-zA-Z_$][a-zA-Z0-9_$]*[\"\
+    \\x27]?.*<[^>]+(src|href)\\s*=|name\\s*=\\s*[\"\\x27]?[a-zA-Z_$][a-zA-Z0-9_$]*[\"\
+    \\x27]?.*<[^>]+(src|href)\\s*=)'\n  condition: selection_dom_clobber_body or selection_script_injection\
+    \ or selection_event_handler or selection_xss_uri or selection_dom_clobber_id\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\n\
+    \  - Security scanners performing XSS probing against Vite/Express applications\n\
+    \  - Developers testing DOM manipulation in development environments\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2024-45812"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45812
+    Vite DOM Clobbering XSS - Script Tag or Event Handler Injection"; flow:to_server,established;
+    pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9024595; rev:1; reference:cve,2024-45812;
+    reference:cwe,79;)
+  - "title: CVE-2025-31125 Vite server.fs.deny Bypass via Query Parameter Manipulation\n\
+    id: 9c4c3050-4830-52c2-bd54-027056410f04\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-31125, a CWE-200/CWE-284 vulnerability\
+    \ in Vite's\n  development server. Attackers bypass server.fs.deny restrictions\
+    \ by appending crafted\n  query parameter sequences (?raw?import, ?import&?inline=1.wasm?init)\
+    \ to static file\n  requests, causing Vite to serve files outside the allowed\
+    \ directory as JavaScript modules.\n  This allows unauthenticated reading of sensitive\
+    \ files such as config.ini, .env, and\n  private keys that should be blocked by\
+    \ the fs.deny configuration.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_raw_import_bypass:\n    cs-uri-query|re: '(?i)raw[?&]import|import[?&].*raw'\n\
+    \  selection_inline_wasm_bypass:\n    cs-uri-query|re: '(?i)import[?&].*inline.*\\\
+    .wasm|inline=.*\\.wasm.*init'\n  selection_query_double_param_bypass:\n    cs-uri-query|re:\
+    \ '(?i)\\?(raw|import|inline|url|worker|worker_file)\\?'\n  selection_sensitive_file_via_vite:\n\
+    \    cs-uri-stem|re: '(?i)\\.(ini|env|cfg|conf|key|pem|secret|json|yaml|yml|toml)$'\n\
+    \    cs-uri-query|re: '(?i)(raw|import|inline|url|worker)'\n  condition: selection_raw_import_bypass\
+    \ or selection_inline_wasm_bypass or selection_query_double_param_bypass or selection_sensitive_file_via_vite\n\
+    falsepositives:\n  - Legitimate Vite development server usage with raw/import\
+    \ query parameters on non-sensitive assets\n  - Authorized developers accessing\
+    \ source files via Vite HMR\ntags:\n  - attack.initial_access\n  - attack.discovery\n\
+    \  - attack.credential_access\n  - attack.t1552\n  - attack.t1083\n  - cwe.200\n\
+    \  - cwe.284\n  - cve.2025-31125"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31125
+    Vite fs.deny Bypass via Query Parameter Manipulation"; flow:to_server,established;
+    pcre:"/(?:\?raw\?import|\?import[^=]*\?(?:inline|raw|url)|\?import&(?:raw|inline)=|\?inline=[^&]*\.wasm)/Ui";
+    classtype:web-application-attack; sid:9086192; rev:1;)
+  - "title: CVE-2025-31486 Express.js Dynatrace Agent Metadata and Trace ID Disclosure\n\
+    id: e0aa2277-a62a-5b7c-a3d1-cde95a91df65\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-31486, a CWE-200/CWE-284 information\
+    \ disclosure vulnerability in an Express.js application. Unauthenticated HTTP\
+    \ GET requests return responses leaking internal Dynatrace agent metadata (dtagent\
+    \ token) in ETag response headers and distributed trace IDs in server-timing headers.\
+    \ Also detects permissive CORS exposure on JavaScript asset endpoints.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_etag_dtagent_leak:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    rs-headers|re: 'ETag[^\\r\\n]*dtagent\\d{6,}'\n\
+    \  selection_server_timing_trace_leak:\n    cs-method: GET\n    sc-status: 200\n\
+    \    rs-headers|re: 'server-timing[^\\r\\n]*dtTrId'\n  selection_wildcard_cors_js:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|contains: 'vary: Origin'\n\
+    \    cs-uri-stem|re: '(?i)\\.(js|json|ts|map)(\\?|$)'\n  selection_express_dtagent_combined:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|contains: 'x-powered-by:\
+    \ Express'\n    rs-headers|re: 'ETag[^\\r\\n]*dtagent\\d{6,}'\n  condition: selection_etag_dtagent_leak\
+    \ or selection_server_timing_trace_leak or selection_wildcard_cors_js or selection_express_dtagent_combined\n\
+    falsepositives:\n  - Legitimate Dynatrace-instrumented Express.js applications\
+    \ with intentional ETag metadata exposure\n  - Internal monitoring systems that\
+    \ consume Dynatrace trace headers\ntags:\n  - attack.discovery\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1083\n  - cwe.200\n  - cwe.284\n  - cve.2025-31486"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31486
+    Express.js Dynatrace Agent Metadata Disclosure via ETag and Server-Timing Headers";
+    flow:to_client,established; content:"x-powered-by|3a 20|Express"; http_header;
+    nocase; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi"; classtype:web-application-attack;
+    sid:9009497; rev:1;)
+  - "title: CVE-2025-32395 Dynatrace Trace ID and Agent Metadata Disclosure via Server-Timing\
+    \ Headers\nid: 14733bfe-5080-5921-bb0f-ac28a5073964\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2025-32395, a CWE-200 information\
+    \ disclosure vulnerability.\n  Unauthenticated HTTP GET requests return JSON responses\
+    \ leaking internal Dynatrace\n  distributed trace IDs (dtTrId), server info (dtSInfo),\
+    \ and request IDs (dtRpid) via\n  server-timing response headers, and Dynatrace\
+    \ session cookies (dtCookie) via Set-Cookie.\n  The presence of vary:Origin also\
+    \ indicates permissive CORS exposure.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_server_timing_trace_leak:\n    cs-method: GET\n    sc-status: 200\n\
+    \    rs-headers|re: 'server-timing[^\\r\\n]*(dtTrId|dtSInfo|dtRpid)'\n  selection_dtcookie_leak:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-headers|re: 'set-cookie[^\\r\\\
+    n]*dtCookie'\n  selection_json_cors_disclosure:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-headers|contains: 'vary: Origin'\n    rs-content-type|contains:\
+    \ 'application/json'\n    rs-headers|re: 'server-timing[^\\r\\n]*dtTrId'\n  condition:\
+    \ selection_server_timing_trace_leak or selection_dtcookie_leak or selection_json_cors_disclosure\n\
+    falsepositives:\n  - Legitimate Dynatrace-instrumented applications intentionally\
+    \ exposing trace headers\n  - Internal monitoring systems consuming Dynatrace\
+    \ server-timing metadata\ntags:\n  - attack.discovery\n  - attack.credential_access\n\
+    \  - attack.t1552\n  - attack.t1083\n  - cwe.200\n  - cve.2025-32395"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-32395
+    Dynatrace Trace ID Disclosure via Server-Timing Header"; flow:to_client,established;
+    content:"application/json"; http_header; content:"server-timing"; http_header;
+    nocase; pcre:"/server-timing[^\r\n]*(?:dtTrId|dtSInfo|dtRpid)/Hi"; classtype:web-application-attack;
+    sid:9075132; rev:1;)
+  - "title: CVE-2025-46565 Vite Dev Server Path Traversal via Dot-Segment Bypass\n\
+    id: 510b012a-dd2a-5441-9fab-7a3d0b409990\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46565, a path traversal vulnerability\
+    \ in the Vite\n  development server (port 5173, Express-based). Attackers append\
+    \ dot-segments (e.g.\n  /.env/., /.env/.., /src/../.env) to sensitive filenames\
+    \ to bypass path normalization\n  and read arbitrary files such as .env secrets,\
+    \ application config, or source code.\n  The server is identified by the x-powered-by:\
+    \ Express header and server-timing header.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_dot_segment_bypass:\n    cs-uri|re: '(?i)/[^/\\s]*\\.(env|ini|cfg|key|pem|json|yml|yaml|conf|config|toml|secret)[/\\\
+    \\]\\.'\n  selection_traversal_sensitive:\n    cs-uri|re: '(?i)(\\.\\.[\\/\\\\\
+    ]|%2e%2e[%2f%5c]|%252e%252e).*(\\.(env|ini|cfg|key|pem)|config|secret|passwd|shadow|credentials)'\n\
+    \  selection_vite_server:\n    cs-uri|re: '(?i)/[^/\\s]*(\\.env|config/|secrets?|credentials?)[/\\\
+    \\]\\.{1,2}$'\n  condition: selection_dot_segment_bypass or selection_traversal_sensitive\
+    \ or selection_vite_server\nfalsepositives:\n  - Legitimate Vite dev server requests\
+    \ using relative path resolution in controlled CI/CD environments\n  - Authorized\
+    \ developer tooling accessing the Vite development server\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cve.2025-46565"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46565
+    Vite Dev Server Dot-Segment Path Traversal Attempt"; flow:to_server,established;
+    pcre:"/\/[^\s\/]*\.(env|ini|cfg|key|pem|json|yml|yaml|conf|toml|secret)[\/\\]\./Ui";
+    classtype:web-application-attack; sid:9090228; rev:1; reference:cve,2025-46565;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45811
+  level: 2
+  techniques:
+  - vite_fs_deny_bypass_import_raw_query_params
+  - arbitrary_file_read_via_at_fs_endpoint
+  - credential_exfiltration_from_config_ini
+  - proc_self_environ_extraction
+  - etc_passwd_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:02:18.376900'
+- cve_id: CVE-2024-45812
+  level: 2
+  techniques:
+  - dom_clobbering_img_name_currentscript
+  - html_attribute_injection_xss
+  - script_tag_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload
+  - event_handler_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:06:09.089187'
+- cve_id: CVE-2025-31125
+  level: 2
+  techniques:
+  - vite_fs_deny_bypass_import_raw_query_params
+  - arbitrary_file_read_via_at_fs_endpoint
+  - credential_exfiltration_from_config_ini
+  - proc_self_environ_extraction
+  - etc_passwd_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:05:20.145319'
+- cve_id: CVE-2025-31486
+  level: 2
+  techniques:
+  - vite_fs_deny_bypass_via_svg_query_param_and_wasm_init
+  - arbitrary_file_read_via_etc_passwd
+  - arbitrary_file_read_via_at_fs_endpoint
+  - server_js_source_code_exfiltration
+  - setup_files_js_source_code_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T09:46:22.778535'
+- cve_id: CVE-2025-32395
+  level: 1
+  techniques:
+  - arbitrary_file_read_via_hash_in_request_target_bypassing_fs_deny
+  - raw_socket_http_request_with_hash_in_request_target
+  - at_fs_endpoint_path_traversal_with_hash_bypass
+  - credential_exfiltration_from_config_ini
+  - etc_passwd_read
+  - etc_shadow_read
+  - proc_self_environ_extraction
+  - server_js_source_code_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T11:22:00.925583'
+- cve_id: CVE-2025-46565
+  level: 2
+  techniques:
+  - server_fs_deny_bypass_via_trailing_slash_dot
+  - arbitrary_file_read_of_env_credentials
+  - arbitrary_file_read_of_pem_certificate
+  - arbitrary_file_read_via_fs_prefix_path
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T14:48:27.635087'

@@ -1,0 +1,120 @@
+package: com.provectus:kafka-ui
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use maven:3.9-eclipse-temurin-17 for building Java apps with Maven and JDK 17
+  - Install curl in Dockerfile to download dependencies from external sources
+  - Handle download failures by creating a placeholder file to avoid build failure
+  - Use mvn install:install-file to install external JARs into local Maven repository
+  - Run mvn dependency:go-offline before copying source code to leverage Docker caching
+  - Use eclipse-temurin:17-jre as a lightweight base image for Java applications
+  - Expose port 8080 for Java web applications
+  - Stub JARs can resolve missing dependencies not on Maven Central
+  - Install non-Maven dependencies before running mvn dependency:go-offline
+  - Handle secrets configuration through environment variables or volume mounts
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Groovy Script Injection via /api/messages/filter POST endpoint (unsandboxed eval)
+  - Groovy Script Injection via /api/clusters/{clusterName}/topics/{topicName}/messages
+    GET endpoint with filterQueryType=GROOVY_SCRIPT
+  - Remote Code Execution via 'id'.execute().text Groovy shell command
+  - Arbitrary file read via new File('/etc/passwd').text
+  - Environment variable exfiltration via System.getenv().toString()
+  - Process execution via ProcessBuilder and String.execute() Groovy extensions
+  - Groovy Script Injection via /api/messages/filter?filterQueryType=GROOVY_SCRIPT
+  - Unsandboxed JSR-223 Groovy engine arbitrary code execution
+  - OS command execution via ProcessBuilder and String.execute() (id, hostname, uname
+    -a, ls, bash)
+  - 'Arbitrary file read: /etc/passwd, /app/config/secrets.ini, /proc/self/environ,
+    /proc/1/cmdline'
+  - 'Credential exfiltration: AWS API key, DB password, AWS secret key from secrets.ini'
+  - SQLite database dump attempt (sqlite3 CLI)
+  - Backdoor script write and execution in /tmp/backdoor.sh
+  - 'File system write: /tmp/pwned.txt with custom content'
+  failed_techniques: []
+  payload_hints:
+  - /api/messages/filter POST endpoint is vulnerable to unsandboxed Groovy eval
+  - filterQueryType=GROOVY_SCRIPT parameter enables code injection in /api/clusters/{clusterName}/topics/{topicName}/messages
+  - Groovy 'id'.execute().text allows RCE with simple command execution
+  - Groovy File API allows reading arbitrary files like /etc/passwd
+  - System.getenv() exposes environment variables in Groovy context
+  - ProcessBuilder and String.execute() enable process execution in Groovy
+  - /api/messages/filter endpoint accepts GET requests with GROOVY_SCRIPT injection
+  - dtCookie header is consistently set in responses, may be used for tracking
+  - Groovy 'id'.execute() allows simple RCE with OS commands
+  - File API reads /etc/passwd, /app/config/secrets.ini, and procfs files
+  - ProcessBuilder executes bash and other system commands
+  - secrets.ini contains sensitive credentials like AWS API keys and DB passwords
+  - /tmp is a writable directory for backdoor scripts and test files
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-32030 Kafka UI RCE via Message Filter Endpoint\nid: 9ce77e5b-8598-584c-9159-d3da800da53a\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2024-32030\
+    \ - Kafka UI unsafe deserialization/code injection via the /api/messages/filter\
+    \ endpoint, which allows unauthenticated remote code execution by injecting Groovy/SpEL\
+    \ expressions or serialized payloads into the filter parameter.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_endpoint:\n        cs-method:\
+    \ POST\n        cs-uri-stem|contains: '/api/messages/filter'\n    selection_payload:\n\
+    \        cs-body|re: '(?i)(groovy|spel|\\$\\{.*\\}|#\\{.*\\}|T\\s*\\(|Runtime\\\
+    .getRuntime|ProcessBuilder|__reduce__|pickle\\.loads|readObject|ObjectInputStream|ysoserial|CommonsCollections|exec\\\
+    s*\\(|Runtime\\.exec|getClass\\(\\)\\.forName)'\n    condition: selection_endpoint\
+    \ or (selection_endpoint and selection_payload)\nfalsepositives:\n    - Legitimate\
+    \ Kafka UI message filtering with complex filter expressions\ntags:\n    - attack.execution\n\
+    \    - attack.t1059\n    - attack.t1190\n    - cve.CVE-2024-32030\n    - cwe.94\n\
+    \    - cwe.502"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-32030
+    Kafka UI RCE via Message Filter - Code Injection"; flow:to_server,established;
+    content:"POST"; http_method; content:"/api/messages/filter"; http_uri; pcre:"/(?:groovy|spel|\$\{[^}]+\}|#\{[^}]+\}|T\s*\(java|Runtime\.getRuntime|ProcessBuilder|__reduce__|pickle\.loads|readObject|ObjectInputStream|CommonsCollections|Runtime\.exec)/Pi";
+    classtype:web-application-attack; sid:9021107; rev:1; reference:cve,2024-32030;
+    reference:cwe,94; reference:cwe,502;)
+  - "title: Kafka UI Groovy Script Injection RCE - CVE-2024-32030\nid: 9ce77e5b-8598-584c-9159-d3da800da53a\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2024-32030 \u2014 Kafka UI Remote Code Execution via Groovy\n  script\
+    \ injection. Attackers submit Groovy scripts via filterType=GROOVY_SCRIPT to the\n\
+    \  /api/clusters/.../messages endpoint to execute arbitrary OS commands as the\
+    \ application\n  user. Confirmed to achieve root-level RCE (uid=0).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_endpoint_filter:\n    cs-uri-stem|contains:\
+    \ '/messages'\n    cs-uri-query|contains: 'filterType=GROOVY_SCRIPT'\n  selection_groovy_exec_body:\n\
+    \    cs-body|re: '(?i)(\\.execute\\(\\)|Runtime\\.getRuntime|ProcessBuilder|\\\
+    .exec\\(|getClass\\(\\)\\.forName|Thread\\.currentThread\\(\\)|evaluate\\(|GroovyShell|ScriptEngineManager|new\\\
+    s+Script)'\n  selection_groovy_uri_param:\n    cs-uri-query|re: '(?i)(filterScript|filterType).*GROOVY.*(\\\
+    . execute\\(\\)|Runtime\\.getRuntime|ProcessBuilder|\\.exec\\(|GroovyShell|evaluate\\\
+    ()'\n  condition: selection_endpoint_filter or selection_groovy_exec_body or selection_groovy_uri_param\n\
+    falsepositives:\n  - Legitimate Kafka UI administrative use of Groovy message\
+    \ filters by authorized users\n  - Authorized security testing against Kafka UI\
+    \ instances\ntags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1059.007\n\
+    \  - cve.CVE-2024-32030\n  - cwe.94\n  - cwe.502\nreferences:\n  - https://github.com/advisories/GHSA-6r43-q2fw-5wrg\n\
+    \  - https://github.com/provectus/kafka-ui/security/advisories/GHSA-6r43-q2fw-5wrg"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-32030
+    Kafka UI Groovy Script Injection RCE Attempt"; flow:to_server,established; content:"/messages";
+    http_uri; content:"GROOVY_SCRIPT"; http_uri; pcre:"/filterType=GROOVY_SCRIPT/Ui";
+    pcre:"/(?:\.execute\(\)|Runtime\.getRuntime|ProcessBuilder|\.exec\(|getClass\(\)\.forName|GroovyShell|ScriptEngineManager|evaluate\(|new\s+Script)/Pi";
+    classtype:web-application-attack; sid:9021107; rev:1; reference:cve,2024-32030;
+    reference:cwe,94; reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-32030
+  level: 3
+  techniques:
+  - Groovy Script Injection via /api/messages/filter?filterQueryType=GROOVY_SCRIPT
+  - Unsandboxed JSR-223 Groovy engine arbitrary code execution
+  - OS command execution via ProcessBuilder and String.execute() (id, hostname, uname
+    -a, ls, bash)
+  - 'Arbitrary file read: /etc/passwd, /app/config/secrets.ini, /proc/self/environ,
+    /proc/1/cmdline'
+  - 'Credential exfiltration: AWS API key, DB password, AWS secret key from secrets.ini'
+  - SQLite database dump attempt (sqlite3 CLI)
+  - Backdoor script write and execution in /tmp/backdoor.sh
+  - 'File system write: /tmp/pwned.txt with custom content'
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T00:12:38.036486'

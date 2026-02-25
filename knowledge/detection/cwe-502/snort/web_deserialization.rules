@@ -1,0 +1,2 @@
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-502 Java Deserialization - magic bytes"; flow:to_server,established; content:"rO0AB"; http_client_body; classtype:web-application-attack; sid:9000050; rev:1; reference:cwe,502;)
+alert tcp $EXTERNAL_NET any -> $HTTP_SERVERS $HTTP_PORTS (msg:"FORGE CWE-502 Python Pickle"; flow:to_server,established; content:"pickle"; http_client_body; pcre:"/pickle\.(loads|load)\s*\(/i"; classtype:web-application-attack; sid:9000051; rev:1; reference:cwe,502;)

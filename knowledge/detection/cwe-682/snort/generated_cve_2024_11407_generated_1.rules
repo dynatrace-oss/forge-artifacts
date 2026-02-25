@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-11407-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-11407 gRPC Zero-Copy Data Corruption Attempt"; flow:to_server,established; content:"POST"; http_method; content:"application/json"; http_header; pcre:"/\"use_zerocopy\"\s*:\s*true/Pi"; pcre:"/\"byte_offset\"\s*:\s*\d+/Pi"; classtype:web-application-attack; sid:9005573; rev:1;)

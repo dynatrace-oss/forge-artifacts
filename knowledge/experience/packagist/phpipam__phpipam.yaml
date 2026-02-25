@@ -1,0 +1,378 @@
+package: phpipam/phpipam
+ecosystem: packagist
+cve_count: 8
+build:
+  working_base_image: php:8.1-cli
+  working_deps:
+  - php
+  - phpipam/phpipam
+  env_requirements: []
+  dockerfile_notes:
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf interactive prompts
+  - Use --no-install-recommends with apt-get install to minimize dependencies
+  - phpipam requires PHP 8.1 or compatible
+  - sqlite3 is a required dependency for phpipam
+  - phpipam requires a secrets.ini file for configuration
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - brute_force_credential_attack_via_x_forwarded_for_ip_rotation
+  - lockout_bypass_confirmation_via_x_forwarded_for_rotation
+  - credential_exfiltration_via_successful_brute_force_authentication
+  - stored_xss_via_nat_destination_address_field
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - data_exfiltration_via_users_endpoint
+  - html_attribute_value_breakout
+  - script_tag_injection
+  - file_read_credential_exfiltration
+  - Cookie attribute inspection via HTTP response headers
+  - Session token extraction from login endpoint
+  - Session cookie replay attack via /check-cookies endpoint
+  - Demonstration of missing Secure flag on phpipam, phpipamredirect, and table-page-size
+    cookies
+  - SSLstrip/HTTP downgrade attack simulation showing cookies transmittable over plaintext
+    HTTP
+  - stored_xss_via_device_type_name_field
+  - svg_onload_injection
+  - reflected_xss_via_search_term_parameter
+  - reflected_xss_via_recipients_parameter
+  - stored_xss_via_circuit_options_field
+  failed_techniques: []
+  payload_hints:
+  - SSLstrip/HTTP downgrade attack allows cookie theft
+  - Device type name field is vulnerable to stored XSS
+  - Script tag injection works in certain fields
+  - Img onerror event handler injection successful
+  - SVG onload injection is effective
+  - Cookie exfiltration via fetch API is possible
+  - phpipam cookies lack Secure flag, vulnerable to theft
+  - reflected XSS via search term parameter
+  - img_onerror_event injects XSS handlers
+  - svg_onload_injection is effective
+  - script tag injection works in certain fields
+  - reflected XSS via recipients parameter
+  - phpipam cookies lack Secure flag
+  - circuit options field is vulnerable to stored XSS
+  - fetch API can be used for cookie exfiltration
+  - users endpoint allows data exfiltration
+  - HTML attribute value breakout possible in certain fields
+  - img tag onerror event handler injects XSS payloads
+  - svg onload event injects XSS payloads
+  - script tag injection works in multiple fields
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-0787 phpIPAM Brute Force via X-Forwarded-For Header Bypass\n\
+    id: e74f116c-5859-5aa0-b9d8-08c122a292eb\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects brute-force authentication attempts against phpIPAM\
+    \ that bypass IP-based\n  lockout by spoofing the X-Forwarded-For header (CVE-2024-0787,\
+    \ CWE-307).\n  Attackers rotate the X-Forwarded-For value with each request to\
+    \ circumvent\n  account lockout controls, enabling unlimited credential guessing\
+    \ against /login.\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method: POST\n  selection_auth_path:\n    cs-uri|re: '(?i)\\/login(\\\
+    .php)?(\\?.*)?$'\n  selection_xff_present:\n    cs-headers|re: '(?i)x-forwarded-for\\\
+    s*:\\s*\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}'\n  selection_cred_body:\n  \
+    \  cs-body|re: '(?i)\"(username|user|login)\"\\s*:\\s*\"[^\"]{1,64}\"\\s*,\\s*\"\
+    (password|pass|passwd)\"\\s*:\\s*\"[^\"]{1,128}\"'\n  condition: selection_method\
+    \ and selection_auth_path and selection_xff_present and selection_cred_body\n\
+    falsepositives:\n  - Legitimate users behind load balancers or reverse proxies\
+    \ that set X-Forwarded-For\n  - Automated integration tests against staging environments\n\
+    tags:\n  - attack.credential_access\n  - attack.t1110\n  - attack.t1110.001\n\
+    \  - cve.2024-0787\n  - cwe.307"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-0787 phpIPAM
+    Brute Force via X-Forwarded-For Bypass - CWE-307"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/login(\.php)?(\?[^\s]*)?$/Ui"; http_uri;
+    content:"X-Forwarded-For"; http_header; pcre:"/\"(username|user|login)\"\s*:\s*\"[^\"]{1,64}\"\s*,\s*\"(password|pass|passwd)\"\s*:\s*\"[^\"]{1,128}\"/Pi";
+    http_client_body; threshold:type threshold, track by_dst, count 5, seconds 60;
+    classtype:attempted-user; sid:9076658; rev:1;)
+  - "title: CVE-2024-10725 Stored XSS via HTML Attribute Breakout in Network Rule\
+    \ Form (CWE-79)\nid: 4a5b5e0b-f359-514c-b666-8934891b5c7d\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-10725, a stored\
+    \ Cross-Site Scripting vulnerability\n  in a PHP network/NAT rule management application\
+    \ (x-powered-by: PHP/8.1). Attackers\n  POST network rule form fields (dst, src,\
+    \ name, description) containing HTML attribute\n  breakout sequences \u2014 a\
+    \ double-quote followed by an event handler attribute \u2014 that\n  are stored\
+    \ unsanitised and later rendered inside HTML attribute values, enabling\n  arbitrary\
+    \ JavaScript execution including cookie exfiltration. Covers raw and\n  URL-encoded\
+    \ variants.\nlogsource:\n  category: webserver\ndetection:\n  selection_dst_attr_breakout_event:\n\
+    \    cs-body|re: '(?i)(^|&)dst=[^&]*(%22|\")[^&]*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_dst_attr_breakout_encoded:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(%22|%27)[^&]*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(%3D|=))'\n\
+    \  selection_dst_script_tag:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(%3C|<)\\s*script[\\\
+    s>]'\n  selection_dst_javascript_uri:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_dst_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)dst=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_network_form_attr_breakout:\n\
+    \    cs-body|re: '(?i)(^|&)(src|dst|name|description)=[^&]*(%22|\")[^&]*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n    cs-body|contains:\n      - 'type=destination'\n      - 'type=source'\n\
+    \      - 'type=nat'\n  condition: >\n    selection_dst_attr_breakout_event or\n\
+    \    selection_dst_attr_breakout_encoded or\n    selection_dst_script_tag or\n\
+    \    selection_dst_javascript_uri or\n    selection_dst_cookie_exfil or\n    selection_network_form_attr_breakout\n\
+    falsepositives:\n  - Legitimate network rule management tools submitting IP/CIDR\
+    \ values with special characters\n  - Security scanners performing XSS probing\
+    \ against firewall or NAT rule endpoints\ntags:\n  - attack.initial_access\n \
+    \ - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-10725"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10725
+    Stored XSS via HTML Attribute Breakout in Network Rule Form (CWE-79)"; flow:to_server,established;
+    content:"dst="; http_client_body; nocase; pcre:"/(?:^|&)dst=[^&]*(?:%22|\x22)[^&]*on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(?:\s*=|%3D)/Pi";
+    classtype:web-application-attack; sid:9021595; rev:1; reference:cve,2024-10725;
+    reference:cwe,79;)
+  - "title: CVE-2024-10723 Stored XSS via HTML Attribute Breakout in Network Rule\
+    \ Form (CWE-79)\nid: e23ca664-12e3-5ce2-94b2-65a645b356a7\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-10723, a stored\
+    \ Cross-Site Scripting vulnerability\n  in a PHP/8.1 network/NAT rule management\
+    \ application. Attackers POST network rule\n  form fields (dst, src, name, description)\
+    \ containing HTML attribute breakout sequences\n  \u2014 a double-quote followed\
+    \ by an event handler attribute \u2014 that are stored unsanitised\n  and later\
+    \ rendered inside HTML attribute values, enabling arbitrary JavaScript execution\n\
+    \  including cookie exfiltration. Covers raw and URL-encoded variants.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_dst_attr_breakout_event:\n   \
+    \ cs-body|re: '(?i)(^|&)dst=[^&]*(%22|\")[^&]*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_dst_attr_breakout_encoded:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(%22|%27)[^&]*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(%3D|=))'\n\
+    \  selection_dst_script_tag:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(%3C|<)\\s*script[\\\
+    s>]'\n  selection_dst_javascript_uri:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_dst_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)dst=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_network_form_attr_breakout:\n\
+    \    cs-body|re: '(?i)(^|&)(src|dst|name|description)=[^&]*(%22|\")[^&]*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n    cs-body|contains:\n      - 'type=destination'\n      - 'type=source'\n\
+    \      - 'type=nat'\n  condition: >\n    selection_dst_attr_breakout_event or\
+    \ selection_dst_attr_breakout_encoded or\n    selection_dst_script_tag or selection_dst_javascript_uri\
+    \ or\n    selection_dst_cookie_exfil or selection_network_form_attr_breakout\n\
+    falsepositives:\n  - Legitimate network rule management tools submitting IP/CIDR\
+    \ values with special characters\n  - Security scanners performing XSS probing\
+    \ against firewall or NAT rule endpoints\ntags:\n  - attack.initial_access\n \
+    \ - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-10723"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10723
+    Stored XSS via HTML Attribute Breakout in Network Rule Form (CWE-79)"; flow:to_server,established;
+    content:"dst="; http_client_body; nocase; pcre:"/(?:^|&)dst=[^&]*(?:%22|\x22)[^&]*on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)(?:\s*=|%3D)/Pi";
+    classtype:web-application-attack; sid:9046942; rev:1; reference:cve,2024-10723;
+    reference:cwe,79;)
+  - "title: CVE-2024-10724 Stored XSS via Network Rule Form Field (CWE-79)\nid: 20b058bd-a71d-5b87-bd59-ce922f52b471\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-10724,\
+    \ a stored Cross-Site Scripting vulnerability\n  in a PHP/8.1 NAT/network rule\
+    \ management application. Attackers POST network rule\n  form fields (dst, src,\
+    \ name, description) containing HTML tags with event handler\n  attributes (onerror,\
+    \ onload, etc.) or script tags that are stored unsanitised and\n  later rendered\
+    \ in HTML responses, enabling arbitrary JavaScript execution including\n  cookie\
+    \ exfiltration. Covers raw and URL-encoded variants.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_dst_event_handler:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*\\\
+    s*(on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%20on(error|load|click|focus|mouseover)%3D)'\n  selection_dst_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)dst=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_dst_javascript_uri:\n\
+    \    cs-body|re: '(?i)(^|&)dst=[^&]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_dst_cookie_exfil:\n    cs-body|re: '(?i)(^|&)dst=[^&]*(document\\\
+    .cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\\
+    s*\\()'\n  selection_network_form_fields:\n    cs-body|re: '(?i)(^|&)(src|name|description)=[^&]*(%3C|<)(img|svg|body|input|iframe|script)[^&]*\\\
+    s*on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n    cs-body|contains:\n      - 'type=destination'\n      - 'type=source'\n\
+    \      - 'type=nat'\n  condition: >\n    selection_dst_event_handler or selection_dst_script_tag\
+    \ or\n    selection_dst_javascript_uri or selection_dst_cookie_exfil or\n    selection_network_form_fields\n\
+    falsepositives:\n  - Legitimate network rule management tools submitting IP/CIDR\
+    \ values with special characters\n  - Security scanners performing XSS probing\
+    \ against firewall or NAT rule endpoints\ntags:\n  - attack.initial_access\n \
+    \ - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-10724"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10724
+    Stored XSS via Network Rule Form dst Field (CWE-79)"; flow:to_server,established;
+    content:"dst="; http_client_body; nocase; pcre:"/(?:^|&)dst=[^&]*(?:%3C|<)(?:img|svg|body|input|iframe|video|audio|object|embed|script)[^&]*(?:on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%20on(?:error|load|click|focus|mouseover)%3D|javascript\s*:|javascript%3A)/Pi";
+    classtype:web-application-attack; sid:9042384; rev:1; reference:cve,2024-10724;
+    reference:cwe,79;)
+  - "title: Sensitive Session Cookie Issued Without Secure Flag (CWE-614)\nid: 8ce04e89-7530-52ad-8c39-2e3384a2fb55\n\
+    status: experimental\nlevel: medium\ndescription: >\n  Detects HTTP responses\
+    \ that set a session or authentication cookie without the Secure\n  attribute.\
+    \ This indicates CWE-614 \u2014 the cookie can be transmitted over unencrypted\
+    \ HTTP,\n  enabling interception and session hijacking (CVE-2024-10718).\nlogsource:\n\
+    \    category: webserver\ndetection:\n    set_cookie_response:\n        sc-status|contains:\n\
+    \            - '200'\n            - '302'\n        cs-method: 'POST'\n       \
+    \ cs-uri|contains:\n            - '/login'\n            - '/signin'\n        \
+    \    - '/auth'\n            - '/session'\n    cookie_without_secure:\n       \
+    \ sc-set-cookie|re: '(?i)(session|sess|auth|token|sid|PHPSESSID|JSESSIONID|ASP\\\
+    .NET_SessionId)[^;]*(?!.*;\\s*Secure)'\n    condition: set_cookie_response and\
+    \ cookie_without_secure\nfalsepositives:\n    - Internal development or staging\
+    \ environments intentionally using HTTP\n    - Load balancer health-check endpoints\
+    \ that set non-sensitive cookies\ntags:\n    - attack.credential_access\n    -\
+    \ attack.t1539\n    - cwe.614\n    - cve.2024-10718"
+  - alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CWE-614 CVE-2024-10718
+    Session Cookie Missing Secure Flag"; flow:to_client,established; content:"Set-Cookie:";
+    http_header; pcre:"/Set-Cookie\s*:\s*(?:PHPSESSID|session|sess|auth|token|sid|JSESSIONID)[^;\r\n]*(?:\r\n|;(?!\s*Secure))/Hi";
+    classtype:web-application-attack; sid:9064705; rev:1;)
+  - "title: CVE-2024-10720 Stored XSS via tname/tdescription Parameters in PHP Application\n\
+    id: e66468ef-d6e1-59bb-9a35-280ded034123\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-10720, a stored Cross-Site\
+    \ Scripting vulnerability\n  in a PHP/8.1 application. Attackers POST unsanitised\
+    \ HTML/JavaScript payloads into\n  the 'tname' and/or 'tdescription' form parameters.\
+    \ Script tags, HTML event handlers\n  (onerror, onload, etc.), and javascript:\
+    \ URIs are stored and later rendered unescaped\n  in HTML responses, enabling\
+    \ cookie exfiltration and arbitrary JavaScript execution.\n  Covers raw and URL-encoded\
+    \ variants.\nlogsource:\n  category: webserver\ndetection:\n  selection_tname_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)tname=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_tname_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)tname=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_tname_javascript_uri:\n    cs-body|re: '(?i)(^|&)tname=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_tname_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)tname=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_tdescription_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)tdescription=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_tdescription_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)tdescription=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_tdescription_javascript_uri:\n    cs-body|re: '(?i)(^|&)tdescription=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_tdescription_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)tdescription=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_tdescription_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)tdescription=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n\
+    \  condition: >\n    selection_tname_script_tag or selection_tname_event_handler\
+    \ or\n    selection_tname_javascript_uri or selection_tname_cookie_exfil or\n\
+    \    selection_tdescription_script_tag or selection_tdescription_event_handler\
+    \ or\n    selection_tdescription_javascript_uri or selection_tdescription_cookie_exfil\
+    \ or\n    selection_tdescription_encoded_xss\nfalsepositives:\n  - Legitimate\
+    \ HTML content submitted via rich-text or code editors in name/description fields\n\
+    \  - Security scanners performing XSS probing against PHP application endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cve.2024-10720"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10720
+    Stored XSS via tname or tdescription Parameter in PHP App (CWE-79)"; flow:to_server,established;
+    pcre:"/(?:^|&)(?:tname|tdescription)=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)(?:tname|tdescription)=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    http_client_body; classtype:web-application-attack; sid:9041202; rev:1; reference:cve,2024-10720;
+    reference:cwe,79;)
+  - "title: CVE-2024-10727 Stored XSS via recipients/subject/content Parameters in\
+    \ PHP Messaging Application\nid: ce3291c8-4b20-5904-9f7a-2b94e01ba85b\nstatus:\
+    \ experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-10727,\
+    \ a stored Cross-Site Scripting vulnerability\n  in a PHP/8.1 messaging or notification\
+    \ application. Attackers POST unsanitised\n  HTML/JavaScript payloads into the\
+    \ 'recipients', 'subject', or 'content' form\n  parameters. Script tags, HTML\
+    \ event handlers (onerror, onload, etc.), and\n  javascript: URIs are stored and\
+    \ later rendered unescaped in HTML responses,\n  enabling cookie exfiltration\
+    \ and arbitrary JavaScript execution. Covers raw\n  and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_recipients_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)recipients=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_recipients_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)recipients=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_recipients_javascript_uri:\n    cs-body|re: '(?i)(^|&)recipients=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_recipients_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)recipients=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_subject_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)subject=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_subject_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)subject=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_subject_javascript_uri:\n    cs-body|re: '(?i)(^|&)subject=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_subject_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)subject=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_content_script_tag:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_content_event_handler:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_content_javascript_uri:\n    cs-body|re: '(?i)(^|&)content=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_content_cookie_exfil:\n\
+    \    cs-body|re: '(?i)(^|&)content=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_recipients_encoded_xss:\n\
+    \    cs-body|re: '(?i)(^|&)recipients=[^&]*(%3Cscript|%3C[^%]*%20on\\w+%3D)'\n\
+    \  condition: >\n    selection_recipients_script_tag or selection_recipients_event_handler\
+    \ or\n    selection_recipients_javascript_uri or selection_recipients_cookie_exfil\
+    \ or\n    selection_subject_script_tag or selection_subject_event_handler or\n\
+    \    selection_subject_javascript_uri or selection_subject_cookie_exfil or\n \
+    \   selection_content_script_tag or selection_content_event_handler or\n    selection_content_javascript_uri\
+    \ or selection_content_cookie_exfil or\n    selection_recipients_encoded_xss\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in messaging fields\n  - Security scanners performing XSS probing against PHP\
+    \ messaging endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  -\
+    \ attack.t1059.007\n  - cwe.79\n  - cve.2024-10727"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-10727
+    Stored XSS via recipients/subject/content Parameter in PHP Messaging App (CWE-79)";
+    flow:to_server,established; content:"recipients="; http_client_body; nocase; pcre:"/(?:^|&)(?:recipients|subject|content)=[^&]*(?:%3C|<)(?:script[\s>]|(?:img|svg|body|input|iframe|video|audio|object|embed)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|(?:^|&)(?:recipients|subject|content)=[^&]*(?:javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Pi";
+    http_client_body; classtype:web-application-attack; sid:9034988; rev:1; reference:cve,2024-10727;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-0787
+  level: 2
+  techniques:
+  - brute_force_credential_attack_via_x_forwarded_for_ip_rotation
+  - lockout_bypass_confirmation_via_x_forwarded_for_rotation
+  - credential_exfiltration_via_successful_brute_force_authentication
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T07:31:04.339426'
+- cve_id: CVE-2024-10725
+  level: 2
+  techniques:
+  - stored_xss_via_nat_destination_address_field
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - data_exfiltration_via_users_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T04:28:06.540972'
+- cve_id: CVE-2024-10723
+  level: 2
+  techniques:
+  - stored_xss_via_nat_destination_address_field
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  - html_attribute_value_breakout
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T04:39:05.075075'
+- cve_id: CVE-2024-10724
+  level: 2
+  techniques:
+  - stored_xss_via_nat_destination_address_field
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - cookie_exfiltration_payload_via_fetch
+  - data_exfiltration_via_users_endpoint
+  - file_read_credential_exfiltration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T04:48:50.788534'
+- cve_id: CVE-2024-10718
+  level: 2
+  techniques:
+  - Cookie attribute inspection via HTTP response headers
+  - Session token extraction from login endpoint
+  - Session cookie replay attack via /check-cookies endpoint
+  - Demonstration of missing Secure flag on phpipam, phpipamredirect, and table-page-size
+    cookies
+  - SSLstrip/HTTP downgrade attack simulation showing cookies transmittable over plaintext
+    HTTP
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T05:38:17.608485'
+- cve_id: CVE-2024-10720
+  level: 2
+  techniques:
+  - stored_xss_via_device_type_name_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T05:58:41.046570'
+- cve_id: CVE-2024-10727
+  level: 2
+  techniques:
+  - reflected_xss_via_search_term_parameter
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - cookie_exfiltration_payload_via_fetch
+  - reflected_xss_via_recipients_parameter
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T06:39:22.388514'
+- cve_id: CVE-2024-10721
+  level: 2
+  techniques:
+  - stored_xss_via_circuit_options_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - svg_onload_injection
+  - html_attribute_value_breakout
+  - cookie_exfiltration_payload_via_fetch
+  - data_exfiltration_via_users_endpoint
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T06:56:55.888860'

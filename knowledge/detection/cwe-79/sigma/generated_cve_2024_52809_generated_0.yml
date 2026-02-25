@@ -1,0 +1,43 @@
+title: CVE-2024-52809 XSS via Prototype Pollution staticValue Field (CWE-79)
+id: 541fdd2c-f4bb-519e-b78a-e954b14d41ae
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-52809, a Cross-Site Scripting vulnerability
+  in an Express.js application where attackers submit a JSON POST body containing
+  a "pollute" flag and a "staticValue" field with unsanitised HTML/JavaScript payloads.
+  The staticValue field accepts HTML event handlers (onerror, onload, etc.), script
+  tags, or javascript: URIs that are stored or reflected without encoding, enabling
+  cookie exfiltration and arbitrary JavaScript execution in victim browsers.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_pollute_event_handler:
+    cs-body|re: (?i)"pollute"\s*:\s*true[^}]*"staticValue"\s*:\s*"[^"]*(<[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_pollute_script_tag:
+    cs-body|re: (?i)"pollute"\s*:\s*true[^}]*"staticValue"\s*:\s*"[^"]*(%3C|<)\s*script[\s>]
+  selection_pollute_javascript_uri:
+    cs-body|re: '(?i)"pollute"\s*:\s*true[^}]*"staticValue"\s*:\s*"[^"]*javascript\s*:'
+  selection_staticvalue_event_handler:
+    cs-body|re: (?i)"staticValue"\s*:\s*"[^"]*(<(img|svg|body|iframe|input|video|audio|object|embed)[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_staticvalue_cookie_exfil:
+    cs-body|re: (?i)"staticValue"\s*:\s*"[^"]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_staticvalue_script:
+    cs-body|re: (?i)"staticValue"\s*:\s*"[^"]*(<script[\s>]|<\/script>|javascript\s*:)
+  condition: 'selection_pollute_event_handler or selection_pollute_script_tag or selection_pollute_javascript_uri
+    or selection_staticvalue_event_handler or selection_staticvalue_cookie_exfil or
+    selection_staticvalue_script
+
+    '
+falsepositives:
+- Legitimate rich-text editors submitting HTML content in staticValue fields
+- Security scanners performing XSS probing against prototype pollution endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-52809
+source: generated
+quality: 1.0

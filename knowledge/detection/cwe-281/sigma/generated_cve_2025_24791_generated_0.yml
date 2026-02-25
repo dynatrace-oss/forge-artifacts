@@ -1,0 +1,28 @@
+title: Snowflake SDK Credential Cache Permission Bypass - CVE-2025-24791
+id: bf82b705-678c-5099-b330-9132739981b9
+status: experimental
+level: high
+description: Detects exploitation of CVE-2025-24791 - Snowflake SDK (snowflake-sdk)
+  incorrect credential cache permission validation (CWE-281). An attacker can bypass
+  file permission checks to read cached Snowflake credentials from the local token/credential
+  cache.
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection_cache_access:
+    CommandLine|re: (\.snowflake|snowflake_token_cache|\.snowsql|snowflake_oauth_token|snowflake_credential)
+  selection_permission_bypass:
+    CommandLine|re: (chmod\s+[0-7]*[2367][0-7]{2}|stat\s+.*\.snowflake|ls\s+-l.*\.snowflake|cat\s+.*token_cache|python.*snowflake.*cache)
+  condition: selection_cache_access or selection_permission_bypass
+falsepositives:
+- Legitimate Snowflake SDK usage and credential management
+- Snowflake CLI normal operations
+tags:
+- attack.credential_access
+- attack.t1552.001
+- attack.t1555
+- cwe.281
+- cve.2025-24791
+source: generated
+quality: 1.0

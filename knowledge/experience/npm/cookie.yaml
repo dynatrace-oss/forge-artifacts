@@ -1,0 +1,72 @@
+package: cookie
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - cookie
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Cookie name injection via CVE-2024-47764 (jshttp/cookie < 0.7.0)
+  - XSS payload injection into Set-Cookie header via malicious cookie name
+  - Session fixation via cookie name injection (attacker-controlled session token
+    in Set-Cookie)
+  - Privilege escalation via admin cookie injection (admin=true; role=superadmin injected)
+  - Path injection to strip/modify security attributes (SameSite=None; Secure=false;
+    HttpOnly=false)
+  - Domain injection to add arbitrary cookie attributes
+  - Verification that injected session tokens are accepted by server-side cookie parser
+  failed_techniques: []
+  payload_hints:
+  - Express server accepts malformed cookie names
+  - X-Powered-By header reveals server tech
+  - Server accepts injected session tokens
+  - Cookie attributes can be stripped/modified via path injection
+  - Arbitrary cookie attributes can be added via domain injection
+detection:
+  effective_rule_patterns:
+  - "title: Cookie Header Injection Attempt - CVE-2024-47764\nid: f41f6259-7236-5105-a20a-0ef68e3806f2\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects HTTP responses containing\
+    \ malformed or injected Set-Cookie headers\n  characteristic of CVE-2024-47764\
+    \ cookie injection exploitation. Attackers\n  supply cookie values containing\
+    \ semicolons and extra directives to inject\n  additional cookie attributes or\
+    \ forge security flags (HttpOnly, Secure,\n  SameSite) in the serialized cookie\
+    \ string.\nlogsource:\n    category: webserver\ndetection:\n    injected_set_cookie:\n\
+    \        sc-set-cookie|re: '(?i)(=.*;\\s*(HttpOnly|Secure|SameSite|Path)\\s*=.*;\\\
+    s*(HttpOnly|Secure|SameSite|Path)|;\\s*[a-zA-Z0-9_\\-]+=.*;\\s*(HttpOnly|Secure|SameSite|Path)\\\
+    s*=)'\n    attacker_controlled_value:\n        sc-set-cookie|re: '(?i)(connect\\\
+    .sid=[^;]+;\\s*Path=/=[^;]+|session=[^;]+;\\s*HttpOnly;\\s*[a-zA-Z0-9_]+=)'\n\
+    \    serialized_cookie_header:\n        cs-headers|contains: 'x-serialized-cookie'\n\
+    \    condition: injected_set_cookie or attacker_controlled_value or serialized_cookie_header\n\
+    falsepositives:\n    - Legitimate applications that set multiple cookie attributes\
+    \ in a single Set-Cookie header\ntags:\n    - attack.initial_access\n    - attack.t1190\n\
+    \    - cwe.74\n    - cve.2024-47764"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-47764
+    Cookie Header Injection - Injected Directives in Set-Cookie"; flow:to_client,established;
+    content:"Set-Cookie|3a 20|"; http_header; pcre:"/Set-Cookie\s*:\s*[^=]+=(?:[^;]*);[^\r\n]*;\s*(?:HttpOnly|Secure|SameSite|Path)\s*=[^\r\n]*;\s*(?:HttpOnly|Secure|SameSite|Path)/Hi";
+    classtype:web-application-attack; sid:9081278; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47764
+  level: 2
+  techniques:
+  - Cookie name injection via CVE-2024-47764 (jshttp/cookie < 0.7.0)
+  - XSS payload injection into Set-Cookie header via malicious cookie name
+  - Session fixation via cookie name injection (attacker-controlled session token
+    in Set-Cookie)
+  - Privilege escalation via admin cookie injection (admin=true; role=superadmin injected)
+  - Path injection to strip/modify security attributes (SameSite=None; Secure=false;
+    HttpOnly=false)
+  - Domain injection to add arbitrary cookie attributes
+  - Verification that injected session tokens are accepted by server-side cookie parser
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T01:08:07.975412'

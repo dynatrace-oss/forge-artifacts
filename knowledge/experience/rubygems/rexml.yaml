@@ -1,0 +1,63 @@
+package: rexml
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - rexml
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - timing_analysis_quadratic_confirmation
+  - xml_entity_expansion_billion_laughs
+  - empty_entity_value_expansion_count_overflow
+  - concurrent_request_worker_exhaustion
+  failed_techniques: []
+  payload_hints:
+  - application/jso content-type allows XML payloads
+  - rexml version detectable via ruby command
+  - baseparser.rb location reveals rexml installation path
+  - concurrent requests can exhaust worker resources
+  - rexml package vulnerable to entity expansion attacks
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-41946 XML Entity Expansion DoS Attempt (Billion Laughs) via REXML\n\
+    id: 9dfd2c01-6bc7-5068-be2a-0f5d84db081a\nstatus: experimental\nlevel: high\n\
+    description: Detects XML Entity Expansion (Billion Laughs) attacks targeting the\
+    \ Ruby REXML library (CVE-2024-41946). Attackers submit POST requests containing\
+    \ deeply nested XML DOCTYPE entity definitions that expand exponentially, exhausting\
+    \ server CPU/memory (CWE-400). The server responds with an entity expansion error\
+    \ or HTTP 500.\nlogsource:\n  category: webserver\ndetection:\n  selection_method:\n\
+    \    cs-method: POST\n  selection_xml_doctype:\n    cs-body|contains: '<!DOCTYPE'\n\
+    \  selection_entity_expansion:\n    cs-body|re: '<!ENTITY\\s+\\w+\\s+\"(&\\w+;){2,}'\n\
+    \  selection_nested_entities:\n    cs-body|re: '<!ENTITY\\s+\\w+\\s+(&\\w+;){3,}'\n\
+    \  condition: selection_method and selection_xml_doctype and (selection_entity_expansion\
+    \ or selection_nested_entities)\nfalsepositives:\n  - Legitimate XML documents\
+    \ with internal entity definitions (rare in API contexts)\n  - XML schema validation\
+    \ test suites\ntags:\n  - attack.impact\n  - attack.t1499\n  - attack.t1499.002\n\
+    \  - cwe.400\n  - cve.2024-41946"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41946 XML
+    Billion Laughs Entity Expansion DoS Attempt"; flow:to_server,established; content:"POST";
+    http_method; content:"<!DOCTYPE"; http_client_body; content:"<!ENTITY"; http_client_body;
+    pcre:"/<!ENTITY\s+\w+\s+\"(?:&\w+;){2,}\"/Pi"; classtype:attempted-dos; sid:9033595;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41946
+  level: 2
+  techniques:
+  - timing_analysis_quadratic_confirmation
+  - xml_entity_expansion_billion_laughs
+  - empty_entity_value_expansion_count_overflow
+  - concurrent_request_worker_exhaustion
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T16:58:00.477614'

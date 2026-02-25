@@ -1,0 +1,55 @@
+package: ICG.AspNetCore.Utilities.CloudStorage
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - GET requests return application/jso content-type
+  - Multiple GET requests yield HTTP 200 responses
+  - Potential for information disclosure via GET requests
+detection:
+  effective_rule_patterns:
+  - "title: Improper Access Control - SAS Token Duration Manipulation (CVE-2024-50353)\n\
+    id: 67e19fc4-1406-52b8-8a4c-ae05233826a6\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2024-50353 in ICG.AspNetCore.Utilities.CloudStorage\
+    \ where an attacker manipulates a duration/expiry query parameter to obtain cloud\
+    \ storage SAS tokens with unauthorized lifetimes. The vulnerability (CWE-284)\
+    \ allows any caller to bypass intended access control on token lifetime by supplying\
+    \ an arbitrarily large requested_duration_minutes value.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_sas_token_request:\n    cs-method: GET\n\
+    \    cs-uri|re: '(?i)/(sas|token|storage|blob|cloud|presigned|signed)[^?]*'\n\
+    \    cs-uri-query|re: '(?i)(duration|duration_minutes|requested_duration|expiry|ttl)\\\
+    s*=\\s*\\d+'\n  selection_large_duration:\n    cs-uri-query|re: '(?i)(duration|duration_minutes|requested_duration|expiry|ttl)\\\
+    s*=\\s*[1-9]\\d{3,}'\n  condition: selection_sas_token_request or selection_large_duration\n\
+    falsepositives:\n  - Legitimate administrative requests for long-lived storage\
+    \ tokens\n  - Authorized CI/CD pipelines generating extended-duration SAS tokens\n\
+    tags:\n  - attack.privilege_escalation\n  - attack.initial_access\n  - attack.t1548\n\
+    \  - cwe.284\n  - cve.2024-50353"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-50353
+    SAS Token Duration Manipulation CWE-284 Improper Access Control"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/(sas|token|storage|blob|cloud|presigned|signed)[^\s?]*/Ui";
+    pcre:"/[?&](duration|duration_minutes|requested_duration|expiry|ttl)=[1-9]\d{3,}/Ui";
+    classtype:web-application-attack; sid:9007846; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-50353
+  level: 1
+  techniques:
+  - sas_url_token_duration_verification
+  - extended_lifetime_token_harvesting
+  - access_control_bypass_via_wrong_expiry
+  - multi_duration_vulnerability_enumeration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T04:48:05.520436'

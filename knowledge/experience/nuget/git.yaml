@@ -1,0 +1,68 @@
+package: git
+ecosystem: nuget
+cve_count: 1
+build:
+  working_base_image: mcr.microsoft.com/dotnet/sdk:8.0
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ANSI escape sequence injection via username field (ESC[2J, ESC[H, ESC[A, ESC[2K)
+    to clear terminal and display fake trusted-host credential prompt
+  - Carriage return (\r) injection to overwrite terminal line with spoofed prompt
+  - BEL character (\x07) injection matching CVE patch test case (t/t0300-credentials.sh)
+  - URL-encoded control character injection in host field decoded verbatim by vulnerable
+    credential_describe() equivalent
+  - Vulnerable vs fixed endpoint comparison demonstrating unsanitized vs percent-encoded
+    output
+  failed_techniques: []
+  payload_hints:
+  - Credential helper endpoint vulnerable to control character injection.
+  - Terminal escape sequences allowed in username field.
+  - Host field not sanitizing URL-encoded control characters.
+  - Credential_describe() equivalent decodes verbatim, enabling injection.
+  - Comparing vulnerable and fixed endpoints shows percent-encoding difference.
+detection:
+  effective_rule_patterns:
+  - "title: ANSI/Control Sequence Injection in Git Credential Prompt (CVE-2024-50349)\n\
+    id: d8c2b6ba-d6f4-53fb-aeec-b7c39643bf81\nstatus: experimental\nlevel: high\n\
+    description: Detects ANSI escape sequences or control characters embedded in HTTP\
+    \ requests targeting Git credential prompt endpoints. Attackers inject terminal\
+    \ control sequences into URL userinfo or username fields to spoof trusted hosts\
+    \ in credential prompts (CVE-2024-50349).\nlogsource:\n    category: webserver\n\
+    detection:\n    selection_ansi_raw:\n        cs-uri|re: '(?i)%1[Bb]\\[|%1[Bb]%5[Bb]|\\\
+    x1b\\[|\\x1b%5[Bb]'\n    selection_control_chars:\n        cs-uri|re: '(?i)%0[0-8aAbBcCdDeEfF]|%1[0-9aAbBcCdDeEfF]'\n\
+    \    selection_body_ansi:\n        cs-body|re: '(?i)\\\\u001[Bb]|\\\\x1[Bb]|\\\
+    x1b\\[2[Kk]|\\x1b\\[[0-9]+[A-Za-z]'\n    selection_body_control:\n        cs-body|re:\
+    \ '[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1a\\x1c-\\x1f]'\n    condition: selection_ansi_raw\
+    \ or selection_control_chars or selection_body_ansi or selection_body_control\n\
+    falsepositives:\n    - Legitimate applications that encode ANSI sequences in API\
+    \ payloads\n    - Debugging endpoints that echo raw terminal data\ntags:\n   \
+    \ - attack.initial_access\n    - attack.credential_access\n    - attack.t1056.001\n\
+    \    - cve.2024-50349\n    - cwe.116\n    - cwe.147\n    - cwe.150"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-50349
+    ANSI Escape Sequence Injection in Git Credential Prompt"; flow:to_server,established;
+    pcre:"/(?:%1[Bb](?:%5[Bb]|\[)|%0[0-8]|%1[0-9a-fA-F])/Ui"; classtype:web-application-attack;
+    sid:9083252; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-50349
+  level: 2
+  techniques:
+  - ANSI escape sequence injection via username field (ESC[2J, ESC[H, ESC[A, ESC[2K)
+    to clear terminal and display fake trusted-host credential prompt
+  - Carriage return (\r) injection to overwrite terminal line with spoofed prompt
+  - BEL character (\x07) injection matching CVE patch test case (t/t0300-credentials.sh)
+  - URL-encoded control character injection in host field decoded verbatim by vulnerable
+    credential_describe() equivalent
+  - Vulnerable vs fixed endpoint comparison demonstrating unsanitized vs percent-encoded
+    output
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:38:01.589891'

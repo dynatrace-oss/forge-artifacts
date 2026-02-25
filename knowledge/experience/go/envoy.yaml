@@ -1,0 +1,61 @@
+package: envoy
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Server header reveals Python Werkzeug/3.1.8, indicating potential framework
+  - HTTP 200, 400, and 500 responses suggest varied error handling
+  - Successful execution of 'id' command via envoy.run() indicates RCE
+  - Envoy package installation verifiable via 'pip show envoy'
+  - Python code execution allows inspection of envoy module with 'help(envoy.run)'
+  - File read operations successful with 'read_file' function
+  - Envoy-related Python files locatable via 'find / -name *.py -path */envoy*'
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-30157 WebSocket Upgrade Exception Crash Attempt\nid: 12ed9cab-99c3-59c3-9ecd-366d3ffa16ca\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-30157\
+    \ (CWE-460 - Improper Cleanup on Thrown Exception)\n  via malformed WebSocket\
+    \ upgrade requests. Attackers send HTTP requests with WebSocket\n  upgrade headers\
+    \ (Upgrade: websocket, Connection: Upgrade) to trigger unhandled exceptions\n\
+    \  and application crashes. Characteristic indicators include the /websocket-upgrade\
+    \ or\n  /crash-demo endpoints combined with WebSocket protocol upgrade headers.\n\
+    logsource:\n    category: webserver\ndetection:\n    websocket_upgrade_headers:\n\
+    \        cs-headers|contains|all:\n            - 'Upgrade: websocket'\n      \
+    \      - 'Connection: Upgrade'\n    websocket_upgrade_path:\n        cs-uri-stem|contains:\n\
+    \            - '/websocket-upgrade'\n            - '/crash-demo'\n    websocket_upgrade_params:\n\
+    \        cs-uri-query|re: '(?i)upstream_code=\\d+'\n    crash_response:\n    \
+    \    sc-status: 500\n        cs-uri-stem|contains:\n            - '/websocket-upgrade'\n\
+    \            - '/crash-demo'\n    condition: (websocket_upgrade_headers and websocket_upgrade_path)\
+    \ or websocket_upgrade_params or crash_response\nfalsepositives:\n    - Legitimate\
+    \ WebSocket upgrade requests to supported endpoints\n    - Load balancer health\
+    \ checks\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - cve.2025-30157\n\
+    \    - cwe.460"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-30157
+    WebSocket Upgrade Exception Crash Attempt"; flow:to_server,established; content:"Upgrade|3a
+    20|websocket"; http_header; nocase; content:"Connection|3a 20|Upgrade"; http_header;
+    nocase; pcre:"/^(GET|POST)\s+\/(websocket-upgrade|crash-demo)/Ui"; classtype:web-application-attack;
+    sid:9027911; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-30157
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  - file_read
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T07:36:03.708857'

@@ -1,0 +1,36 @@
+title: CVE-2024-55953 JDBC Connection String Injection via Datasource Validate Endpoint
+id: 99d388ee-2b2d-5670-9625-1eb63486966c
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2024-55953 \u2014 a JDBC connection string\
+  \ injection vulnerability in a datasource validation endpoint. Attackers supply\
+  \ a crafted JDBC URL containing dangerous parameters (autoDeserialize=true, queryInterceptors\
+  \ pointing to ServerStatusDiffInterceptor) that cause the server to connect to an\
+  \ attacker-controlled MySQL server and trigger Java deserialization of arbitrary\
+  \ objects.\n"
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-uri-stem|contains: /datasource/validate
+  selection_jdbc_injection:
+    cs-body|re: (?i)jdbc:[a-z0-9+\-]+://[^"'&\s]*(?:autoDeserialize\s*=\s*true|queryInterceptors\s*=\s*[^"'&\s]*ServerStatus|allowUrlInLocalInfile\s*=\s*true|autoReconnect\s*=\s*true)
+  selection_jdbc_rogue_host:
+    cs-body|re: (?i)"host"\s*:\s*"[^"]*\.(ngrok|burp|attacker|evil|rogue|pwn|hack)[^"]*"
+  selection_jdbc_suspicious_params:
+    cs-body|re: (?i)jdbc:[a-z0-9+\-]+://[^"'&\s]*(?:characterEncoding|useSSL|requireSSL|verifyServerCertificate)\s*=\s*[^"'&\s]*(?:autoDeserialize|queryInterceptors|allowUrlInLocalInfile)
+  condition: selection_endpoint or (selection_jdbc_injection) or (selection_jdbc_rogue_host
+    and selection_jdbc_suspicious_params)
+falsepositives:
+- Legitimate datasource configuration with unusual but benign JDBC parameters
+- Internal database migration tooling
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.t1059
+- cwe.89
+- cve.2024-55953
+references:
+- https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-55953
+source: generated
+quality: 1.0

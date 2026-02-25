@@ -1,0 +1,32 @@
+package: vyper
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - vyper
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Server uses Werkzeug/3.1.8 Python, potentially vulnerable to framework exploits
+  - GET requests can return HTTP 200 or HTTP 500, indicating potential info disclosure
+  - POST requests accepted and returned HTTP 200, suggesting potential for data manipulation
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-21607
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T17:32:59.485204'

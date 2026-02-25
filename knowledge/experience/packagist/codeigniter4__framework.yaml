@@ -1,0 +1,73 @@
+package: codeigniter4/framework
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - codeigniter4/framework
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CRLF injection in HTTP header value (\r\n passes through CodeIgniter4 Header::setValue()
+    without validation)
+  - CRLF injection in HTTP header name (\r\n passes through Header::__construct()
+    without validation)
+  - LF-only injection (bare \n accepted in header values)
+  - Null byte injection in header name (\x00 accepted)
+  - appendValue() CRLF injection (no validation in appendValue() method)
+  - HTTP response splitting via double CRLF (\r\n\r\n) in header value
+  - Set-Cookie header injection via CRLF to hijack session cookies
+  - Source code verification of unpatched Header.php (no validateName/validateValue
+    methods)
+  failed_techniques: []
+  payload_hints:
+  - 'Accessible endpoint: GET / returns HTTP 200'
+  - Potential for session hijacking via Set-Cookie injection
+  - Lack of input validation in Header.php allows various injections
+  - Successful exploitation at L2 indicates potential for further escalation
+  - Sensitive file access possible via read_file operation
+detection:
+  effective_rule_patterns:
+  - "title: HTTP Header CRLF Injection Attempt - CVE-2025-24013\nid: 2ca703b1-e05f-58da-b154-eecda09fc8ba\n\
+    status: experimental\nlevel: high\ndescription: Detects HTTP Header CRLF injection\
+    \ attempts targeting CodeIgniter4 (CVE-2025-24013, CWE-436). Attackers inject\
+    \ CR (%0d), LF (%0a), or their combinations into header name or value parameters\
+    \ to split HTTP responses and inject arbitrary headers such as Set-Cookie.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    crlf_in_uri:\n        cs-uri-query|re:\
+    \ '(?i)(%0d|%0a|%0d%0a).*[A-Za-z0-9_-]+\\s*:'\n    crlf_header_name:\n       \
+    \ cs-uri-query|re: '(?i)[A-Za-z0-9_-]+(%0d|%0a|%0d%0a)[A-Za-z0-9_-]+'\n    crlf_set_cookie:\n\
+    \        cs-uri-query|re: '(?i)(%0d|%0a|%0d%0a)set-cookie\\s*='\n    crlf_in_body:\n\
+    \        cs-body|re: '(?i)(%0d|%0a|%0d%0a)(set-cookie|location|content-type|x-[a-z0-9_-]+)\\\
+    s*[=:]'\n    condition: crlf_in_uri or crlf_header_name or crlf_set_cookie or\
+    \ crlf_in_body\nfalsepositives:\n    - Legitimate URL-encoded content containing\
+    \ percent-encoded newlines in non-header contexts\n    - Security scanners performing\
+    \ CRLF injection tests\ntags:\n    - attack.initial_access\n    - attack.defense_evasion\n\
+    \    - cve.2025-24013\n    - cwe.436"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24013
+    CodeIgniter4 CRLF Header Injection Attempt"; flow:to_server,established; pcre:"/(?:%0d%0a|%0d|%0a)(?:set-cookie|location|content-type|x-[a-z0-9_-]+)\s*[=:]/Ui";
+    classtype:web-application-attack; sid:9093884; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24013
+  level: 2
+  techniques:
+  - CRLF injection in HTTP header value (\r\n passes through CodeIgniter4 Header::setValue()
+    without validation)
+  - CRLF injection in HTTP header name (\r\n passes through Header::__construct()
+    without validation)
+  - LF-only injection (bare \n accepted in header values)
+  - Null byte injection in header name (\x00 accepted)
+  - appendValue() CRLF injection (no validation in appendValue() method)
+  - HTTP response splitting via double CRLF (\r\n\r\n) in header value
+  - Set-Cookie header injection via CRLF to hijack session cookies
+  - Source code verification of unpatched Header.php (no validateName/validateValue
+    methods)
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:15:39.679056'

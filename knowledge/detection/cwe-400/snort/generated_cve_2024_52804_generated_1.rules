@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52804-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52804 Tornado Cookie Parsing Resource Exhaustion DoS Attempt"; flow:to_server,established; content:"Cookie|3a|"; http_header; pcre:"/Cookie\x3a\s*(?:[^=;\r\n]+=?[^;\r\n]*;\s*){30,}|Cookie\x3a\s*[^\r\n]{2000,}/Hi"; classtype:attempted-dos; reference:cve,2024-52804; sid:9021134; rev:1;)

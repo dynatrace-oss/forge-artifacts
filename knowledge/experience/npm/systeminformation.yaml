@@ -1,0 +1,82 @@
+package: systeminformation
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - systeminformation
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - command_injection_via_ssid_parameter
+  - shell_command_substitution_$(id)
+  - double_quote_escape_injection_via_ieee8021x
+  - arbitrary_file_read_etc_passwd_secrets_ini_etc_shadow
+  - credential_exfiltration_db_password_api_key_aws_key
+  - backdoor_script_write_and_execution_in_tmp
+  - full_rce_as_root
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-56334 systeminformation SSID Command Injection Attempt\nid: 57bfce4e-3f95-5e8e-b788-8e540bcc2481\n\
+    status: experimental\nlevel: critical\ndescription: >\n  Detects exploitation\
+    \ of CVE-2024-56334, a command injection vulnerability in the\n  systeminformation\
+    \ npm package. The 'ssid' parameter passed to WiFi profile lookup\n  functions\
+    \ is not sanitized before shell execution, allowing attackers to inject\n  arbitrary\
+    \ OS commands via $() substitution, backticks, semicolons, or pipe characters\n\
+    \  in JSON POST bodies to Express-based Node.js applications.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_shell_substitution:\n    cs-body|re: '(?i)\"\
+    ssid\"\\s*:\\s*\"[^\"]*(\\.\\$\\([^)]*\\)|`[^`]*`)[^\"]*\"'\n  selection_shell_metachar_ssid:\n\
+    \    cs-body|re: '(?i)\"ssid\"\\s*:\\s*\"[^\"]*[;&|><][^\"]*\"'\n  selection_cmd_keywords_ssid:\n\
+    \    cs-body|re: '(?i)\"ssid\"\\s*:\\s*\"[^\"]*(whoami|id\\b|uname|cat\\s+/|ls\\\
+    s+|wget\\s+|curl\\s+|nc\\s+|bash|/bin/sh|chmod|chown|python|perl|ruby|node\\s+-e)[^\"\
+    ]*\"'\n  condition: selection_shell_substitution or selection_shell_metachar_ssid\
+    \ or selection_cmd_keywords_ssid\nfalsepositives:\n  - Legitimate SSID names containing\
+    \ special characters (rare in production environments)\n  - Security scanners\
+    \ performing authorized penetration tests\ntags:\n  - attack.execution\n  - attack.t1059.004\n\
+    \  - attack.t1190\n  - cve.CVE-2024-56334\n  - cwe.94\nreferences:\n  - https://www.cve.org/CVERecord?id=CVE-2024-56334\n\
+    \n---\n\ntitle: CVE-2024-56334 systeminformation Node.js Shell Spawn from WiFi\
+    \ Lookup\nid: a3f7d821-9c44-4e1b-b902-7f1e3c8d5a92\nstatus: experimental\nlevel:\
+    \ critical\ndescription: >\n  Detects host-level indicators of CVE-2024-56334\
+    \ exploitation: suspicious child\n  process spawning from a Node.js process executing\
+    \ shell commands typical of\n  command injection payloads injected via the systeminformation\
+    \ ssid parameter.\n  Covers reconnaissance commands (whoami, id, uname), file\
+    \ read/write to /tmp,\n  and backdoor script creation patterns.\nlogsource:\n\
+    \  product: linux\n  category: process_creation\ndetection:\n  selection_node_parent:\n\
+    \    ParentImage|contains:\n      - 'node'\n      - 'nodejs'\n  selection_suspicious_cmd:\n\
+    \    CommandLine|re: '(whoami|id\\b|uname\\s+-a|cat\\s+/etc/|cat\\s+/app/|ls\\\
+    s+-la|wget\\s+http|curl\\s+http|nc\\s+-[el]|bash\\s+-[ic]|/bin/sh\\s+-c|chmod\\\
+    s+[0-7]{3,4}|echo\\s+.*>\\s*/tmp/|>\\s*/tmp/[a-z])'\n  condition: selection_node_parent\
+    \ and selection_suspicious_cmd\nfalsepositives:\n  - Legitimate Node.js applications\
+    \ that intentionally spawn shell subprocesses\n  - Authorized system administration\
+    \ scripts running under Node.js\ntags:\n  - attack.execution\n  - attack.t1059.004\n\
+    \  - attack.t1059.007\n  - attack.t1105\n  - cve.CVE-2024-56334\n  - cwe.94\n\
+    references:\n  - https://www.cve.org/CVERecord?id=CVE-2024-56334"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-56334
+    systeminformation SSID Command Injection Attempt"; flow:to_server,established;
+    content:"\"ssid\""; http_client_body; pcre:"/\"ssid\"\s*:\s*\"[^\"]*(\$\x28[^\x29]*\x29|`[^`]*`|[;&|><][^\"]*)[\"][^\"]*\"/Pi";
+    classtype:web-application-attack; sid:9027693; rev:1; reference:cve,2024-56334;
+    reference:cwe,94;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56334
+  level: 3
+  techniques:
+  - command_injection_via_ssid_parameter
+  - shell_command_substitution_$(id)
+  - double_quote_escape_injection_via_ieee8021x
+  - arbitrary_file_read_etc_passwd_secrets_ini_etc_shadow
+  - credential_exfiltration_db_password_api_key_aws_key
+  - backdoor_script_write_and_execution_in_tmp
+  - full_rce_as_root
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T13:38:18.926731'

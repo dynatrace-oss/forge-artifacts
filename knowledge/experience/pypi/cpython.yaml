@@ -1,0 +1,33 @@
+package: cpython
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nbash set to manually installed.\n\
+    0 upgraded, 0 newly installed, 0 to remove and"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n--> Using cache 2d2144e9ae02e1b4e8059d9442166a8a51a3ab9cf157f712bad6895ac50cce"
+  - "MISSING VULNERABLE PACKAGE \u2014 'cpython' is not declared in requirements.txt\
+    \ or pyproject.toml. You MUST add it as a dependency and import/use it in your\
+    \ code. | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-9287
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T03:45:27.296539'

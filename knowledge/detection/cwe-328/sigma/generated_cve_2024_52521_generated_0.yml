@@ -1,0 +1,37 @@
+title: CVE-2024-52521 Nextcloud Background Job MD5 Hash Collision Probe
+id: 99f99bb4-0c73-5e3f-b4cb-11437fb28509
+status: experimental
+level: medium
+description: 'Detects probing or exploitation of CVE-2024-52521, where Nextcloud uses
+  MD5 to hash background job arguments for deduplication. An attacker can submit crafted
+  job arguments that collide under MD5 (CWE-328), suppressing legitimate background
+  jobs. Indicators include enumeration of the jobs queue endpoint and responses exposing
+  argument_hash fields with 32-character (MD5-length) hashes.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_jobs_endpoint:
+    cs-uri-stem|contains:
+    - /cron
+    - /backgroundjob
+    - /jobs
+    cs-method: GET
+  selection_hash_exposure:
+    cs-uri-stem|contains:
+    - /cron
+    - /backgroundjob
+    - /jobs
+    response_body|re: '"argument_hash"\s*:\s*"[0-9a-f]{32}"'
+  condition: selection_jobs_endpoint or selection_hash_exposure
+falsepositives:
+- Legitimate Nextcloud administrators querying background job status
+- Monitoring systems polling the jobs endpoint
+tags:
+- attack.discovery
+- attack.t1526
+- cwe.328
+- cve.2024-52521
+source: generated
+quality: 1.0

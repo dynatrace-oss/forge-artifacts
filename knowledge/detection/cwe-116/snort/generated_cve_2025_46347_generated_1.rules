@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46347-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46347 YesWiki PHP Webshell Write via CSS Preset API"; flow:to_server,established; content:"POST"; http_method; content:"/api/templates/custom-presets/"; http_uri; pcre:"/\/api\/templates\/custom-presets\/[^\/]+\.php/Ui"; pcre:"/(?:<\?php\b|<\?=|\bsystem\s*\x28|\bexec\s*\x28|\bpassthru\s*\x28|\bshell_exec\s*\x28|\beval\s*\x28)/Pi"; classtype:web-application-attack; sid:9071948; rev:1; reference:cve,2025-46347; reference:cwe,116;)

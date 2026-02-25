@@ -1,0 +1,57 @@
+package: github.com/gorilla/schema
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - sparse_slice_memory_exhaustion_oom
+  - large_index_gorilla_schema_decode
+  - concurrent_request_amplification
+  - service_crash_via_oom_kill
+  failed_techniques: []
+  payload_hints:
+  - OOM via sparse slice occurs with 'application/jso' content-type
+  - Repeated timeouts indicate server resource exhaustion
+  - Health check endpoint (/health) responds during exploit
+  - Server process termination observed after OOM
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37298 gorilla/schema Array Index Memory Exhaustion\nid: e86f4e29-59f4-56e0-85c8-3bd9413c2a1a\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-37298\
+    \ in gorilla/schema where an attacker submits a form parameter with an extremely\
+    \ large array index (e.g. Arr.100000000.Val=1) causing the server to allocate\
+    \ a massive slice and exhaust memory (CWE-770). Targets dot-notation array indices\
+    \ exceeding a reasonable bound (5+ digits) in query strings or POST bodies.\n\
+    logsource:\n    category: webserver\ndetection:\n    selection_large_index:\n\
+    \        cs-uri-query|re: '(?i)[A-Za-z_][A-Za-z0-9_]*\\.\\d{5,}\\.'\n    selection_post_body:\n\
+    \        cs-method: 'POST'\n        cs-body|re: '(?i)[A-Za-z_][A-Za-z0-9_]*\\\
+    .\\d{5,}\\.'\n    selection_response_size:\n        sc-bytes|gt: 500000\n    \
+    \    cs-uri-query|re: '(?i)[A-Za-z_][A-Za-z0-9_]*\\.\\d{4,}\\.'\n    condition:\
+    \ selection_large_index or selection_post_body or selection_response_size\nfalsepositives:\n\
+    \    - Legitimate applications using very large numeric keys in dot-notation form\
+    \ fields\n    - Pagination or offset parameters with large numeric values\ntags:\n\
+    \    - attack.impact\n    - attack.t1499.002\n    - cve.2024-37298\n    - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-37298 gorilla/schema
+    Large Array Index Memory Exhaustion Attempt"; flow:to_server,established; pcre:"/[A-Za-z_][A-Za-z0-9_]*\.\d{5,}\.[A-Za-z_]/U";
+    classtype:web-application-attack; reference:cve,2024-37298; sid:9047457; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37298
+  level: 2
+  techniques:
+  - sparse_slice_memory_exhaustion_oom
+  - large_index_gorilla_schema_decode
+  - concurrent_request_amplification
+  - service_crash_via_oom_kill
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T10:52:00.819627'

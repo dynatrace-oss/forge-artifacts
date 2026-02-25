@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-22136-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-22136 Node.js Code Injection via JSON Code Field"; flow:to_server,established; content:"\"code\""; http_client_body; content:"require"; http_client_body; pcre:"/\"code\"\s*:\s*\"[^\"]*(?:require\s*\(\s*['\"](?:child_process|fs|os|net|http|path|crypto)['\"]|execSync\s*\(|spawnSync\s*\(|eval\s*\(|Function\s*\(|process\.binding|__proto__|constructor\s*\[)/Pi"; classtype:web-application-attack; sid:9055189; rev:1; reference:cve,2025-22136; reference:cwe,94;)

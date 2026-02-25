@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-24790-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-24790 CWE-276 Incorrect Default Permissions - Sensitive File Access via HTTP"; flow:to_server,established; pcre:"/\/(secrets\.(ini|cfg|conf|env|yaml|json)|\.env|credentials?|temporary_credential\.json)/Ui"; classtype:web-application-attack; sid:9056345; rev:1;)

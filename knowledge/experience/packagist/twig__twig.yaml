@@ -1,0 +1,199 @@
+package: twig/twig
+ecosystem: packagist
+cve_count: 3
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - twig/twig
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - File System Write Access - Webshell and backdoor deployment
+  - Privilege Escalation - Execution as root user (uid=0)
+  - Confirmed sandbox bypass by executing restricted filters (upper, lower, title,
+    capitalize, striptags, nl2br, etc.) that should have been blocked by the SecurityPolicy
+  - Attempted RCE via PHP function calls (system, shell_exec, passthru) - blocked
+    as Twig doesn't expose raw PHP functions
+  - Attempted file read via source() function - blocked
+  - Attempted _self.env object access for environment traversal - blocked
+  - Confirmed data exfiltration via filter operations that bypass sandbox restrictions
+  - Template pre-loading outside sandbox context via twig->load() before sandboxed
+    include()
+  - Execution of arbitrary Twig expressions bypassing SecurityPolicy restrictions
+  - 'Confirmed bypass with: {{ 7*7 }} = 49, constant(''PHP_OS''), max/min/range functions,
+    apply/upper filters, map/reduce arrow functions, all without SecurityError'
+  - http_probing
+  - exploit_script
+  - file_read
+  - reflected_xss_via_null_coalesce_operator_left_operand
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - svg_onload_base64_xss
+  - dom_takeover_injection
+  - phishing_form_injection
+  failed_techniques: []
+  payload_hints:
+  - Filter operations can bypass sandbox restrictions for data exfiltration
+  - Twig sandbox bypass via pre-loaded template cache poisoning (CVE-2024-45411) is
+    effective.
+  - Use {{ constant('PHP_OS') }} to fingerprint the environment.
+  - '{{ 7*7 }} can be used as a simple test payload for Twig injection.'
+  - Apply/upper filters and map/reduce arrow functions can bypass SecurityPolicy.
+  - Writable template/cache dirs enable persisting malicious templates.
+  - Multiple requests may be needed to seed and trigger cache poisoning.
+  - HTTP 200 with no errors often indicates successful payload execution.
+  - Exploit via GET query parameters without authentication.
+  - Twig injection can be tested with {{ 7*7 }} payload
+  - Use {{ constant('PHP_OS') }} for environment fingerprinting
+  - Exploit via unauthenticated GET requests with template payloads in query parameters
+  - Writable template/cache dirs enable persisting malicious templates for sandbox
+    bypass
+  - Apply/upper filters and map/reduce arrow functions can bypass SecurityPolicy restrictions
+  - HTTP 200 with no errors often indicates successful payload execution
+  - Multiple requests may be needed to seed and trigger cache poisoning reliably
+  - '{{ 7*7 }} can test Twig injection'
+  - '{{ constant(''PHP_OS'') }} fingerprints environment'
+  - Writable template/cache dirs enable persisting malicious templates
+  - Apply/upper filters and map/reduce arrow functions can bypass SecurityPolicy
+detection:
+  effective_rule_patterns:
+  - "title: Twig SSTI Sandbox Bypass Attempt - CVE-2024-45411\nid: 588cf0a1-7ac8-5d1c-84bd-fb609164e06e\n\
+    status: experimental\nlevel: high\ndescription: Detects Twig Server-Side Template\
+    \ Injection (SSTI) sandbox bypass attempts targeting CVE-2024-45411. Attackers\
+    \ inject Twig expressions using _self, attribute(), |reduce, or template_from_string()\
+    \ to escape the sandbox and execute OS commands. Covers both URL-encoded and plaintext\
+    \ variants in URI and POST body.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_uri_twig_delimiters:\n    cs-uri|re: '(?i)(%7B%7B|%7B%25|\\{\\{|\\\
+    {%).*(_self|attribute\\s*\\(|template_from_string\\s*\\(|\\|reduce)'\n  selection_body_self_env:\n\
+    \    cs-body|re: '(?i)_self\\s*[\\.\\|]?\\s*(getEnvironment|env)\\b'\n  selection_body_attribute_exec:\n\
+    \    cs-body|re: '(?i)attribute\\s*\\(\\s*_self\\s*,\\s*[\"\\']?(getEnvironment|env)[\"\
+    \\']?\\s*\\)'\n  selection_body_reduce_exec:\n    cs-body|re: '(?i)\\|reduce\\\
+    s*\\(.*?(system|exec|passthru|shell_exec|popen|proc_open)'\n  selection_body_tfs:\n\
+    \    cs-body|re: '(?i)template_from_string\\s*\\(.*\\{\\{.*\\}\\}'\n  selection_body_twig_delimiters:\n\
+    \    cs-body|re: '(?i)(\\{\\{|\\{%).*(_self|attribute\\s*\\(|\\|reduce|template_from_string\\\
+    s*\\()'\n  condition: 1 of selection_*\nfalsepositives:\n  - Legitimate Twig template\
+    \ debugging endpoints\n  - Security scanners performing SSTI probes\ntags:\n \
+    \ - attack.initial_access\n  - attack.execution\n  - attack.t1059\n  - cve.2024-45411\n\
+    \  - cwe.693"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45411
+    Twig SSTI Sandbox Bypass Attempt"; flow:to_server,established; pcre:"/(%7B%7B|%7B%25|\x7b\x7b|\x7b%).*?(_self\b|attribute\s*\(|template_from_string\s*\(|\|reduce)/Ui";
+    classtype:web-application-attack; sid:9054187; rev:1;)
+  - ''
+  - "title: Twig Template Sandbox Bypass Attempt - CVE-2024-45411\nid: 588cf0a1-7ac8-5d1c-84bd-fb609164e06e\n\
+    status: experimental\nlevel: high\ndescription: Detects Twig Server-Side Template\
+    \ Injection (SSTI) sandbox bypass attempts via HTTP requests. CVE-2024-45411 allows\
+    \ attackers to inject Twig template expressions that escape the sandbox. Indicators\
+    \ include double-brace expressions with internal Twig object and function access\
+    \ patterns used to probe or escape the sandbox.\nlogsource:\n    category: webserver\n\
+    detection:\n    twig_syntax:\n        cs-uri-query|re: '(?i)\\{\\{[^}]*(constant\\\
+    s*\\(|_self\\.|_context|convert_encoding|json_encode|getTemplateName|map\\s*\\\
+    ()'\n    twig_post_body:\n        cs-body|re: '(?i)\\{\\{[^}]*(constant\\s*\\\
+    (|_self\\.|_context|convert_encoding|json_encode|getTemplateName|map\\s*\\()'\n\
+    \    condition: twig_syntax or twig_post_body\nfalsepositives:\n    - Legitimate\
+    \ Twig template preview or development endpoints\n    - Template editors with\
+    \ user-supplied content\ntags:\n    - attack.initial_access\n    - attack.t1190\n\
+    \    - cve.2024-45411\n    - cwe.693"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45411
+    Twig SSTI Sandbox Bypass Attempt"; flow:to_server,established; pcre:"/\{\{[^}]*(constant\s*\(|_self\.|_context\s*\||convert_encoding|json_encode|getTemplateName|map\s*\(|filter\s*\()/Pi";
+    classtype:web-application-attack; sid:9054187; rev:1;)
+  - "title: Twig SSTI Sandbox Bypass Attempt - CVE-2024-45411\nid: 588cf0a1-7ac8-5d1c-84bd-fb609164e06e\n\
+    status: experimental\nlevel: high\ndescription: Detects Twig Server-Side Template\
+    \ Injection (SSTI) sandbox bypass attempts via HTTP requests. CVE-2024-45411 allows\
+    \ attackers to inject Twig template expressions that escape the sandbox using\
+    \ constant(), arrow functions, filter chains, and internal object access patterns.\n\
+    logsource:\n    category: webserver\ndetection:\n    twig_uri:\n        cs-uri-query|re:\
+    \ '(?i)\\{\\{[^}]*(constant\\s*\\(|_self\\.|_context|convert_encoding|json_encode|getTemplateName|map\\\
+    s*\\(|reduce\\s*\\(|filter\\s*\\()'\n    twig_body:\n        cs-body|re: '(?i)\\\
+    {\\{[^}]*(constant\\s*\\(|_self\\.|_context|convert_encoding|json_encode|getTemplateName|map\\\
+    s*\\(|reduce\\s*\\(|filter\\s*\\()'\n    twig_tag_body:\n        cs-body|re: '(?i)\\\
+    {%[^%]*(for\\s+\\w+\\s+in|block\\s+|set\\s+\\w+\\s*=)[^%]*%\\}'\n    condition:\
+    \ twig_uri or twig_body or twig_tag_body\nfalsepositives:\n    - Legitimate Twig\
+    \ template preview or development endpoints\n    - Template editors with user-supplied\
+    \ content\ntags:\n    - attack.initial_access\n    - attack.t1190\n    - cve.2024-45411\n\
+    \    - cwe.693"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45411
+    Twig SSTI Sandbox Bypass - Template Expression"; flow:to_server,established; pcre:"/\{\{[^}]*(constant\s*\(|_self\.|_context|convert_encoding|json_encode|getTemplateName|map\s*\(|reduce\s*\(|filter\s*\()/Pi";
+    classtype:web-application-attack; sid:9054187; rev:1;)
+  - "title: Twig Sandbox Bypass via Array join __toString (CVE-2024-51754)\nid: eb066468-73c9-5251-b08a-6f84f9e80687\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-51754,\
+    \ a Twig template engine sandbox bypass where __toString() is invoked on objects\
+    \ embedded in arrays passed to the join() filter or replace() function, circumventing\
+    \ the sandbox security policy. Attackers use this to exfiltrate object string\
+    \ representations including secrets.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_join_obj:\n        cs-uri-query|re: '\\[\\s*[\"\\w]+\\s*,\\s*\\\
+    w+\\s*\\]\\s*\\|join'\n    selection_replace_tostring:\n        cs-uri-query|re:\
+    \ '\"__toString\"\\s*\\|\\s*replace\\s*\\(\\s*\\{'\n    selection_body_join_obj:\n\
+    \        cs-method: 'POST'\n        cs-body|re: '\\[\\s*[\"\\w]+\\s*,\\s*\\w+\\\
+    s*\\]\\s*\\|join'\n    selection_body_replace:\n        cs-method: 'POST'\n  \
+    \      cs-body|re: '\"__toString\"\\s*\\|\\s*replace\\s*\\(\\s*\\{'\n    selection_twig_exfil:\n\
+    \        cs-body|re: '\\|join\\(.*\\)\\s*(starts\\s+with|matches)\\s*[\"\\x2f]'\n\
+    \    condition: selection_join_obj or selection_replace_tostring or selection_body_join_obj\
+    \ or selection_body_replace or selection_twig_exfil\nfalsepositives:\n    - Legitimate\
+    \ Twig template rendering endpoints that accept user-supplied templates (should\
+    \ not exist in production)\ntags:\n    - attack.initial_access\n    - attack.t1190\n\
+    \    - cwe.668\n    - cve.2024-51754"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-51754
+    Twig Sandbox Bypass via Array join __toString"; flow:to_server,established; pcre:"/\[\s*[\"']?[\w]+[\"']?\s*,\s*\w+\s*\]\s*\|join/Pi";
+    classtype:web-application-attack; sid:9099407; rev:1;)
+  - "title: HTML/Script Injection via Tag Parameter - CVE-2025-24374\nid: 1dedeed9-9d2e-525e-93fb-474c52236575\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2025-24374,\
+    \ a CWE-74 injection vulnerability where unsanitized user input in the 'tag' query\
+    \ parameter of the /render endpoint is reflected into HTML output. Attackers inject\
+    \ script tags or HTML event handlers to perform XSS, steal cookies, or redirect\
+    \ victims to attacker-controlled infrastructure.\nlogsource:\n    category: webserver\n\
+    detection:\n    render_endpoint:\n        cs-uri-stem|contains: '/render'\n  \
+    \  tag_script_injection:\n        cs-uri-query|re: '(?i)tag=.*(<script[\\s>]|<\\\
+    /script>|javascript:|on\\w+\\s*=|<iframe[\\s>]|<img[\\s>][^>]*onerror)'\n    tag_html_injection:\n\
+    \        cs-uri-query|re: '(?i)tag=.*(%3[cC]script|%3[cC]%2[fF]script|%3[cC]iframe|javascript%3[aA])'\n\
+    \    condition: render_endpoint and (tag_script_injection or tag_html_injection)\n\
+    falsepositives:\n    - Security scanners testing for XSS vulnerabilities\n   \
+    \ - Legitimate applications that accept HTML in tag parameters (unlikely)\ntags:\n\
+    \    - attack.initial_access\n    - attack.t1190\n    - attack.t1059.007\n   \
+    \ - cwe.74\n    - cve.2025-24374"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24374
+    HTML/Script Injection via Tag Parameter"; flow:to_server,established; content:"/render";
+    http_uri; content:"tag="; http_uri; pcre:"/[?&]tag=[^&]*(?:<script[\s>]|<\/script>|javascript:|on\w+=|<iframe[\s>]|%3[cC]script|%3[cC]%2[fF]script|javascript%3[aA])/Ui";
+    classtype:web-application-attack; sid:9029306; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45411
+  level: 2
+  techniques:
+  - Twig sandbox bypass via pre-loaded template cache poisoning (CVE-2024-45411)
+  - Template pre-loading outside sandbox context via twig->load() before sandboxed
+    include()
+  - Execution of arbitrary Twig expressions bypassing SecurityPolicy restrictions
+  - 'Confirmed bypass with: {{ 7*7 }} = 49, constant(''PHP_OS''), max/min/range functions,
+    apply/upper filters, map/reduce arrow functions, all without SecurityError'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:21:41.456846'
+- cve_id: CVE-2024-51754
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:41:49.788131'
+- cve_id: CVE-2025-24374
+  level: 2
+  techniques:
+  - reflected_xss_via_null_coalesce_operator_left_operand
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - svg_onload_base64_xss
+  - dom_takeover_injection
+  - phishing_form_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T19:39:06.832582'

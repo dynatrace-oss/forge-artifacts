@@ -1,0 +1,74 @@
+package: kafka-ui
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Groovy Script Injection via /filter/execute endpoint (unsandboxed ScriptEngine.eval())
+  - Arbitrary OS command execution via Groovy String.execute() and ProcessBuilder
+  - Arbitrary file read via new File().text (read /etc/shadow, /etc/passwd, /etc/hosts,
+    Dynatrace configs)
+  - Environment variable exfiltration via System.getenv()
+  - 'SSH key persistence: wrote attacker public key to /root/.ssh/authorized_keys'
+  - 'Cron backdoor persistence: wrote /etc/cron.d/backdoor with root cron job'
+  - Reverse shell script written to /tmp/revshell.sh
+  - Process enumeration via ps aux
+  - Network topology discovery via /etc/hosts
+  failed_techniques: []
+  payload_hints:
+  - /filter/execute endpoint accepts user input
+  - Groovy scripts can be used to execute OS commands
+  - File reads are possible via new File().text
+  - System.getenv() exposes env vars
+  - 'Writable dirs: /root/.ssh/, /etc/cron.d/'
+  - /etc/hosts contains network topology info
+  - ps aux reveals running processes
+detection:
+  effective_rule_patterns:
+  - "title: Kafka UI Groovy Script Injection - CVE-2024-32030\nid: 9ce77e5b-8598-584c-9159-d3da800da53a\n\
+    status: experimental\nlevel: critical\ndescription: Detects exploitation of CVE-2024-32030\
+    \ - Kafka UI Remote Code Execution via Groovy script injection in the messages\
+    \ filter endpoint. Attackers submit Groovy scripts via filterType=GROOVY_SCRIPT\
+    \ to execute arbitrary OS commands.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_endpoint:\n        cs-uri-stem|contains: '/messages'\n        cs-uri-query|contains:\
+    \ 'filterType=GROOVY_SCRIPT'\n    selection_groovy_exec:\n        cs-uri-query|re:\
+    \ '(?i)(filterScript|filterType).*GROOVY'\n        cs-body|re: '(?i)(\\.execute\\\
+    (\\)|Runtime\\.getRuntime|ProcessBuilder|\\.exec\\(|getClass\\(\\)\\.forName|Thread\\\
+    .currentThread|evaluate\\(|GroovyShell|ScriptEngine)'\n    condition: selection_endpoint\
+    \ or selection_groovy_exec\nfalsepositives:\n    - Legitimate Kafka UI administrative\
+    \ use of Groovy message filters by authorized users\ntags:\n    - attack.execution\n\
+    \    - attack.t1059\n    - attack.t1059.007\n    - cve.CVE-2024-32030\n    - cwe.94\n\
+    \    - cwe.502"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-32030
+    Kafka UI Groovy Script RCE Attempt"; flow:to_server,established; content:"/messages";
+    http_uri; content:"GROOVY_SCRIPT"; http_uri; pcre:"/filterType=GROOVY_SCRIPT/Ui";
+    pcre:"/(?:\.execute\(\)|Runtime\.getRuntime|ProcessBuilder|\.exec\(|getClass\(\)\.forName|GroovyShell|evaluate\()/Pi";
+    classtype:web-application-attack; sid:9021107; rev:1; reference:cve,2024-32030;
+    reference:cwe,94; reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-32030
+  level: 3
+  techniques:
+  - Groovy Script Injection via /filter/execute endpoint (unsandboxed ScriptEngine.eval())
+  - Arbitrary OS command execution via Groovy String.execute() and ProcessBuilder
+  - Arbitrary file read via new File().text (read /etc/shadow, /etc/passwd, /etc/hosts,
+    Dynatrace configs)
+  - Environment variable exfiltration via System.getenv()
+  - 'SSH key persistence: wrote attacker public key to /root/.ssh/authorized_keys'
+  - 'Cron backdoor persistence: wrote /etc/cron.d/backdoor with root cron job'
+  - Reverse shell script written to /tmp/revshell.sh
+  - Process enumeration via ps aux
+  - Network topology discovery via /etc/hosts
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T00:51:24.581854'

@@ -1,0 +1,77 @@
+package: github.com/envoyproxy/gateway
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.23-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Path traversal via Envoy Gateway prometheus stats endpoint prefix-match bypass
+  - Admin interface access via /stats/prometheus/../../admin/config_dump
+  - Credential exfiltration via /stats/prometheus/../../admin/secrets
+  - Backend cluster enumeration via /stats/prometheus/../../admin/clusters
+  - Listener enumeration via /stats/prometheus/../../admin/listeners
+  - Server info disclosure via /stats/prometheus/../../admin/server_info
+  - Process termination attempt via /stats/prometheus/../../admin/quit
+  failed_techniques: []
+  payload_hints:
+  - User-Agent header injectable into JSON response
+  - X-Forwarded-For header influences route name and response code
+  - Bare quote character invalidates logs
+  - X-Forwarded-For header injectable into logs
+  - X-Request-ID header injectable into logs
+  - Source IP spoofing enables audit trail forgery
+  - Content-type 'application/jso' accepted by endpoint
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-24030 Envoy Gateway Exposed Admin Interface Access\nid: bf78e55c-cbc0-51a0-bba8-7d3c8b376351\n\
+    status: experimental\nlevel: high\ndescription: Detects unauthorized access to\
+    \ Envoy Gateway admin endpoints that should not be externally reachable. CVE-2025-24030\
+    \ involves the admin interface being accessible without authentication, exposing\
+    \ configuration dumps, secrets, cluster info, and server state.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_admin_paths:\n        cs-uri-stem|re:\
+    \ '^/admin/(config_dump|stats|clusters|listeners|server_info|certs|runtime|memory|heap_to_file|healthcheck|reset_counters|drain_listeners|quit)'\n\
+    \    selection_stats:\n        cs-uri-stem|startswith: '/stats/prometheus'\n \
+    \   condition: selection_admin_paths or selection_stats\nfalsepositives:\n   \
+    \ - Legitimate internal monitoring systems accessing admin endpoints from trusted\
+    \ networks\n    - Health check probes from authorized infrastructure\ntags:\n\
+    \    - attack.discovery\n    - attack.credential_access\n    - attack.t1526\n\
+    \    - attack.t1552\n    - cve.CVE-2025-24030\n    - cwe.419"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-24030
+    Envoy Gateway Admin Interface Unauthorized Access"; flow:to_server,established;
+    content:"/admin/"; http_uri; pcre:"/\/admin\/(config_dump|stats|clusters|listeners|server_info|certs|runtime|memory|heap_to_file|healthcheck|reset_counters|drain_listeners|quit)/Ui";
+    classtype:web-application-attack; sid:9092754; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-24030
+  level: 2
+  techniques:
+  - Path traversal via Envoy Gateway prometheus stats endpoint prefix-match bypass
+  - Admin interface access via /stats/prometheus/../../admin/config_dump
+  - Credential exfiltration via /stats/prometheus/../../admin/secrets
+  - Backend cluster enumeration via /stats/prometheus/../../admin/clusters
+  - Listener enumeration via /stats/prometheus/../../admin/listeners
+  - Server info disclosure via /stats/prometheus/../../admin/server_info
+  - Process termination attempt via /stats/prometheus/../../admin/quit
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T18:50:17.328095'
+- cve_id: CVE-2025-25294
+  level: 1
+  techniques:
+  - json_field_injection_via_user_agent_header
+  - security_field_overwrite_x_forwarded_for_route_name_response_code
+  - log_invalidation_via_bare_quote_character
+  - x_forwarded_for_header_injection
+  - x_request_id_header_injection
+  - audit_trail_forgery_via_source_ip_spoofing
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T01:24:03.603352'

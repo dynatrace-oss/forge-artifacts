@@ -1,0 +1,33 @@
+title: CVE-2024-47889 ActionMailer block_format ReDoS Attempt
+id: da315f57-7a94-5933-8ee7-ce449aaa4c11
+status: experimental
+level: high
+description: Detects potential exploitation of CVE-2024-47889, a ReDoS vulnerability
+  in Rails ActionMailer's block_format helper. The vulnerable regexes /[ ]*([*]+)
+  ([^*]*)/ and /[ ]*([#]+) ([^#]*)/ suffer catastrophic backtracking when processing
+  crafted text containing bullet/heading markers followed by long sequences of spaces
+  and a trailing marker character. Attackers send POST requests with a text field
+  containing such patterns to cause denial of service via thread blocking.
+logsource:
+  category: webserver
+detection:
+  selection_bullet_redos:
+    cs-body|re: (?i)[*]+\s{20,}[*]
+  selection_heading_redos:
+    cs-body|re: (?i)[#]+\s{20,}[#]
+  selection_repeated_bullet_segments:
+    cs-body|re: (?:\s*[*]+\s+[^*\n]{0,30}\s{5,}){5,}
+  selection_long_text_field:
+    cs-body|re: '"text"\s*:\s*"[^"]{500,}"'
+  condition: (selection_bullet_redos or selection_heading_redos or selection_repeated_bullet_segments)
+    and selection_long_text_field
+falsepositives:
+- Legitimate rich-text or markdown content with many asterisks or hashes
+- Load testing tools sending large text payloads
+tags:
+- attack.availability
+- attack.t1499.004
+- cve.2024-47889
+- cwe.1333
+source: generated
+quality: 1.0

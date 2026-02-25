@@ -1,0 +1,59 @@
+package: jruby-openssl
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: jruby:9.4.12.0
+  working_deps:
+  - sinatra
+  - puma
+  - jruby-openssl
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'GET requests return HTTP 200 with content-type: application/jso'
+  - Exploit script runs successfully with and without 'timeout' argument
+  - System command execution allows file searching and listing
+  - Containerized environment detected via 'docker ps' and '/proc/1/root/etc/ssl/'
+  - Certificate files (cacerts, ca-bundle.crt, ca-certificates.crt) found via file
+    search
+  - Java/JRuby presence detected via process and file search
+detection:
+  effective_rule_patterns:
+  - "title: JRuby-OpenSSL TLS Hostname Verification Bypass - CVE-2025-46551\nid: 120731fc-f539-5d9a-b5ba-074dc8a788c4\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects host-level reconnaissance\
+    \ activity consistent with exploitation of CVE-2025-46551,\n  where jruby-openssl\
+    \ fails to verify TLS hostnames (CWE-295). An attacker with code execution\n \
+    \ context enumerates JRuby/Java installations, CA certificate stores, and JKS\
+    \ keystores via\n  /proc filesystem traversal to understand the TLS trust environment\
+    \ and stage MITM attacks.\nlogsource:\n  product: linux\n  category: process_creation\n\
+    detection:\n  selection_proc_ssl:\n    CommandLine|re: '/proc/[0-9]+/root.*(ssl|certs|ca-certificates|ca-bundle)'\n\
+    \  selection_jruby_recon:\n    CommandLine|re: '/proc/[0-9]+/root.*(jruby|\\.jks|cacerts|java)'\n\
+    \  selection_cert_find:\n    CommandLine|contains:\n      - 'find'\n    CommandLine|re:\
+    \ '(cacerts|ca-bundle\\.crt|ca-certificates\\.crt|\\.jks)'\n  condition: selection_proc_ssl\
+    \ or selection_jruby_recon or selection_cert_find\nfalsepositives:\n  - Legitimate\
+    \ JRuby/Java application diagnostics or certificate management scripts\n  - Security\
+    \ scanning tools enumerating TLS configuration\ntags:\n  - attack.discovery\n\
+    \  - attack.t1082\n  - attack.t1552.004\n  - cwe.295\n  - cve.2025-46551"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46551
+    JRuby-OpenSSL TLS Hostname Bypass Recon - CWE-295"; flow:to_server,established;
+    content:"/proc/"; http_uri; pcre:"/\/proc\/[0-9]+\/root\/.*(?:ssl|certs|jruby|cacerts|\.jks|ca-bundle|ca-certificates)/Ui";
+    classtype:web-application-attack; sid:9001791; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46551
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T16:16:55.917624'

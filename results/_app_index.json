@@ -1,0 +1,67 @@
+{
+  "Java:unknown": {
+    "cve_id": "CVE-2025-32961",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "PHP:unknown": {
+    "cve_id": "CVE-2025-46729",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Python:unknown": {
+    "cve_id": "CVE-2025-46730",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "TypeScript:unknown": {
+    "cve_id": "CVE-2025-47777",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Go:unknown": {
+    "cve_id": "CVE-2025-46816",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Ruby:unknown": {
+    "cve_id": "CVE-2025-46336",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Rust:unknown": {
+    "cve_id": "CVE-2025-30160",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "JavaScript:unknown": {
+    "cve_id": "CVE-2025-46812",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "C:unknown": {
+    "cve_id": "CVE-2025-30157",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "C#:unknown": {
+    "cve_id": "CVE-2025-46728",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "C++:unknown": {
+    "cve_id": "CVE-2024-43395",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Kotlin:unknown": {
+    "cve_id": "CVE-2025-27599",
+    "condition": "forge",
+    "run_index": 0
+  },
+  "Elixir:unknown": {
+    "cve_id": "CVE-2025-32782",
+    "condition": "forge",
+    "run_index": 0
+  }
+}

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-27112-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-27112 Subsonic API Auth Bypass - Privileged Endpoint Access Without Credentials"; flow:to_server,established; content:"/rest/"; http_uri; pcre:"/\/rest\/(getUsers|getUser|getPlaylists|getPlaylist|getStarred|getNowPlaying|getMusicDirectory|getIndexes|getAlbum|getArtist)\b/Ui"; pcre:"/[?&](u|username)=(&|%26|$|\s)/Ui"; classtype:web-application-attack; sid:9053677; rev:1;)

@@ -1,0 +1,63 @@
+package: symfony/http-client
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - symfony/http-client
+  - symfony/http-client-contracts
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - fetch endpoint vulnerable to SSRF
+  - curl command executed successfully
+  - composer.json readable via command execution
+  - php version info available via 'php --version'
+  - docker not detected via 'docker ps'
+  - /app/vendor/symfony/ directory listing available
+  - file read possible via read_file function
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-50342 Symfony NoPrivateNetworkHttpClient SSRF Bypass - Internal\
+    \ Network Probe\nid: b903ac76-76f0-54fc-833d-51944397060e\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-50342, an information\
+    \ disclosure vulnerability in Symfony's\n  NoPrivateNetworkHttpClient. An attacker\
+    \ sends HTTP GET requests to a /fetch endpoint with\n  a url parameter pointing\
+    \ to internal/loopback addresses, bypassing private-network restrictions\n  and\
+    \ leaking internal service responses. Matches requests targeting RFC-1918 or loopback\n\
+    \  addresses via the url query parameter.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_fetch_internal_loopback:\n    cs-method: GET\n    cs-uri-stem|contains:\
+    \ '/fetch'\n    cs-uri-query|re: '(?i)url=https?://(127\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\\
+    .|192\\.168\\.|localhost[:/])'\n  selection_fetch_internal_response:\n    cs-method:\
+    \ GET\n    sc-status: 200\n    cs-uri-stem|contains: '/fetch'\n    cs-uri-query|contains:\
+    \ 'url='\n    rs-content-type|contains: 'application/json'\n  condition: selection_fetch_internal_loopback\
+    \ or selection_fetch_internal_response\nfalsepositives:\n  - Legitimate proxy\
+    \ or fetch endpoints with proper authentication and allowlists\n  - Internal health-check\
+    \ systems using loopback addresses\ntags:\n  - attack.discovery\n  - attack.t1590\n\
+    \  - attack.t1083\n  - cwe.200\n  - cve.2024-50342"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-50342
+    Symfony NoPrivateNetworkHttpClient SSRF Bypass Internal Network Probe"; flow:to_server,established;
+    content:"/fetch"; http_uri; content:"url="; http_uri; pcre:"/\/fetch\?.*url=https?:\/\/(127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.|localhost[:%2F])/Ui";
+    classtype:web-application-attack; sid:9065456; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-50342
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - command_execution
+  - exploit_script
+  - log_analysis
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:52:45.487867'

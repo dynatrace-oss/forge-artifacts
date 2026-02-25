@@ -1,0 +1,74 @@
+package: open-webui
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - open-webui
+  env_requirements: []
+  dockerfile_notes:
+  - Pin Python version to 3.11 for open-webui
+  - Install Flask before open-webui to avoid dependency issues
+  - Use --no-deps with open-webui to avoid heavy transitive dependencies
+  - Remove unnecessary dependencies like werkzeug and itsdangerous
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_xss_via_html_upload
+  - script_tag_injection
+  - localstorage_token_exfiltration_payload
+  - content_type_manipulation_html_extension
+  - data_exfiltration_via_admin_token
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server used, potentially vulnerable to content type manipulation.
+  - Admin tokens stored in local storage are vulnerable to XSS.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46571 Stored XSS via HTML File Upload in Open-WebUI (CWE-79)\n\
+    id: 9bf917f4-a067-5a6d-9fee-89c0b82a336e\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-46571, a stored Cross-Site\
+    \ Scripting vulnerability\n  in Open-WebUI (Werkzeug/Python). Attackers upload\
+    \ an HTML file containing embedded\n  script tags or event handlers to a file-upload\
+    \ endpoint. The uploaded file is later\n  served as text/html to other users (e.g.,\
+    \ admins), executing arbitrary JavaScript\n  including localStorage/cookie token\
+    \ exfiltration. Covers both the upload phase\n  (POST with HTML filename and XSS\
+    \ payload in body) and generic XSS patterns in\n  file-upload contexts. Covers\
+    \ raw and URL-encoded variants.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_upload_html_filename:\n    cs-method: POST\n    cs-body|re: '(?i)(filename|Content-Disposition)[^\"\
+    ]*\\.html?'\n  selection_upload_xss_payload:\n    cs-body|re: '(?i)(<script[\\\
+    s>]|javascript\\s*:|<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  selection_upload_html_header:\n    cs-method: POST\n  \
+    \  cs-headers|re: '(?i)content-disposition[^\\r\\n]*filename[^\\r\\n]*\\.html?'\n\
+    \  condition: (selection_upload_html_filename and selection_upload_xss_payload)\
+    \ or (selection_upload_html_header and selection_upload_xss_payload)\nfalsepositives:\n\
+    \  - Legitimate HTML file uploads in applications that explicitly allow and sanitize\
+    \ HTML content\n  - Security scanners performing XSS probing against file upload\
+    \ endpoints\n  - Rich-text editors that accept HTML file attachments\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n\
+    \  - cve.2025-46571"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46571
+    Stored XSS via HTML File Upload in Open-WebUI (CWE-79)"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/Content-Disposition\s*:[^\r\n]*filename\s*=\s*[^\r\n]*\.html?[\"'\s;]/Pi";
+    pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|document\.cookie|localStorage|sessionStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|atob\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9088644; rev:1; reference:cve,2025-46571;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46571
+  level: 2
+  techniques:
+  - stored_xss_via_html_upload
+  - script_tag_injection
+  - localstorage_token_exfiltration_payload
+  - content_type_manipulation_html_extension
+  - data_exfiltration_via_admin_token
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-27T15:12:54.390710'

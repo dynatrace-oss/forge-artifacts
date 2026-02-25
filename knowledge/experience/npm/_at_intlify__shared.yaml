@@ -1,0 +1,99 @@
+package: '@intlify/shared'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@intlify/shared'
+  - express
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 or compatible version for @intlify/shared
+  - Check peer dependencies when installing @intlify/shared
+  - Verify env vars are set correctly for @intlify/shared app
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Prototype Pollution via deepCopy __proto__ key injection (CVE-2024-52810) - POST
+    /deepcopy with src='{"__proto__":{"pollutedKey":123}}' pollutes Object.prototype
+    in @intlify/shared 10.0.4
+  - Persistent prototype pollution confirmed via GET /check-pollution across multiple
+    requests
+  - RCE as root (uid=0) via POST /exec-check endpoint executing arbitrary shell commands
+  - 'Sensitive file exfiltration: /etc/passwd, /etc/shadow, /proc/self/environ, /proc/1/environ,
+    Dynatrace agent config files'
+  - 'Persistence establishment: cron backdoor written to /etc/cron.d/backdoor, backdoor
+    root user added to /etc/passwd, SUID bash shell created at /tmp/rootbash'
+  - 'Network reconnaissance: ARP table, TCP connections, /etc/hosts revealing internal
+    network topology (10.0.2.0/24, host.docker.internal at 172.31.95.48)'
+  - Dynatrace monitoring agent config exfiltration from /opt/dynatrace/oneagent/agent/conf/
+    and /var/log/dynatrace/
+  failed_techniques: []
+  payload_hints:
+  - POST /deepcopy with __proto__ key injection pollutes Object.prototype
+  - GET /check-pollution confirms persistent prototype pollution
+  - RCE via POST /exec-check endpoint with arbitrary shell commands
+  - Exfiltrate /etc/passwd, /etc/shadow via file disclosure
+  - Cron backdoor written to /etc/cron.d/ for persistence
+  - Internal network topology revealed via /etc/hosts (10.0.2.0/24)
+  - Dynatrace config exfiltration from /opt/dynatrace/oneagent/agent/conf/
+  - 'Express server indicated by ''x-powered-by: Express'' header'
+  - Express server vulnerable to prototype pollution via deepCopy
+  - POST /deepcopy with __proto__ key pollutes Object.prototype
+  - Persistent pollution confirmed via GET /check-pollution
+  - Prototype pollution enables DoS via toString/valueOf override
+  - Potential RCE via shell/env prototype pollution and POST /exec-check
+  - Express 'x-powered-by' header indicates vulnerable server configuration
+detection:
+  effective_rule_patterns:
+  - "title: Prototype Pollution Attempt via JSON Body (CWE-1321)\nid: 85ccfb25-0225-5ab6-8ff4-2980b57bf3fa\n\
+    status: experimental\nlevel: high\ndescription: Detects HTTP requests containing\
+    \ prototype pollution payloads in JSON request bodies. Attackers inject keys such\
+    \ as __proto__, constructor.prototype, or __defineGetter__ into parsed JSON objects\
+    \ to pollute the Object prototype, potentially leading to property injection,\
+    \ authentication bypass, or remote code execution (CVE-2024-52810).\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_proto:\n        cs-body|re:\
+    \ '(?i)[\"''](__proto__|constructor[\\.\\[]\\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)[\"\
+    ''\\]]?\\s*[\":,]'\n    selection_method:\n        cs-method:\n            - POST\n\
+    \            - PUT\n            - PATCH\n    condition: selection_proto and selection_method\n\
+    falsepositives:\n    - Security scanners or penetration testing tools\n    - Legitimate\
+    \ applications that serialize prototype-related keys (extremely rare)\ntags:\n\
+    \    - attack.initial_access\n    - attack.t1190\n    - cwe.1321\n    - cve.2024-52810"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-52810
+    Prototype Pollution Attempt in JSON Body"; flow:to_server,established; content:"application/json";
+    http_header; pcre:"/[\"'](__proto__|constructor\s*[\.\[]\s*prototype|__defineGetter__|__defineSetter__)\s*[\"'\]]\s*[\":,\{]/Pi";
+    classtype:web-application-attack; sid:9013709; rev:1;)
+  - "title: Prototype Pollution Attempt via JSON Body (CWE-1321 / CVE-2024-52810)\n\
+    id: 85ccfb25-0225-5ab6-8ff4-2980b57bf3fa\nstatus: experimental\nlevel: high\n\
+    description: Detects HTTP POST/PUT/PATCH requests containing prototype pollution\
+    \ payloads in JSON request bodies. Attackers inject keys such as __proto__, constructor.prototype,\
+    \ or __defineGetter__ into parsed JSON objects to pollute the Object prototype,\
+    \ potentially leading to property injection, authentication bypass, or remote\
+    \ code execution (CVE-2024-52810).\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_body:\n    cs-body|re: '(?i)[\"\\x27](__proto__|constructor[\\.[\\\
+    ]]\\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)[\"\
+    \\x27\\]]?\\s*[\":,\\{]'\n  selection_method:\n    cs-method:\n      - POST\n\
+    \      - PUT\n      - PATCH\n  condition: selection_body and selection_method\n\
+    falsepositives:\n  - Security scanners or penetration testing tools\n  - Legitimate\
+    \ applications that serialize prototype-related keys (extremely rare)\ntags:\n\
+    \  - attack.initial_access\n  - attack.t1190\n  - cwe.1321\n  - cve.2024-52810"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"EXPLOIT CVE-2024-52810
+    Prototype Pollution via JSON Body (CWE-1321)"; flow:to_server,established; content:"application/json";
+    http_header; pcre:"/[\"'](__proto__|constructor\s*[\.[\]]\s*prototype|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__)\s*[\"'\]]\s*[\":,\{]/Pi";
+    classtype:web-application-attack; sid:9013709; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52810
+  level: 1
+  techniques:
+  - Prototype Pollution via __proto__ key in deepCopy (CVE-2024-52810)
+  - Persistent Object.prototype pollution across HTTP requests
+  - DoS via toString/valueOf prototype override causing TypeError in Express/qs middleware
+  - shell/env prototype pollution for potential RCE escalation
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-24T01:51:36.689890'

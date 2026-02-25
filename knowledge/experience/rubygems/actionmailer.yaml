@@ -1,0 +1,62 @@
+package: actionmailer
+ecosystem: rubygems
+cve_count: 1
+build:
+  working_base_image: ruby:3.1-slim
+  working_deps:
+  - sinatra
+  - actionmailer
+  - puma
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'content-type: application/jso indicates potential vulnerability'
+  - Repeated exploit script runs indicate potential for brute-forcing or retry mechanisms
+  - Successful file read suggests potential for arbitrary file access
+  - Ruby command execution via -e flag indicates code injection
+  - Enumeration of ruby binaries via 'which' and 'find' suggests potential for exploiting
+    multiple Ruby versions
+  - Simulating Ruby regex in Python indicates potential regex-related vulnerability
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47889 ActionMailer block_format ReDoS Attempt\nid: da315f57-7a94-5933-8ee7-ce449aaa4c11\n\
+    status: experimental\nlevel: high\ndescription: Detects potential exploitation\
+    \ of CVE-2024-47889, a ReDoS vulnerability in Rails ActionMailer's block_format\
+    \ helper. The vulnerable regexes /[ ]*([*]+) ([^*]*)/ and /[ ]*([#]+) ([^#]*)/\
+    \ suffer catastrophic backtracking when processing crafted text containing bullet/heading\
+    \ markers followed by long sequences of spaces and a trailing marker character.\
+    \ Attackers send POST requests with a text field containing such patterns to cause\
+    \ denial of service via thread blocking.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_bullet_redos:\n    cs-body|re: '(?i)[*]+\\s{20,}[*]'\n\
+    \  selection_heading_redos:\n    cs-body|re: '(?i)[#]+\\s{20,}[#]'\n  selection_repeated_bullet_segments:\n\
+    \    cs-body|re: '(?:\\s*[*]+\\s+[^*\\n]{0,30}\\s{5,}){5,}'\n  selection_long_text_field:\n\
+    \    cs-body|re: '\"text\"\\s*:\\s*\"[^\"]{500,}\"'\n  condition: (selection_bullet_redos\
+    \ or selection_heading_redos or selection_repeated_bullet_segments) and selection_long_text_field\n\
+    falsepositives:\n  - Legitimate rich-text or markdown content with many asterisks\
+    \ or hashes\n  - Load testing tools sending large text payloads\ntags:\n  - attack.availability\n\
+    \  - attack.t1499.004\n  - cve.2024-47889\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47889
+    ActionMailer block_format ReDoS Attempt"; flow:to_server,established; content:"text";
+    http_client_body; pcre:"/\"text\"\s*:\s*\"[^\"]*[*#]+\s{15,}[*#]/Pi"; threshold:type
+    limit,track by_src,count 3,seconds 10; classtype:web-application-attack; sid:9026521;
+    rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47889
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T02:58:02.772461'

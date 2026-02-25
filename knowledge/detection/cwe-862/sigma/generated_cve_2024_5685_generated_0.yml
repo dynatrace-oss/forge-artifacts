@@ -1,0 +1,38 @@
+title: CVE-2024-5685 Missing Authorization - Group Membership Privilege Escalation
+  (Snipe-IT)
+id: db452026-c0ea-53cc-ae3e-4a5f10372f09
+status: experimental
+level: high
+description: Detects unauthorized PUT requests that modify group membership on user
+  endpoints, indicative of CVE-2024-5685 Missing Authorization (CWE-862) in Snipe-IT.
+  A low-privileged or unauthenticated user issuing a PUT request to a user resource
+  with a groups/roles assignment payload that succeeds (HTTP 200/201) is a strong
+  indicator of privilege escalation exploitation.
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method: PUT
+    cs-uri|re: (?i)/api/(v\d+/)?(users?|accounts?|members?|profiles?)(/\d+)?
+  selection_body:
+    cs-body|re: (?i)"(groups?|roles?|permissions?)"\s*:\s*\[
+  selection_response:
+    sc-status:
+    - 200
+    - 201
+  filter_admin:
+    cs-uri|contains:
+    - /admin/
+    - /management/
+  condition: selection_method and selection_body and selection_response and not filter_admin
+falsepositives:
+- Legitimate administrative group assignment by authorized administrators
+- Provisioning workflows that assign users to groups via API
+tags:
+- attack.privilege_escalation
+- attack.t1548
+- attack.t1078
+- cve.2024-5685
+- cwe.862
+source: generated
+quality: 1.0

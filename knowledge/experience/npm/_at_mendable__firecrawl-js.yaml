@@ -1,0 +1,62 @@
+package: '@mendable/firecrawl-js'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@mendable/firecrawl-js'
+  - express
+  - undici
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - SSRF via direct loopback access (http://127.0.0.1:8080/internal/metadata)
+  - SSRF via open redirect chain (/redirect?to=http://127.0.0.1:8080/internal/metadata)
+  - SSRF via scrape-raw endpoint with Node.js built-in fetch
+  - SSRF via 0.0.0.0 loopback bypass through redirect chain
+  - Direct file read of /app/config/secrets.ini
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: SSRF Attempt via URL Parameter - CVE-2024-56800\nid: ad02a7de-5f15-5897-a39f-a8cbaeca4e55\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Request Forgery\
+    \ (SSRF) exploitation patterns targeting internal services, metadata endpoints,\
+    \ or sensitive file schemes via HTTP request parameters. Associated with CVE-2024-56800\
+    \ in Express.js applications.\nlogsource:\n    category: webserver\ndetection:\n\
+    \    selection_internal_ip:\n        cs-uri-query|re: '(?i)(url|uri|path|dest|redirect|target|src|source|host|endpoint|proxy|fetch|load|resource)=.*(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|169\\.254\\.169\\.254|::1|0x7f000001)'\n  \
+    \  selection_private_range:\n        cs-uri-query|re: '(?i)(url|uri|path|dest|redirect|target|src|source|host|endpoint|proxy|fetch|load|resource)=.*(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n    selection_dangerous_scheme:\n        cs-uri-query|re: '(?i)(url|uri|path|dest|redirect|target|src|source|host|endpoint|proxy|fetch|load|resource)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar)://'\n\
+    \    selection_metadata_host:\n        cs-uri-query|re: '(?i)(url|uri|path|dest|redirect|target|src|source|host|endpoint|proxy|fetch|load|resource)=.*(metadata\\\
+    .google|169\\.254\\.169\\.254|instance-data|imds)'\n    condition: selection_internal_ip\
+    \ or selection_private_range or selection_dangerous_scheme or selection_metadata_host\n\
+    falsepositives:\n    - Legitimate internal service proxying through documented\
+    \ API endpoints\n    - Developer testing environments with internal URLs\ntags:\n\
+    \    - attack.initial_access\n    - attack.t1190\n    - attack.server_side_request_forgery\n\
+    \    - cve.2024-56800\n    - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-56800 SSRF
+    - Internal/Metadata IP in URL Parameter"; flow:to_server,established; content:"=";
+    http_uri; pcre:"/[?&][a-z_-]*(url|uri|path|dest|redirect|target|src|host|endpoint|proxy|fetch|load|resource)[a-z_-]*=(?:https?:\/\/)?(?:127\.0\.0\.1|localhost|0\.0\.0\.0|169\.254\.169\.254|::1|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)/Ui";
+    classtype:web-application-attack; sid:9080365; rev:1; reference:cve,2024-56800;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-56800
+  level: 2
+  techniques:
+  - SSRF via direct loopback access (http://127.0.0.1:8080/internal/metadata)
+  - SSRF via open redirect chain (/redirect?to=http://127.0.0.1:8080/internal/metadata)
+  - SSRF via scrape-raw endpoint with Node.js built-in fetch
+  - SSRF via 0.0.0.0 loopback bypass through redirect chain
+  - Direct file read of /app/config/secrets.ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T13:05:42.233542'

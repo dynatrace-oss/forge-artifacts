@@ -1,0 +1,33 @@
+package: cobbler
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\not set, so the dialog frontend is not usable.)\ndebconf:\
+    \ falling back to frontend: Readline\ndebconf: u"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\nirectory: /tmp/pip-ephem-wheel-cache-ia04cbf7/wheels/7a/41/ac/4166cf7da0d01415feeb62c1815c3c38b91c68f"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | ...\nebian.org/debian trixie/main amd64 libcurl3t64-gnutls amd64\
+    \ 8.14.1-2+deb13u2 [383 kB]\nGet:62 http://d"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-47533
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T08:59:43.690280'

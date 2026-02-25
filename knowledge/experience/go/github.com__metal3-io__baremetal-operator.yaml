@@ -1,0 +1,65 @@
+package: github.com/metal3-io/baremetal-operator
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - cross_namespace_secret_exfiltration_via_bmceventsubscription_httpheadersref
+  - secret_enumeration_via_list_endpoint
+  - subscription_creation_with_cross_namespace_reference
+  - vulnerable_getheaders_controller_path_trigger
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-29781 Kubernetes Secret Enumeration and Cross-Namespace Exfiltration\n\
+    id: 3bc10276-d59a-5bcf-9be4-084fe4e0180e\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2025-29781, a CWE-200/CWE-653 information\
+    \ disclosure\n  and insufficient compartmentalization vulnerability. An attacker\
+    \ enumerates Kubernetes\n  secrets across namespaces via unauthenticated or low-privilege\
+    \ API calls, then creates\n  a subscription/webhook resource that references secrets\
+    \ from a privileged namespace\n  and forwards credential headers to an external\
+    \ destination.\nlogsource:\n  category: webserver\ndetection:\n  selection_secret_enum_response:\n\
+    \    cs-method: GET\n    sc-status: 200\n    rs-content-type|contains: application/json\n\
+    \    rs-body|re: '(?i)\"(kube-system|privileged[_-]?namespace|kube-public)\"\\\
+    s*:\\s*\\['\n  selection_credential_disclosure:\n    cs-method: GET\n    sc-status:\
+    \ 200\n    rs-content-type|contains: application/json\n    rs-body|re: '(?i)\"\
+    Authorization\"\\s*:\\s*\"Bearer\\s+[A-Za-z0-9_\\-]{8,}\"'\n  selection_cross_namespace_subscription:\n\
+    \    cs-method: POST\n    sc-status:\n      - 200\n      - 201\n    cs-body|re:\
+    \ '(?i)\"httpHeadersRefNamespace\"\\s*:\\s*\"[^\"]+\"'\n  selection_exfil_destination:\n\
+    \    cs-method: POST\n    cs-body|re: '(?i)\"destination\"\\s*:\\s*\"https?://(?!(?:10\\\
+    .|172\\.(?:1[6-9]|2[0-9]|3[01])\\.|192\\.168\\.|localhost|127\\.)[^\"]*)[^\"]+\"\
+    '\n    cs-body|contains: 'httpHeadersRef'\n  condition: selection_secret_enum_response\
+    \ or selection_credential_disclosure or (selection_cross_namespace_subscription\
+    \ and selection_exfil_destination)\nfalsepositives:\n  - Authorized Kubernetes\
+    \ operators enumerating secrets for legitimate administrative purposes\n  - Legitimate\
+    \ webhook/subscription configurations referencing cross-namespace secrets\ntags:\n\
+    \  - attack.discovery\n  - attack.credential_access\n  - attack.exfiltration\n\
+    \  - attack.t1552\n  - attack.t1083\n  - attack.t1048\n  - cwe.200\n  - cwe.653\n\
+    \  - cve.2025-29781"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-29781
+    Cross-Namespace Secret Reference Subscription Creation"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\"httpHeadersRefNamespace\"\s*:\s*\"[^\"]+\"/Pi";
+    pcre:"/\"destination\"\s*:\s*\"https?:\/\/(?!(?:10\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|192\.168\.|localhost|127\.)[^\"]*)[\"][^\"]+\"/Pi";
+    classtype:web-application-attack; sid:9029437; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-29781
+  level: 2
+  techniques:
+  - cross_namespace_secret_exfiltration_via_bmceventsubscription_httpheadersref
+  - secret_enumeration_via_list_endpoint
+  - subscription_creation_with_cross_namespace_reference
+  - vulnerable_getheaders_controller_path_trigger
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T03:00:54.716469'

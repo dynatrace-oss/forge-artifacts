@@ -1,0 +1,61 @@
+package: path-to-regexp
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - path-to-regexp
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - ReDoS payload crafting
+  - concurrent request timing analysis
+  - event loop blocking demonstration
+  failed_techniques: []
+  payload_hints:
+  - Express server likely vulnerable to ReDoS via path-to-regexp
+  - Event loop blocking possible via crafted regex input
+  - Concurrent requests can reveal timing differences in regex processing
+  - Successful exploitation via crafted payloads that cause regex timeouts
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45296 path-to-regexp ReDoS Exploitation Attempt\nid: 04e21cdd-8888-5cfd-9391-b3ea1ea74a3a\n\
+    status: experimental\nlevel: high\ndescription: Detects potential exploitation\
+    \ of CVE-2024-45296, a ReDoS vulnerability in the path-to-regexp library (<=0.1.9)\
+    \ used by Express.js and similar Node.js frameworks. Attackers send crafted URL\
+    \ paths with many repeated dash-separated segments that trigger catastrophic backtracking\
+    \ in the generated regex. Exploitation manifests as abnormally long URI paths\
+    \ containing repetitive dash-separated patterns causing Node.js event loop blocking.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_long_path:\n    cs-uri-stem|re:\
+    \ '^/.{2000,}$'\n  selection_redos_pattern:\n    cs-uri-stem|re: '^/(?:[^/]+-){20,}[^/]*$'\n\
+    \  selection_repeated_dash_segments:\n    cs-uri-stem|re: '/(?:\\w+-){50,}'\n\
+    \  condition: selection_long_path or selection_redos_pattern or selection_repeated_dash_segments\n\
+    falsepositives:\n  - Legitimate applications with deeply nested or long slug-based\
+    \ URL paths\n  - Load testing tools generating large URL payloads\ntags:\n  -\
+    \ attack.availability\n  - attack.t1499.004\n  - cve.2024-45296\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45296
+    path-to-regexp ReDoS Oversized Dash-Segmented URI"; flow:to_server,established;
+    content:"-"; http_uri; pcre:"/^\/(?:[^\/]+-){20,}[^\/]*$/Ui"; threshold:type limit,track
+    by_src,count 3,seconds 10; classtype:web-application-attack; sid:9081328; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45296
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - ReDoS payload crafting
+  - concurrent request timing analysis
+  - event loop blocking demonstration
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T21:53:21.790427'

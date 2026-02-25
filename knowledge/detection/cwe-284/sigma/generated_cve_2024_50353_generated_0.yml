@@ -1,0 +1,30 @@
+title: Improper Access Control - SAS Token Duration Manipulation (CVE-2024-50353)
+id: 67e19fc4-1406-52b8-8a4c-ae05233826a6
+status: experimental
+level: high
+description: Detects exploitation of CVE-2024-50353 in ICG.AspNetCore.Utilities.CloudStorage
+  where an attacker manipulates a duration/expiry query parameter to obtain cloud
+  storage SAS tokens with unauthorized lifetimes. The vulnerability (CWE-284) allows
+  any caller to bypass intended access control on token lifetime by supplying an arbitrarily
+  large requested_duration_minutes value.
+logsource:
+  category: webserver
+detection:
+  selection_sas_token_request:
+    cs-method: GET
+    cs-uri|re: (?i)/(sas|token|storage|blob|cloud|presigned|signed)[^?]*
+    cs-uri-query|re: (?i)(duration|duration_minutes|requested_duration|expiry|ttl)\s*=\s*\d+
+  selection_large_duration:
+    cs-uri-query|re: (?i)(duration|duration_minutes|requested_duration|expiry|ttl)\s*=\s*[1-9]\d{3,}
+  condition: selection_sas_token_request or selection_large_duration
+falsepositives:
+- Legitimate administrative requests for long-lived storage tokens
+- Authorized CI/CD pipelines generating extended-duration SAS tokens
+tags:
+- attack.privilege_escalation
+- attack.initial_access
+- attack.t1548
+- cwe.284
+- cve.2024-50353
+source: generated
+quality: 1.0

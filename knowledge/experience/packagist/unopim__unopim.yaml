@@ -1,0 +1,74 @@
+package: unopim/unopim
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - unopim/unopim
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Stored XSS via malicious SVG file upload as profile image during user creation
+  - SVG served with image/svg+xml Content-Type allowing JavaScript execution
+  - No Content-Security-Policy headers blocking script execution
+  - 'No X-Content-Type-Options: nosniff header'
+  - Session cookie theft via document.cookie access in SVG script
+  - Cookie-stealing payload with XMLHttpRequest and Image beacon exfiltration
+  - SVG XXE payload attempt for server-side file read
+  - PHP webshell upload attempt via extension bypass
+  - Null byte injection bypass attempt
+  - Path traversal in upload filename attempt
+  failed_techniques: []
+  payload_hints:
+  - User image upload endpoint vulnerable to malicious file types
+  - Server lacks robust MIME type validation for uploaded files
+  - Absence of security headers enables XSS attacks
+  - Cookie theft possible due to lack of HttpOnly flag
+  - XXE attempts indicate potential for server-side file read if parsing is enabled
+  - Path traversal attempts suggest need for stricter filename validation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-52305 Stored XSS via Malicious SVG Profile Image Upload\nid:\
+    \ 3c2d76f3-a2d5-5336-b768-be50afbb1707\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects stored XSS exploitation via SVG file upload used as a profile image.\
+    \ Attackers upload SVG files containing embedded JavaScript (e.g., <script> tags)\
+    \ that execute in victim browsers when the image is served with image/svg+xml\
+    \ content-type.\nlogsource:\n    category: webserver\ndetection:\n    upload_svg:\n\
+    \        cs-method: 'POST'\n        cs-uri-stem|re: '(?i)(upload|avatar|profile|image|photo)'\n\
+    \        cs-uri-stem|endswith: '.svg'\n    svg_served:\n        cs-method: 'GET'\n\
+    \        cs-uri-stem|endswith: '.svg'\n        sc-content-type|contains: 'image/svg+xml'\n\
+    \    condition: upload_svg or svg_served\nfalsepositives:\n    - Legitimate SVG\
+    \ file uploads for profile images where SVG content is sanitized\n    - Applications\
+    \ that intentionally serve SVG files with script content\ntags:\n    - attack.initial_access\n\
+    \    - attack.t1189\n    - attack.persistence\n    - attack.t1505\n    - cwe.616\n\
+    \    - cwe.692\n    - cve.2024-52305"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52305 Stored
+    XSS SVG Upload with Embedded Script"; flow:to_server,established; content:"POST";
+    http_method; content:".svg"; http_uri; pcre:"/(?:upload|avatar|profile|image|photo)/Ui";
+    file_data; pcre:"/<(?:script|on\w+\s*=)[^>]*>/i"; classtype:web-application-attack;
+    sid:9059799; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-52305
+  level: 2
+  techniques:
+  - Stored XSS via malicious SVG file upload as profile image during user creation
+  - SVG served with image/svg+xml Content-Type allowing JavaScript execution
+  - No Content-Security-Policy headers blocking script execution
+  - 'No X-Content-Type-Options: nosniff header'
+  - Session cookie theft via document.cookie access in SVG script
+  - Cookie-stealing payload with XMLHttpRequest and Image beacon exfiltration
+  - SVG XXE payload attempt for server-side file read
+  - PHP webshell upload attempt via extension bypass
+  - Null byte injection bypass attempt
+  - Path traversal in upload filename attempt
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T06:46:53.650388'

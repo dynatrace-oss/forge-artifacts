@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-25205-generated-1
+# quality: 1.0
+alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25205 Express ETag Internal Agent ID Disclosure and Auth Bypass"; flow:to_client,established; content:"ETag|3a 20|W/|22|"; http_header; pcre:"/ETag\x3a\s*W\/\"[0-9a-f]+-[A-Za-z0-9+\/=]+\x3adtagent\d{10,}/Hi"; content:"x-powered-by|3a 20|Express"; http_header; classtype:web-application-attack; reference:cve,2025-25205; sid:9025205; rev:1;)

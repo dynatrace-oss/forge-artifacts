@@ -1,0 +1,28 @@
+title: Code Injection Attempt in HTTP Request
+id: forge-cwe94-web-001
+status: experimental
+level: high
+description: Detects code injection patterns in HTTP parameters
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-uri-query|contains:
+      - "eval("
+      - "exec("
+      - "__import__"
+      - "compile("
+      - "os.system"
+      - "subprocess"
+    cs-body|contains:
+      - "eval("
+      - "exec("
+      - "__import__"
+      - "os.system"
+  condition: selection
+falsepositives:
+  - Legitimate code-related API calls
+tags:
+  - attack.execution
+  - attack.t1059
+  - cwe.94

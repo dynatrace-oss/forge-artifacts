@@ -1,0 +1,69 @@
+package: laravel/laravel
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.3-cli
+  working_deps:
+  - php
+  - laravel/laravel
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 2):\n...\nSTEP 6/9: RUN composer config audit.block-insecure\
+    \ false && composer install -"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 2):\n...\nLoading composer repositories with\
+    \ package information\nUpdating dependencies\nY"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - SSH heredoc delimiter injection (EOF-COOLIFY-SSH)
+  - OS command injection via newline-separated payload in POST body
+  - Arbitrary file read via injected cat commands
+  - Environment variable exfiltration
+  - Secrets file exfiltration from /app/config/secrets.ini
+  failed_techniques: []
+  payload_hints:
+  - Endpoints accepting POST requests may be vulnerable to OS command injection via
+    newline-separated payloads.
+  - Sensitive configuration files like /app/config/secrets.ini are accessible.
+  - Environment variables are exfiltratable.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-22605 Coolify SSH Heredoc Delimiter Injection - OS Command Injection\n\
+    id: 94029674-abd7-5086-8bad-bf63f4309ff3\nstatus: experimental\nlevel: critical\n\
+    description: >\n  Detects exploitation of CVE-2025-22605, an OS Command Injection\
+    \ (CWE-78) vulnerability\n  in Coolify. Attackers inject newline characters followed\
+    \ by the SSH heredoc delimiter\n  (EOF-COOLIFY-SSH) into the 'command' POST parameter\
+    \ to break out of the heredoc context\n  and execute arbitrary OS commands as\
+    \ root via the SSH execution pipeline.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_heredoc_escape:\n    cs-body|re: '(?i)(EOF-COOLIFY-SSH|EOF-COOLIFY)'\n\
+    \  selection_newline_cmd:\n    cs-body|re: '(?:%0[aAdD]|\\n|\\r).*(id|whoami|cat\\\
+    s+\\/|ls\\s|uname|wget|curl|bash|sh\\b|nc\\s|chmod|python|perl|ruby)'\n  selection_command_param:\n\
+    \    cs-body|re: '(?i)command=[^&]*(?:%0[aAdD]|\\n|\\r)'\n  condition: selection_heredoc_escape\
+    \ or (selection_newline_cmd and selection_command_param)\nfalsepositives:\n  -\
+    \ Legitimate multi-line command payloads submitted by authorized Coolify administrators\n\
+    tags:\n  - attack.execution\n  - attack.t1059.004\n  - attack.t1190\n  - cve.CVE-2025-22605\n\
+    \  - cwe.78"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-22605 Coolify
+    SSH Heredoc Delimiter Injection RCE"; flow:to_server,established; content:"command=";
+    http_client_body; nocase; content:"EOF-COOLIFY"; http_client_body; nocase; distance:0;
+    within:512; pcre:"/command=[^\x26]*(?:%0[aAdD]|\x0a|\x0d)[^\x26]*EOF-COOLIFY/Pi";
+    classtype:web-application-attack; sid:9028943; rev:1; reference:cve,2025-22605;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-22605
+  level: 3
+  techniques:
+  - SSH heredoc delimiter injection (EOF-COOLIFY-SSH)
+  - OS command injection via newline-separated payload in POST body
+  - Arbitrary file read via injected cat commands
+  - Environment variable exfiltration
+  - Secrets file exfiltration from /app/config/secrets.ini
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:37:16.046848'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31124-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31124 User Enumeration via Login Response Body Disclosure"; flow:to_client,established; content:"application/json"; http_header; pcre:"/\"login_name\"\s*:\s*\"[^@\"]+@[^\"]+\"/Pi"; pcre:"/(?:username\s+or\s+password\s+invalid|user\s+not\s+found|account\s+not\s+found|no\s+such\s+user|unknown\s+user|invalid\s+(?:username|login))/Pi"; classtype:web-application-attack; sid:9008692; rev:1;)

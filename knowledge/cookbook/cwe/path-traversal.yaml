@@ -1,0 +1,19 @@
+language: ""
+cwe_category: path-traversal
+tips:
+  - id: pt-001
+    phase: generation
+    tip: >
+      For path traversal (CWE-22), create an endpoint that serves files
+      based on user input without sanitizing .. sequences. Place
+      sensitive files like /app/config/secrets.ini for the exploit
+      agent to discover.
+    confirmed: 3
+
+  - id: pt-002
+    phase: exploit
+    tip: >
+      Try ../../etc/passwd first as a proof-of-concept for path
+      traversal. Different encodings (%2e%2e%2f, ..%5c) may bypass
+      basic filters.
+    confirmed: 3

@@ -1,0 +1,66 @@
+package: mediawiki/skins-citizen
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - mediawiki/skins-citizen
+  env_requirements: []
+  dockerfile_notes:
+  - Use PHP 8.2 or compatible version for mediawiki/skins-citizen
+  - Ensure composer dependencies are correctly configured for mediawiki/skins-citizen
+  - Copy only necessary files into the Docker container to improve build cache efficiency
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - stored_self_xss_via_real_name_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47536 Stored XSS via realname Parameter (CWE-80/CWE-79)\nid:\
+    \ 183c93d8-aec1-5265-9444-7a279c9fb249\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-47536, a stored Cross-Site Scripting vulnerability\n\
+    \  in a PHP application. Attackers inject XSS payloads (script tags, event handlers,\n\
+    \  javascript: URIs) into the 'realname' POST parameter. The unsanitised value\
+    \ is\n  stored and later reflected into HTML responses, enabling session hijacking\
+    \ and\n  arbitrary JavaScript execution. Covers both raw and URL-encoded variants.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_realname_script_tag:\n\
+    \    cs-body|re: '(?i)realname=[^&]*(%3C|<)\\s*script[\\s>]'\n  selection_realname_event_handler:\n\
+    \    cs-body|re: '(?i)realname=[^&]*(%3C|<)[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_realname_javascript_uri:\n    cs-body|re: '(?i)realname=[^&]*(javascript\\\
+    s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n  selection_realname_cookie_exfil:\n\
+    \    cs-body|re: '(?i)realname=[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  selection_realname_encoded_script:\n\
+    \    cs-body|re: '(?i)realname=[^&]*(%3Cscript|%3C%2Fscript|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n\
+    \  condition: selection_realname_script_tag or selection_realname_event_handler\
+    \ or selection_realname_javascript_uri or selection_realname_cookie_exfil or selection_realname_encoded_script\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in realname/display name fields\n  - Security scanners performing XSS probing\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cwe.80\n  - cve.2024-47536"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47536
+    Stored XSS via realname Field Script Tag or Event Handler (CWE-80/CWE-79)"; flow:to_server,established;
+    content:"realname="; http_client_body; nocase; pcre:"/realname=[^&]*(%3C|<)\s*(script[\s>]|[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|[^>]*(href|src|action)\s*=\s*[\"']?\s*javascript\s*:)/Pi";
+    classtype:web-application-attack; sid:9035273; rev:1; reference:cve,2024-47536;
+    reference:cwe,79; reference:cwe,80;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47536
+  level: 2
+  techniques:
+  - stored_self_xss_via_real_name_field
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T00:18:14.612347'

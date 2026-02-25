@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-46328-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46328 Snowflake TOCTOU - Sensitive File Exfiltration via Config Swap"; flow:to_server,established; content:"POST"; http_method; pcre:"/[{,\"](?:configPath|filePath|path)\"\s*:\s*\"[^\"]*(?:\/etc\/|\/proc\/|\/root\/|\/home\/[^\"]*\/\.ssh\/|\.ssh\/|passwd|shadow|environ|authorized_keys|id_rsa|id_ed25519|cron)/Pi"; classtype:web-application-attack; sid:9013358; rev:1;)

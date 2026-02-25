@@ -1,0 +1,28 @@
+title: Twig SSTI Sandbox Bypass Attempt - CVE-2024-45411
+id: 588cf0a1-7ac8-5d1c-84bd-fb609164e06e
+status: experimental
+level: high
+description: Detects Twig Server-Side Template Injection (SSTI) sandbox bypass attempts
+  via HTTP requests. CVE-2024-45411 allows attackers to inject Twig template expressions
+  that escape the sandbox using constant(), arrow functions, filter chains, and internal
+  object access patterns.
+logsource:
+  category: webserver
+detection:
+  twig_uri:
+    cs-uri-query|re: (?i)\{\{[^}]*(constant\s*\(|_self\.|_context|convert_encoding|json_encode|getTemplateName|map\s*\(|reduce\s*\(|filter\s*\()
+  twig_body:
+    cs-body|re: (?i)\{\{[^}]*(constant\s*\(|_self\.|_context|convert_encoding|json_encode|getTemplateName|map\s*\(|reduce\s*\(|filter\s*\()
+  twig_tag_body:
+    cs-body|re: (?i)\{%[^%]*(for\s+\w+\s+in|block\s+|set\s+\w+\s*=)[^%]*%\}
+  condition: twig_uri or twig_body or twig_tag_body
+falsepositives:
+- Legitimate Twig template preview or development endpoints
+- Template editors with user-supplied content
+tags:
+- attack.initial_access
+- attack.t1190
+- cve.2024-45411
+- cwe.693
+source: generated
+quality: 1.0

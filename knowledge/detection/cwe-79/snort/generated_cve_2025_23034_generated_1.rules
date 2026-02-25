@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-23034-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-23034 WeGIA Reflected XSS via msg_e Parameter (CWE-79)"; flow:to_server,established; content:"msg_e="; http_uri; nocase; pcre:"/[?&]msg_e=[^&]*((%3C|<)\s*script[\s>]|(%3C|<)[^&]*\s+on(?:error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|document\.cookie|localStorage|fetch\s*\x28|XMLHttpRequest|eval\s*\x28|%3Cscript|%3C[^%]*%20on\w+%3D)/Ui"; classtype:web-application-attack; sid:9006068; rev:1; reference:cve,2025-23034; reference:cwe,79;)

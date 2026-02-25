@@ -1,0 +1,74 @@
+package: '@vendure/asset-server-plugin'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - '@vendure/asset-server-plugin'
+  - '@vendure/core'
+  env_requirements: []
+  dockerfile_notes:
+  - Use Node 20 as the base for @vendure/asset-server-plugin
+  - Install python3, make, and g++ for native dependencies
+  - Use --force flag with npm install for peer dependency issues
+  - Create asset directory and sample assets for testing
+  - Set sensitive config files (secrets.ini, .env) with dummy data
+  - Expose port 8080 for the Vendure server
+  - Build the application before running the server
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_raw_dotdot_sequences_with_curl_path_as_is
+  - url_encoded_directory_traversal_via_percent2F
+  - arbitrary_file_read_of_app_env_credentials
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_proc_self_environ
+  - dos_via_malformed_uri_percent80
+  failed_techniques: []
+  payload_hints:
+  - Server technology is Express, potentially vulnerable to Express-specific exploits
+  - Endpoint patterns can be mapped by observing HTTP response codes
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-48914 Path Traversal via Assets Endpoint\nid: ba15b40a-bf5a-5306-9d72-35b484e6e5e1\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-48914,\
+    \ a path traversal vulnerability in an Express.js application. Attackers supply\
+    \ dot-dot traversal sequences via the /assets/ endpoint to escape the web root\
+    \ and read arbitrary files such as .env, /etc/passwd, or application configuration\
+    \ files. The vulnerability is due to insufficient input validation (CWE-20) allowing\
+    \ path traversal (CWE-22).\nlogsource:\n  category: webserver\ndetection:\n  selection_assets_traversal:\n\
+    \    cs-uri-stem|re: (?i)\\/assets\\/.*(\\.\\.[/\\\\]|%2e%2e[%2f%5c]|%252e%252e)\n\
+    \  selection_traversal_uri:\n    cs-uri|re: (?i)(\\/assets\\/[^?#]*(\\.\\.[/\\\
+    \\]|%2e%2e[%2f%5c]|%252e%252e))\n  selection_sensitive_target:\n    cs-uri|re:\
+    \ (?i)\\/assets\\/.*(\\.\\.[/\\\\]|%2e%2e[%2f%5c]).*(\\.(env|cfg|ini|key|pem|crt|conf|json|yml|yaml)|etc\\\
+    /passwd|etc\\/shadow|proc\\/self|\\/root\\/|\\/home\\/)\n  condition: selection_assets_traversal\
+    \ or selection_traversal_uri or selection_sensitive_target\nfalsepositives:\n\
+    \  - Legitimate relative path references within the assets directory\n  - Authorized\
+    \ static file serving with relative paths\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.t1083\n  - cwe.22\n  - cwe.20\n  - cve.2024-48914"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-48914
+    Express.js Assets Path Traversal Attempt"; flow:to_server,established; content:"/assets/";
+    http_uri; pcre:"/\/assets\/[^\s]*(\.\.[\/ \\]|%2e%2e[%2f%5c]|%252e%252e)/Ui";
+    classtype:web-application-attack; sid:9063008; rev:1; reference:cve,2024-48914;
+    reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-48914
+  level: 2
+  techniques:
+  - path_traversal_via_raw_dotdot_sequences_with_curl_path_as_is
+  - url_encoded_directory_traversal_via_percent2F
+  - arbitrary_file_read_of_app_env_credentials
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_proc_self_environ
+  - dos_via_malformed_uri_percent80
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T02:23:05.120712'

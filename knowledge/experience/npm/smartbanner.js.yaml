@@ -1,0 +1,74 @@
+package: smartbanner.js
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - smartbanner.js
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - javascript_uri_href_injection_via_meta_tag
+  - reflected_xss_via_url_parameter
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - window_opener_abuse_tab_napping
+  - cookie_exfiltration_payload_via_fetch
+  failed_techniques: []
+  payload_hints:
+  - Server is Express; tailor exploits to Node.js/Express quirks
+  - Fetch API used; potential for data exfiltration via crafted requests
+  - Lack of robust input validation enables multiple injection attacks
+  - Cookies not properly secured; vulnerable to exfiltration
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-25300 smartbanner.js Open Redirect and XSS via javascript URI\
+    \ (CWE-601/CWE-79)\nid: 4d38ff38-828b-513c-9577-14d25cb2de73\nstatus: experimental\n\
+    level: high\ndescription: Detects exploitation of CVE-2025-25300, an Open Redirect\
+    \ and XSS vulnerability in smartbanner.js before 1.14.1 running on Express.js.\
+    \ Attackers supply a javascript URI or an external URL in the smart-banner URL\
+    \ or redirect parameter. The unsanitised value is rendered as an href in the banner\
+    \ element, enabling arbitrary JavaScript execution (CWE-79) or redirection to\
+    \ attacker-controlled sites (CWE-601). All exploitation spans are GET requests.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_javascript_uri_query:\n\
+    \    cs-uri-query|re: '(?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\\\
+    s*=\\s*[^&]*(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_javascript_uri_path:\n    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_open_redirect_external:\n    cs-uri-query|re: '(?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\\\
+    s*=\\s*(https?:\\/\\/(?!localhost|127\\.|10\\.|192\\.168\\.|::1)[^&]+|\\/\\/[^&]+|%2F%2F[^&]+)'\n\
+    \  selection_data_uri:\n    cs-uri-query|re: '(?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\\\
+    s*=\\s*[^&]*(data\\s*:|data%3A)'\n  selection_xss_exfil:\n    cs-uri-query|re:\
+    \ '(?i)(url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\\\
+    s*=\\s*[^&]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  condition: selection_javascript_uri_query or selection_javascript_uri_path\
+    \ or selection_open_redirect_external or selection_data_uri or selection_xss_exfil\n\
+    falsepositives:\n  - Legitimate SSO or OAuth flows redirecting to known trusted\
+    \ external identity providers\n  - Applications explicitly configured to allow\
+    \ external callback or banner URLs\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1566\n  - attack.t1059.007\n  - cwe.601\n  - cwe.79\n  - cve.2025-25300"
+  - 'alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25300
+    smartbanner.js XSS via javascript: URI in URL Parameter (CWE-601/CWE-79)"; flow:to_server,established;
+    http_method; content:"GET"; pcre:"/[?&](url|redirect|next|return|returnurl|goto|dest|destination|data-url|appurl|storeurl)\s*=\s*[^&\r\n]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A|data\s*:|data%3A)/Ui";
+    classtype:web-application-attack; sid:9034896; rev:1; reference:cve,2025-25300;
+    reference:cwe,601; reference:cwe,79;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25300
+  level: 2
+  techniques:
+  - javascript_uri_href_injection_via_meta_tag
+  - reflected_xss_via_url_parameter
+  - img_onerror_event_handler_injection
+  - script_tag_injection
+  - window_opener_abuse_tab_napping
+  - cookie_exfiltration_payload_via_fetch
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T22:45:18.382423'

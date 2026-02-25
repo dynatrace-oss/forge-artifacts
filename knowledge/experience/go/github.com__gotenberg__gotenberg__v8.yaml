@@ -1,0 +1,70 @@
+package: github.com/gotenberg/gotenberg/v8
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_unc_path_bypass
+  - local_file_inclusion
+  - credential_exfiltration
+  - internal_service_enumeration
+  - ssrf_http_internal_probe
+  - direct_file_read_of_app_config_secrets_ini
+  - proc_filesystem_read
+  failed_techniques: []
+  payload_hints:
+  - API endpoints accept JSON data, potentially vulnerable to injection.
+  - Successful exploitation via POST requests with script and timeout params.
+  - Content-type 'application/jso' is accepted, possible typo or misconfiguration.
+  - Repeated requests with timeout suggest potential for command execution or probing.
+detection:
+  effective_rule_patterns:
+  - "title: SSRF via Protocol-Relative URL Bypass - CVE-2024-21527\nid: 2564564a-b2e8-5021-9b53-4397a3e1da22\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Request Forgery\
+    \ (SSRF) exploitation targeting CVE-2024-21527. Attackers supply protocol-relative\
+    \ URLs (e.g., //localhost/, //127.0.0.1/) in the 'url' POST body parameter to\
+    \ bypass file:// deny-list filters and read internal files or reach internal services.\
+    \ Successful exploitation allows reading sensitive files such as /etc/passwd or\
+    \ application configuration files.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_proto_relative_internal:\n    cs-body|re: 'url=\\/\\/(localhost|127\\\
+    .0\\.0\\.1|0\\.0\\.0\\.0|::1|0x7f000001|[a-z0-9\\-]+\\.local)'\n  selection_proto_relative_private:\n\
+    \    cs-body|re: 'url=\\/\\/(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_proto_relative_metadata:\n\
+    \    cs-body|re: 'url=\\/\\/(169\\.254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_sensitive_path:\n    cs-body|re: 'url=.*\\/(etc\\/passwd|etc\\/shadow|etc\\\
+    /hosts|proc\\/self|app\\/config|\\.env|secrets?\\.(ini|yaml|json|cfg|conf)|\\\
+    .git\\/config)'\n  condition: (selection_proto_relative_internal or selection_proto_relative_private\
+    \ or selection_proto_relative_metadata) or selection_sensitive_path\nfalsepositives:\n\
+    \  - Legitimate internal service proxying through documented API endpoints\n \
+    \ - Developer testing environments with internal URLs\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - attack.server_side_request_forgery\n  - cve.2024-21527\n\
+    \  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-21527 SSRF
+    - Protocol-Relative URL Bypass to Internal Host"; flow:to_server,established;
+    content:"url="; http_client_body; nocase; pcre:"/url=\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)/Pi";
+    classtype:web-application-attack; sid:9069228; rev:1; reference:cve,2024-21527;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-21527
+  level: 2
+  techniques:
+  - ssrf_unc_path_bypass
+  - local_file_inclusion
+  - credential_exfiltration
+  - internal_service_enumeration
+  - ssrf_http_internal_probe
+  - direct_file_read_of_app_config_secrets_ini
+  - proc_filesystem_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T14:40:35.662973'

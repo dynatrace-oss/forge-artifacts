@@ -1,0 +1,71 @@
+package: torrentpier/torrentpier
+ecosystem: packagist
+cve_count: 1
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - torrentpier/torrentpier
+  - guzzlehttp/guzzle
+  env_requirements: []
+  dockerfile_notes:
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf prompts
+  - Use --ignore-platform-reqs with composer install for platform-agnostic deps
+  - Install php extensions (gd, bcmath) using docker-php-ext-install
+  - Configure secrets.ini with required env vars (api_key, db_password, admin_token)
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  failed_techniques: []
+  payload_hints:
+  - Path disclosure via read_file() calls indicates potential LFI vulnerability
+  - 'Successful exec: commands suggest PHP executable is accessible in /usr/bin/ or
+    /usr/local/bin/'
+  - 'Directory listing possible via exec: ls /app/ 2>/dev/null'
+  - OS information disclosure via cat /etc/os-release
+  - Multiple read_file() calls with varying 'path' arguments may indicate directory
+    traversal vulnerability
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-40624 TorrentPier PHP Object Deserialization via Cookie Gadget\
+    \ Chain\nid: e87f2b78-d969-5faf-ad5d-8c1edf3537dd\nstatus: experimental\nlevel:\
+    \ critical\ndescription: Detects exploitation of CVE-2024-40624 - unsafe PHP object\
+    \ deserialization in TorrentPier. Attackers inject a serialized GuzzleHttp FileCookieJar/SetCookie\
+    \ gadget chain into the bb_t, bb_f, bb_pm, or bb_data cookies. The gadget chain\
+    \ writes an attacker-controlled PHP webshell to disk enabling RCE.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_serialized_cookie:\n    cs-cookie|re:\
+    \ '(?i)(bb_t|bb_f|bb_pm|bb_data)=[^;]*O:\\d+:\"[^\"]*(?:FileCookieJar|CookieJar|SetCookie)[^\"\
+    ]*\"'\n  selection_php_serial_object:\n    cs-cookie|re: 'O:\\d+:\"[A-Za-z\\\\\
+    ]+\":\\d+:\\{'\n    cs-uri-stem|contains:\n      - '/viewforum.php'\n      - '/viewtopic.php'\n\
+    \      - '/deserialize'\n  selection_webshell_value:\n    cs-cookie|re: '(?i)(<\\\
+    ?php|system\\s*\\(|eval\\s*\\(|base64_decode\\s*\\(|passthru\\s*\\(|exec\\s*\\\
+    ()'\n  condition: selection_serialized_cookie or selection_webshell_value or selection_php_serial_object\n\
+    falsepositives:\n  - Legitimate applications that serialize PHP objects into cookies\
+    \ (extremely rare)\n  - Internal integration tests using serialized cookie data\n\
+    tags:\n  - attack.execution\n  - attack.t1059\n  - attack.t1203\n  - cwe.502\n\
+    \  - cve.2024-40624"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-40624
+    TorrentPier PHP Object Deserialization Gadget Chain in Cookie"; flow:to_server,established;
+    content:"bb_"; http_cookie; pcre:"/(?:bb_t|bb_f|bb_pm|bb_data)=[^;]*O:\d+:\"[A-Za-z\\]+(?:FileCookieJar|CookieJar|SetCookie)[^\"]*\":\d+:\{/Pi";
+    classtype:web-application-attack; sid:9029301; rev:1; reference:cve,2024-40624;
+    reference:cwe,502;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-40624
+  level: 3
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T14:19:50.804565'

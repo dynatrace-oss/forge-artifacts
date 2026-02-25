@@ -1,0 +1,71 @@
+package: github.com/bishopfox/sliver
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.21-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - ssrf_http_internal_probe
+  - direct_internal_endpoint_access
+  - credential_exfiltration
+  - internal_port_scanning
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-27090 SSRF via Unauthorized Reverse Tunnel Creation\nid: 17d6b432-b208-52e8-818f-7b6273a3a2f7\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects Server-Side Request\
+    \ Forgery (SSRF) exploitation targeting CVE-2025-27090\n  in Sliver C2 Teamserver.\
+    \ An attacker triggers reverse tunnel creation without\n  operator authorization,\
+    \ causing the server to connect to attacker-controlled\n  internal loopback addresses\
+    \ and arbitrary internal ports. Successful exploitation\n  is indicated by HTTP\
+    \ 200 responses containing SSRF connection results to loopback\n  or private-range\
+    \ hosts.\nlogsource:\n  category: webserver\ndetection:\n  selection_tunnel_endpoint:\n\
+    \    cs-uri|re: '(?i)/(tunnel|session|implant|operator|rpc|grpc|connect|reverse)[s]?(/|$)'\n\
+    \  selection_internal_ip_query:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(127\\\
+    .0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|0x7f000001)'\n  selection_private_range_query:\n\
+    \    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(10\\\
+    .\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\\
+    .\\d+)'\n  selection_metadata_query:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=https?://(169\\\
+    .254\\.169\\.254|metadata\\.google\\.internal|instance-data|fd00:ec2::254)'\n\
+    \  selection_dangerous_scheme_query:\n    cs-uri-query|re: '(?i)[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n\
+    \  selection_internal_ip_body:\n    cs-body|re: '\"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)\"\
+    ?\\s*[=:]\\s*\"?https?://(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1|169\\.254\\\
+    .169\\.254)'\n  selection_private_range_body:\n    cs-body|re: '\"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)\"\
+    ?\\s*[=:]\\s*\"?https?://(10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\\
+    .\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)'\n  selection_dangerous_scheme_body:\n \
+    \   cs-body|re: '\"?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)\"\
+    ?\\s*[=:]\\s*\"?(file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect)://'\n  selection_loopback_port_body:\n\
+    \    cs-body|re: '(127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|::1):\\d{2,5}'\n  condition:\
+    \ >\n    selection_tunnel_endpoint or\n    selection_internal_ip_query or selection_private_range_query\
+    \ or\n    selection_metadata_query or selection_dangerous_scheme_query or\n  \
+    \  selection_internal_ip_body or selection_private_range_body or\n    selection_dangerous_scheme_body\
+    \ or selection_loopback_port_body\nfalsepositives:\n  - Legitimate internal tunnel\
+    \ management by authorized operators\n  - Developer testing environments with\
+    \ loopback addresses\ntags:\n  - attack.initial_access\n  - attack.t1190\n  -\
+    \ attack.server_side_request_forgery\n  - cve.2025-27090\n  - cwe.918"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-27090 SSRF
+    - Unauthorized Reverse Tunnel to Internal/Loopback Host (Sliver Teamserver)";
+    flow:to_server,established; pcre:"/[?&]?(url|uri|target|dest|host|addr|address|endpoint|connect|peer|remote|server|ip)=(?:https?:\/\/(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|169\.254\.169\.254|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)|(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar|data|expect):\/\/)/Ui";
+    classtype:web-application-attack; sid:9004671; rev:1; reference:cve,2025-27090;
+    reference:cwe,918;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-27090
+  level: 2
+  techniques:
+  - ssrf_http_internal_probe
+  - direct_internal_endpoint_access
+  - credential_exfiltration
+  - internal_port_scanning
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T23:04:50.184540'

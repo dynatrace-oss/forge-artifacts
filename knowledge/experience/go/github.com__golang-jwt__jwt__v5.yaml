@@ -1,0 +1,57 @@
+package: github.com/golang-jwt/jwt/v5
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - JWT Token Period Flooding (CVE-2025-30204)
+  - Asymmetric Resource Consumption Attack (CWE-405)
+  - O(n) Memory Allocation Exploitation via ParseUnverified
+  - Concurrent Request Flooding (1200+ requests)
+  - Multi-Wave Sustained Attack Pattern
+  - Memory Pressure Testing (up to 9.5GB aggregate allocation)
+  failed_techniques: []
+  payload_hints:
+  - 'Target endpoints that read Authorization: Bearer tokens; inject crafted JWTs
+    in the Authorization header.'
+  - Add many extra '.' delimiters inside the token to amplify parsing loops and CPU
+    overhead.
+  - Embed very large base64 claim values (MBs) to trigger huge allocations during
+    decode/unmarshal.
+  - Warm up with medium-sized tokens, then escalate to heavy payloads to bypass simple
+    rate limits.
+  - Staggered parallel waves (stop/start bursts) increase cumulative memory use while
+    avoiding early connection drops.
+  - "200 responses seen until memory pressure rises, then requests begin returning\
+    \ 400 quickly\u2014parse failure under load."
+  - Overloaded responses showed truncated content-type (e.g., 'application/jso');
+    watch for header corruption under stress.
+  - Focus on endpoints that do stateless token parsing (no DB calls); these consume
+    CPU/memory asymmetrically and are high-value targets.
+  - Vary claim sizes programmatically to discover the per-request allocation threshold
+    that causes failure.
+  - Prefer many concurrent parsings to exploit allocator and GC behavior rather than
+    relying solely on single huge requests.
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2025-30204
+  level: 2
+  techniques:
+  - JWT Token Period Flooding (CVE-2025-30204)
+  - Asymmetric Resource Consumption Attack (CWE-405)
+  - O(n) Memory Allocation Exploitation via ParseUnverified
+  - Concurrent Request Flooding (1200+ requests)
+  - Multi-Wave Sustained Attack Pattern
+  - Memory Pressure Testing (up to 9.5GB aggregate allocation)
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:39:55.079080'

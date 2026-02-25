@@ -1,0 +1,75 @@
+package: python
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.12.0-slim
+  working_deps:
+  - flask
+  - python
+  env_requirements: []
+  dockerfile_notes:
+  - Pin python base image version to avoid unexpected updates
+  - List 'flask' before 'python' in requirements.txt to avoid pip install failure
+  - Use 'python' package with caution as it's not a real package and may cause pip
+    install to fail
+  failed_approaches:
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: python. You MUST import and use the REAL library,\
+    \ not build mocked/simulated code. | build=Fal"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\nSTEP 3/8: ENV DEBIAN_FRONTEND=noninteractive\n\
+    --> db1cf33d6f24\nSTEP 4/8: COPY r"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - asyncio_writelines_buffer_exhaustion_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - resource_exhaustion_via_large_response_streaming
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 Python server header indicates potential Python framework
+  - GET requests with large response bodies can cause resource exhaustion
+  - Timeouts can be triggered using asyncio_writelines_buffer_exhaustion_dos
+  - Concurrent requests can exhaust worker resources in Python apps
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-12254 asyncio writelines Buffer Exhaustion DoS Attempt\nid: 30de9d0d-c505-55af-8c6d-736a634cc9d3\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-12254,\
+    \ a resource exhaustion vulnerability in Python asyncio StreamWriter.writelines()\
+    \ (CWE-400/CWE-770). An attacker sends repeated HTTP GET requests to a Werkzeug/asyncio-backed\
+    \ endpoint with large chunk_size parameters, causing unbounded write-buffer growth\
+    \ and server memory/CPU exhaustion.\nlogsource:\n  category: webserver\ndetection:\n\
+    \  selection_chunk_param:\n    cs-uri|re: '(?i)[?&]chunk_size=\\d{4,}'\n  selection_connection_close_flood:\n\
+    \    cs-method: GET\n    cs-headers|contains: 'connection: close'\n    sc-status:\n\
+    \      - 200\n      - 503\n      - 500\n  selection_large_response:\n    cs-method:\
+    \ GET\n    sc-bytes|gt: 500000\n  condition: selection_chunk_param or (selection_connection_close_flood\
+    \ and selection_large_response)\nfalsepositives:\n  - Legitimate high-throughput\
+    \ streaming endpoints with large chunk sizes\n  - CDN or proxy health checks generating\
+    \ large responses\ntags:\n  - attack.impact\n  - attack.t1499\n  - attack.t1499.002\n\
+    \  - cwe.400\n  - cwe.770\n  - cve.2024-12254"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-12254 asyncio
+    writelines Buffer Exhaustion DoS Attempt"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/[?&]chunk_size=\d{4,}/Ui"; classtype:attempted-dos; reference:cve,2024-12254;
+    sid:9052230; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-12254
+  level: 2
+  techniques:
+  - asyncio_writelines_buffer_exhaustion_dos
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_worker_exhaustion
+  - resource_exhaustion_via_large_response_streaming
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T11:12:47.113429'
+- cve_id: CVE-2025-4516
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-27T17:02:21.925311'

@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-25184-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-25184 CRLF Log Injection via User-Controlled Parameter"; flow:to_server,established; pcre:"/(?:username|user|login|name|email)=[^&\r\n]*(?:%0[aAdD]|%0[dD]%0[aA]|\r\n|\n)/Pi"; classtype:web-application-attack; sid:9073784; rev:1;)

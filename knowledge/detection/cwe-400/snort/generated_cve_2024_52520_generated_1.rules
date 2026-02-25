@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-52520-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-52520 Resource Exhaustion via Unbounded URL Fetch Endpoint"; flow:to_server,established; content:"GET"; http_method; pcre:"/(?:resolve[-_]?link|fetch[-_]?url|link[-_]?check|url[-_]?fetch|open[-_]?graph|og[-_]?fetch|preview)[^\s]*[?&]url=https?:\/\//Ui"; classtype:attempted-dos; sid:9062133; rev:1;)

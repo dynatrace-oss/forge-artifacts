@@ -1,0 +1,53 @@
+title: CVE-2025-27145 copyparty Filename XSS via innerHTML Sink (CWE-83/CWE-79)
+id: e59701a2-a551-5027-809a-daecfecb1397
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-27145, a stored/reflected Cross-Site
+  Scripting vulnerability in copyparty (versions <= 1.16.14). Attackers upload files
+  whose filenames contain HTML/JavaScript payloads (script tags, event handlers, javascript:
+  URIs). The filename is inserted unsanitised into a JavaScript string that is later
+  assigned to innerHTML, enabling arbitrary JavaScript execution. Covers raw and URL-encoded
+  variants in the upload filename parameter and URI path.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_filename_script_tag:
+    cs-uri|re: (?i)(filename|name)=[^&\s]*(%3C|<)\s*script[\s>%]
+  selection_filename_event_handler:
+    cs-uri|re: (?i)(filename|name)=[^&\s]*(%3C|<)(img|svg|body|input|iframe|video|audio|object|embed|source)[^&\s]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_filename_javascript_uri:
+    cs-uri|re: (?i)(filename|name)=[^&\s]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_path_script_tag:
+    cs-uri-stem|re: (?i)(%3C|<)\s*script[\s>%]
+  selection_path_event_handler:
+    cs-uri-stem|re: (?i)(%3C|<)(img|svg|body|input|iframe)[^/]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_body_script_tag:
+    cs-body|re: (?i)(filename|name)\s*=\s*[^;\r\n]*(%3C|<)\s*script[\s>%]
+  selection_body_event_handler:
+    cs-body|re: (?i)(filename|name)\s*=\s*[^;\r\n]*(img|svg|body|input|iframe)[^;\r\n]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_body_javascript_uri:
+    cs-body|re: (?i)(filename|name)\s*=\s*[^;\r\n]*(javascript\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)
+  selection_body_cookie_exfil:
+    cs-body|re: (?i)(filename|name)\s*=\s*[^;\r\n]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  condition: 'selection_filename_script_tag or selection_filename_event_handler or
+    selection_filename_javascript_uri or selection_path_script_tag or selection_path_event_handler
+    or selection_body_script_tag or selection_body_event_handler or selection_body_javascript_uri
+    or selection_body_cookie_exfil
+
+    '
+falsepositives:
+- Legitimate file uploads with HTML-like characters in filenames from rich-text or
+  code editors
+- Security scanners performing XSS probing against copyparty or similar file-sharing
+  endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.83
+- cwe.79
+- cve.2025-27145
+source: generated
+quality: 1.0

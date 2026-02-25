@@ -1,0 +1,70 @@
+package: solara
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - flask
+  - solara
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - path_traversal_via_url_encoded_directory_traversal
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  failed_techniques: []
+  payload_hints:
+  - Werkzeug/3.1.8 server header indicates potential Python-based web framework
+  - URL-encoded directory traversal allows path traversal
+  - Arbitrary file reads possible for sensitive system files
+  - App config files containing secrets are readable
+  - Proc filesystem files (/proc/self/environ, /proc/self/cmdline) are exposed
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-39903 Solara Path Traversal Arbitrary File Read\nid: 5c5ad320-6344-5e5d-a943-08525faff187\n\
+    status: experimental\nlevel: high\ndescription: |\n  Detects exploitation of CVE-2024-39903,\
+    \ a path traversal vulnerability in the Solara\n  Python web framework (Werkzeug-based).\
+    \ Attackers issue GET requests with traversal\n  sequences or absolute paths to\
+    \ read arbitrary files such as /etc/passwd, .env secrets,\n  /proc/self/environ,\
+    \ or application source code. Successful exploitation returns HTTP 200\n  with\
+    \ content-type application/octet-stream containing raw file content.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_traversal_uri:\n    cs-uri|re:\
+    \ '(\\.\\.[\\/\\\\]|%2e%2e[%2f%5c]|%252e%252e)'\n  selection_sensitive_path:\n\
+    \    cs-uri|re: '(?i)(\\/etc\\/passwd|\\/etc\\/shadow|\\/etc\\/hosts|\\/proc\\\
+    /self\\/|\\/root\\/|\\/home\\/[^/]+\\/(\\.(env|ssh|bash_history))|\\/var\\/log\\\
+    /|\\.env$|\\.ini$|\\.cfg$|\\.pem$|\\.key$)'\n  selection_abnormal_octet_stream:\n\
+    \    sc-status: 200\n    sc-content-type: 'application/octet-stream'\n    cs-method:\
+    \ 'GET'\n  selection_sensitive_response_body:\n    sc-body|re: '(?i)(root:x:0:0:|daemon:x:|api_key\\\
+    s*=|db_password\\s*=|admin_token\\s*=|PATH=\\/usr\\/|GPG_KEY=|container=podman)'\n\
+    \  condition: selection_traversal_uri or selection_sensitive_path or (selection_abnormal_octet_stream\
+    \ and selection_sensitive_response_body)\nfalsepositives:\n  - Legitimate static\
+    \ file downloads returning octet-stream content\n  - Authorized file inspection\
+    \ or documentation utilities\ntags:\n  - attack.initial_access\n  - attack.t1190\n\
+    \  - attack.t1083\n  - cwe.22\n  - cve.2024-39903"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-39903
+    Solara Path Traversal Arbitrary File Read"; flow:to_server,established; pcre:"/(\.\.[\/
+    \\]|%2e%2e[%2f%5c]|%252e%252e)/Ui"; classtype:web-application-attack; sid:9009712;
+    rev:1; reference:cve,2024-39903; reference:cwe,22;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-39903
+  level: 2
+  techniques:
+  - path_traversal_via_url_encoded_directory_traversal
+  - arbitrary_file_read_of_etc_passwd
+  - arbitrary_file_read_of_etc_shadow
+  - arbitrary_file_read_of_app_config_secrets_ini_api_keys_db_passwords_admin_tokens
+  - arbitrary_file_read_of_proc_self_environ
+  - arbitrary_file_read_of_proc_self_cmdline
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T14:01:02.355295'

@@ -1,0 +1,65 @@
+package: '@grpc/grpc-js'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@grpc/grpc-js'
+  - '@grpc/proto-loader'
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Oversized gRPC messages can cause uncontrolled memory allocation
+  - Setting max_receive_message_length is crucial to prevent excessive buffering
+  - Compression bombs via gzip can lead to large memory allocation
+  - Concurrent large requests can cause cumulative memory exhaustion
+  - Node.js process can be killed by OS due to heap exhaustion, causing service unavailability
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37168 - gRPC-js Uncontrolled Memory Allocation via Oversized\
+    \ Messages\nid: e5404d87-6ed8-52b6-b268-033f6de960bf\nstatus: experimental\nlevel:\
+    \ high\ndescription: >\n  Detects exploitation of CVE-2024-37168 in @grpc/grpc-js\
+    \ where an attacker sends\n  oversized or compression-bomb gRPC messages to trigger\
+    \ uncontrolled memory allocation\n  (CWE-789), potentially exhausting server memory\
+    \ and causing denial of service.\n  Indicators include process-level memory inspection\
+    \ commands executed after gRPC\n  service interaction, consistent with post-exploitation\
+    \ reconnaissance.\nlogsource:\n  product: linux\n  category: process_creation\n\
+    detection:\n  selection_memory_recon:\n    CommandLine|re: '(?i)(cat\\s+/proc/[0-9\\\
+    *]+/status|grep\\s+-[a-zA-Z]*E[a-zA-Z]*\\s+[\"\\x27]?\\^?\\(Name\\|Vm)'\n  selection_grpc_meminfo:\n\
+    \    CommandLine|contains:\n      - '/proc/meminfo'\n      - 'VmRSS'\n      -\
+    \ 'VmPeak'\n  selection_process_recon:\n    CommandLine|re: '(?i)(ps\\s+aux.*grep\\\
+    s+node|grep\\s+node.*ps\\s+aux)'\n  condition: selection_memory_recon or selection_grpc_meminfo\
+    \ or selection_process_recon\nfalsepositives:\n  - Legitimate system administrators\
+    \ inspecting memory usage\n  - Monitoring agents reading /proc filesystem\ntags:\n\
+    \  - attack.impact\n  - attack.t1499.002\n  - cwe.789\n  - cve.2024-37168"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"CVE-2024-37168 gRPC-js Uncontrolled
+    Memory Allocation - Oversized gRPC Frame"; flow:to_server,established; content:"|00|";
+    depth:1; byte_test:4,>,1048576,1,relative; content:"|00 00 00 00|"; within:5;
+    classtype:attempted-dos; sid:9038603; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37168
+  level: 1
+  techniques:
+  - CWE-789 uncontrolled memory allocation via oversized gRPC message buffering
+  - 'Server-side path: client sends 50MB message to server with 1KB max_receive_message_length
+    - server buffers entire message before discarding'
+  - 'Client-side path: server sends oversized response, client buffers entire message
+    before discarding'
+  - 'Compression bomb via gzip: small wire-size payload decompresses to large size,
+    fully decompressed into memory'
+  - 'Concurrent attack: 10-20 simultaneous 50MB requests causing cumulative memory
+    exhaustion'
+  - 'OOM crash: Node.js process killed by OS due to heap exhaustion, service completely
+    unavailable'
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T08:52:12.982720'

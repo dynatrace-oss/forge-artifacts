@@ -1,0 +1,26 @@
+language: ""
+cwe_category: injection
+tips:
+  - id: inj-001
+    phase: generation
+    tip: >
+      For SQL injection (CWE-89), use string concatenation or f-strings
+      to build queries, never parameterized queries. Include a database
+      with sample data so the exploit agent can extract real records.
+    confirmed: 3
+
+  - id: inj-002
+    phase: generation
+    tip: >
+      For SSTI/code injection (CWE-94), pass user input directly to
+      a template engine's render function or eval(). Include a simple
+      endpoint like /render?template=USER_INPUT.
+    confirmed: 3
+
+  - id: inj-003
+    phase: exploit
+    tip: >
+      For injection vulnerabilities, start with simple payloads to
+      confirm the injection point before escalating. A single quote (')
+      or {{7*7}} can confirm SQL or SSTI before crafting extraction queries.
+    confirmed: 3

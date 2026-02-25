@@ -1,0 +1,37 @@
+title: ImageSharp GIF LZW Out-of-Bounds Write Attempt (CVE-2024-41131)
+id: e29fa61b-1e97-58d8-a458-3d54dfc86ad6
+status: experimental
+level: high
+description: 'Detects exploitation attempts against SixLabors ImageSharp''s GIF LZW
+  decoder (CVE-2024-41131). Attackers submit crafted GIF files with oversized LZW
+  minCodeSize values (>= 12) via multipart form upload to image-processing endpoints.
+  This triggers an out-of-bounds write in the LZW decoder (CWE-787), potentially causing
+  memory corruption or denial of service.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_endpoint:
+    cs-method: POST
+    cs-uri|re: (?i)(decode.?gif|gif.?decode|image.?process|upload|render|convert)
+    cs-content-type|contains: multipart/form-data
+  selection_error:
+    cs-method: POST
+    cs-uri|re: (?i)(decode.?gif|gif.?decode|image.?process|upload|render|convert)
+    sc-status:
+    - 500
+    - 400
+  condition: selection_endpoint or selection_error
+falsepositives:
+- Legitimate GIF uploads to image processing services
+- Automated image conversion pipelines
+tags:
+- attack.initial_access
+- attack.t1190
+- cve.2024-41131
+- cwe.787
+references:
+- https://github.com/SixLabors/ImageSharp/security/advisories/GHSA-wj3h-8526-g4jf
+source: generated
+quality: 1.0

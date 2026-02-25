@@ -1,0 +1,36 @@
+title: CVE-2024-47063 Stored XSS via Label Name Field (CWE-79)
+id: 47542372-b27d-5ccb-8f79-e00189ee8d41
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-47063, a stored Cross-Site Scripting
+  vulnerability in a Werkzeug/Python web application. Attackers inject XSS payloads
+  into the ''labels[].name'' field of a JSON POST body (e.g., task label submission
+  endpoints). Payloads include script tags performing cookie/localStorage exfiltration
+  via Image beacons, fetch(), or XMLHttpRequest. The unsanitised value is later rendered
+  in HTML responses, enabling session hijacking.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_script_tag:
+    cs-body|re: (?i)"name"\s*:\s*"[^"]*(<script[\s>]|<\/script>|javascript\s*:)
+  selection_event_handler:
+    cs-body|re: (?i)"name"\s*:\s*"[^"]*(<[^"]*\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)
+  selection_exfil_patterns:
+    cs-body|re: (?i)"name"\s*:\s*"[^"]*(document\.cookie|localStorage|sessionStorage|fetch\s*\(|XMLHttpRequest|eval\s*\(|atob\s*\()
+  selection_svg_xss:
+    cs-body|re: (?i)"name"\s*:\s*"[^"]*(<svg|<img|<iframe|<body)[^"]*\s+on(error|load|click|focus|mouseover)\s*=
+  condition: selection_script_tag or selection_event_handler or selection_exfil_patterns
+    or selection_svg_xss
+falsepositives:
+- Legitimate label names containing HTML in rich-text or code-editor interfaces
+- Security scanners performing XSS probing against task/label endpoints
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-47063
+source: generated
+quality: 1.0

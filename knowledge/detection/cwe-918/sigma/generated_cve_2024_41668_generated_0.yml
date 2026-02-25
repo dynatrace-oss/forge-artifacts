@@ -1,0 +1,44 @@
+title: SSRF via Proxy Endpoint Path Manipulation - CVE-2024-41668
+id: b4a1275b-c730-5534-8126-87bd04225f3d
+status: experimental
+level: high
+description: 'Detects Server-Side Request Forgery (SSRF) exploitation targeting CVE-2024-41668.
+  A Spring Boot application exposes a /proxy endpoint that forwards requests using
+  RestTemplate. Attackers craft URI paths containing internal/loopback addresses with
+  bypass techniques such as semicolon-encoded slashes (http:;/;/), single-slash schemes
+  (http:/), double-encoded slashes (%252F%252F), or direct internal IP references
+  to reach internal services. Successful exploitation triggers HTTP 500 responses
+  as the server attempts to proxy to internal targets.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_proxy_internal_ip:
+    cs-uri|re: /proxy/.*(?:127\.0\.0\.1|localhost|0\.0\.0\.0|::1|0x7f000001)
+  selection_proxy_private_range:
+    cs-uri|re: /proxy/.*(?:10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)
+  selection_proxy_metadata:
+    cs-uri|re: /proxy/.*(?:169\.254\.169\.254|metadata\.google\.internal|instance-data|fd00:ec2::254)
+  selection_proxy_scheme_bypass:
+    cs-uri|re: /proxy/https?:[;%]
+  selection_proxy_encoded_slashes:
+    cs-uri|re: /proxy/.*%252[Ff]
+  selection_proxy_dangerous_scheme:
+    cs-uri|re: /proxy/(?:file|gopher|dict|ftp|ldap|sftp|tftp|jar)[:/%]
+  condition: 'selection_proxy_internal_ip or selection_proxy_private_range or selection_proxy_metadata
+    or selection_proxy_scheme_bypass or selection_proxy_encoded_slashes or selection_proxy_dangerous_scheme
+
+    '
+falsepositives:
+- Legitimate reverse proxy configurations forwarding to internal services via documented
+  endpoints
+- Developer testing environments with internal URLs
+tags:
+- attack.initial_access
+- attack.t1190
+- attack.server_side_request_forgery
+- cve.2024-41668
+- cwe.918
+source: generated
+quality: 1.0

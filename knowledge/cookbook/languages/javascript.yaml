@@ -1,0 +1,120 @@
+language: javascript
+cwe_category: ''
+tips:
+- id: js-001
+  phase: generation
+  tip: Use Express.js for most Node.js CVE reproductions. Listen on a configurable
+    port (e.g., process.env.PORT || 8080) with app.listen(). Use npm install --force
+    to bypass audit blocks on vulnerable packages.
+  confirmed: 1
+- id: js-002
+  phase: generation
+  tip: 'Ensure "main" in package.json points to the correct entry file (e.g., server.js).
+    Never create package-lock.json manually.
+
+    '
+  confirmed: 3
+- id: auto-001
+  phase: generation
+  tip: Remove unused dependencies from package.json to prevent npm install failures,
+    FABRICATION DETECTED errors, and E404 errors.
+  confirmed: 1
+- id: js-003
+  phase: generation
+  tip: 'Many npm packages (better-sqlite3, bcrypt, sharp, canvas, argon2) require
+    native C/C++ compilation via node-gyp. If the package or any transitive dependency
+    uses native code, add build tools BEFORE npm install in the Dockerfile: RUN apt-get
+    update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*.
+    Without this, node:20-slim builds will fail with gyp ERR or prebuild-install errors.
+
+    '
+  confirmed: 5
+- id: js-004
+  phase: generation
+  tip: Every dependency declared in package.json MUST be imported and used meaningfully
+    in the source code to trigger the intended vulnerable code path.
+  confirmed: 1
+- id: auto-002
+  phase: generation
+  tip: When a required npm package version is not found, verify the version number
+    in package.json, ensure it matches the version required by the vulnerable package,
+    and check if the package is available on npm registry.
+  confirmed: 1
+- id: js-005
+  phase: generation
+  tip: When a vulnerable package is not declared in package.json, add it manually
+    with npm install <package-name> or yarn add <package-name>, ensure it's required/imported
+    in the application code, and verify its correct usage triggers the intended vulnerable
+    code path.
+  confirmed: 1
+- id: auto-003
+  phase: generation
+  tip: Ensure the imported library is not only imported or required but also used
+    in a meaningful way that triggers the intended vulnerable code path.
+  confirmed: 1
+- id: js-006
+  phase: generation
+  tip: Remove unused dependencies from package.json and ensure all declared dependencies
+    are imported and used in the source code to avoid FABRICATION DETECTED errors.
+  confirmed: 1
+- id: js-007
+  phase: generation
+  tip: When encountering ERR_PACKAGE_PATH_NOT_EXPORTED, check if the package version
+    is compatible with the Node.js version used in the Docker image.
+  confirmed: 1
+- id: auto-004
+  phase: generation
+  tip: Set TERM environment variable or use DEBIAN_FRONTEND=noninteractive in Dockerfile
+    to avoid debconf frontend errors during apt-get operations.
+  confirmed: 1
+- id: auto-005
+  phase: generation
+  tip: Verify that all dependencies in package.json are available on the npm registry
+    and have the correct version number.
+  confirmed: 1
+- id: auto-006
+  phase: generation
+  tip: When a specific version of a dependency is not found, check if it's available
+    on the npm registry and consider using a different version or a more lenient version
+    specifier in package.json.
+  confirmed: 1
+- id: auto-007
+  phase: generation
+  tip: When encountering debconf frontend errors during apt-get operations in Docker,
+    set the TERM environment variable or use the DEBIAN_FRONTEND=noninteractive flag
+    to avoid interactive prompts.
+  confirmed: 1
+- id: auto-008
+  phase: generation
+  tip: Remove unused dependencies from package.json to avoid FABRICATION DETECTED
+    errors, E404 errors, and npm install failures.
+  confirmed: 1
+- id: js-008
+  phase: generation
+  tip: Ensure declared vulnerable packages in package.json are meaningfully used in
+    the application code to effectively reproduce CWE conditions.
+  confirmed: 1
+- id: js-009
+  phase: generation
+  tip: When multiple FABRICATION DETECTED errors occur for different dependencies,
+    ensure each dependency is properly imported and used in the source code to avoid
+    repeated errors.
+  confirmed: 1
+- id: auto-009
+  phase: generation
+  tip: When a package is not found on the npm registry, verify the package name and
+    version number, and consider using a different or more lenient version specifier
+    in package.json.
+  confirmed: 1
+- id: js-010
+  phase: generation
+  tip: When a Docker build fails due to a command timeout, check the Dockerfile for
+    resource-intensive operations like 'npm install' with many dependencies, and consider
+    optimizing them or increasing the timeout limit.
+  confirmed: 1
+- id: js-011
+  phase: generation
+  tip: When a vulnerable package is missing from package.json, add it manually and
+    ensure it's required/imported in the application code to trigger the intended
+    vulnerable code path.
+  confirmed: 1

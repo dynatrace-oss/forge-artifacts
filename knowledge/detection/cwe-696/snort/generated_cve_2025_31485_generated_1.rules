@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31485-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-31485 API Platform GraphQL Property Security Cache Bypass Attempt"; flow:to_server,established; content:"/graphql"; http_uri; content:"POST"; http_method; pcre:"/\[\s*\{[^}]{0,200}\"query\"\s*:[^}]{0,500}\}\s*,\s*\{[^}]{0,200}\"query\"\s*:/Pi"; classtype:web-application-attack; reference:cve,2025-31485; sid:9036832; rev:1;)

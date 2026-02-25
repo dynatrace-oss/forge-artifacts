@@ -1,0 +1,34 @@
+title: ANSI/Control Sequence Injection in Git Credential Prompt (CVE-2024-50349)
+id: d8c2b6ba-d6f4-53fb-aeec-b7c39643bf81
+status: experimental
+level: high
+description: Detects ANSI escape sequences or control characters embedded in HTTP
+  requests targeting Git credential prompt endpoints. Attackers inject terminal control
+  sequences into URL userinfo or username fields to spoof trusted hosts in credential
+  prompts (CVE-2024-50349).
+logsource:
+  category: webserver
+detection:
+  selection_ansi_raw:
+    cs-uri|re: (?i)%1[Bb]\[|%1[Bb]%5[Bb]|\x1b\[|\x1b%5[Bb]
+  selection_control_chars:
+    cs-uri|re: (?i)%0[0-8aAbBcCdDeEfF]|%1[0-9aAbBcCdDeEfF]
+  selection_body_ansi:
+    cs-body|re: (?i)\\u001[Bb]|\\x1[Bb]|\x1b\[2[Kk]|\x1b\[[0-9]+[A-Za-z]
+  selection_body_control:
+    cs-body|re: '[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f]'
+  condition: selection_ansi_raw or selection_control_chars or selection_body_ansi
+    or selection_body_control
+falsepositives:
+- Legitimate applications that encode ANSI sequences in API payloads
+- Debugging endpoints that echo raw terminal data
+tags:
+- attack.initial_access
+- attack.credential_access
+- attack.t1056.001
+- cve.2024-50349
+- cwe.116
+- cwe.147
+- cwe.150
+source: generated
+quality: 1.0

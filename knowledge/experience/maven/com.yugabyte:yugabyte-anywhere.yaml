@@ -1,0 +1,71 @@
+package: com.yugabyte:yugabyte-anywhere
+ecosystem: maven
+cve_count: 1
+build:
+  working_base_image: maven:3.9-eclipse-temurin-17
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use maven:3.9-eclipse-temurin-17 for building Java apps with Maven 3.9
+  - Eclipse Temurin 17 is compatible with yugabyte-anywhere
+  - Run 'mvn dependency:go-offline' before copying src to optimize Docker cache
+  - Skip tests during build with '-DskipTests' to speed up the process
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - get_backup_configs_api_unmasked_sas_token
+  - get_individual_backup_config_unmasked_sas_token
+  - trigger_backup_run_to_generate_log_entries_with_sas_token
+  - read_backup_logs_extract_unredacted_sig_parameter
+  - reconstruct_azure_blob_storage_urls_with_extracted_sas_tokens
+  - enumerate_all_backup_configs_and_extract_credentials
+  - probe_actuator_and_additional_endpoints
+  failed_techniques: []
+  payload_hints:
+  - /api/v1/backup-configs endpoint returns unmasked SAS tokens
+  - dtCookie header suggests Dynatrace monitoring is in use
+  - Actuator endpoint probing revealed additional info disclosure
+  - Backup log entries contain unredacted sig parameter
+  - Azure Blob Storage URLs can be reconstructed with extracted SAS tokens
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-11165 SAS Token Exposure via Backup Config API\nid: 91cdd440-d2ae-5a33-9b63-5ade29fd303e\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects HTTP GET requests\
+    \ to backup configuration API endpoints that return\n  unmasked SAS tokens or\
+    \ cloud storage credentials in the response body.\n  CVE-2024-11165 affects applications\
+    \ that expose Azure SAS tokens or similar\n  cloud storage secrets through backup\
+    \ configuration APIs without masking\n  sensitive fields (CWE-532).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_backup_api:\n    cs-method: GET\n\
+    \    cs-uri-stem|re: '(?i)/(api/)?backup[s]?(/configs?|/settings?|/list|/status)?(/|$)'\n\
+    \  selection_sas_in_response:\n    cs-uri-query|re: '(?i)(sas[_-]?token|sig=|sv=|se=|sp=|sr=|st=|spr=|sip=)'\n\
+    \  selection_cloud_storage_params:\n    cs-uri-stem|re: '(?i)/(api/)?(backup|storage|blob|cloud)[s]?'\n\
+    \    cs-uri-query|re: '(?i)(location|url|endpoint|connection[_-]?string)\\s*[=&]'\n\
+    \  condition: selection_backup_api or (selection_cloud_storage_params and selection_sas_in_response)\n\
+    falsepositives:\n  - Legitimate authenticated backup configuration management\
+    \ by administrators\n  - Automated backup provisioning scripts over secured internal\
+    \ channels\ntags:\n  - attack.credential_access\n  - attack.t1552\n  - attack.t1552.001\n\
+    \  - cwe.532\n  - cve.2024-11165"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-11165 CWE-532
+    SAS Token Exposure via Backup Config API"; flow:to_server,established; content:"GET";
+    http_method; pcre:"/\/(?:api\/)?backup[s]?(?:\/config[s]?|\/setting[s]?|\/list|\/status)?(?:\/|\?|$)/Ui";
+    pcre:"/(?:sas[_-]?token|sig=|sv=|se=|sp=|sr=|location=|connection[_-]?string)[^&\s]{8,}/Ui";
+    classtype:policy-violation; sid:9045008; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-11165
+  level: 2
+  techniques:
+  - get_backup_configs_api_unmasked_sas_token
+  - get_individual_backup_config_unmasked_sas_token
+  - trigger_backup_run_to_generate_log_entries_with_sas_token
+  - read_backup_logs_extract_unredacted_sig_parameter
+  - reconstruct_azure_blob_storage_urls_with_extracted_sas_tokens
+  - enumerate_all_backup_configs_and_extract_credentials
+  - probe_actuator_and_additional_endpoints
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-26T06:41:04.693513'

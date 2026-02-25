@@ -1,0 +1,37 @@
+title: CVE-2024-50342 Symfony NoPrivateNetworkHttpClient SSRF Bypass - Internal Network
+  Probe
+id: b903ac76-76f0-54fc-833d-51944397060e
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-50342, an information disclosure vulnerability
+  in Symfony''s NoPrivateNetworkHttpClient. An attacker sends HTTP GET requests to
+  a /fetch endpoint with a url parameter pointing to internal/loopback addresses,
+  bypassing private-network restrictions and leaking internal service responses. Matches
+  requests targeting RFC-1918 or loopback addresses via the url query parameter.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_fetch_internal_loopback:
+    cs-method: GET
+    cs-uri-stem|contains: /fetch
+    cs-uri-query|re: (?i)url=https?://(127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.|localhost[:/])
+  selection_fetch_internal_response:
+    cs-method: GET
+    sc-status: 200
+    cs-uri-stem|contains: /fetch
+    cs-uri-query|contains: url=
+    rs-content-type|contains: application/json
+  condition: selection_fetch_internal_loopback or selection_fetch_internal_response
+falsepositives:
+- Legitimate proxy or fetch endpoints with proper authentication and allowlists
+- Internal health-check systems using loopback addresses
+tags:
+- attack.discovery
+- attack.t1590
+- attack.t1083
+- cwe.200
+- cve.2024-50342
+source: generated
+quality: 1.0

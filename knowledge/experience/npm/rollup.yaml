@@ -1,0 +1,71 @@
+package: rollup
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - rollup
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - dom_clobbering_img_name_currentscript
+  - reflected_xss_via_src_parameter
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - html_attribute_injection_xss
+  failed_techniques: []
+  payload_hints:
+  - Express server likely allows injection via user-controlled input.
+  - XSS payloads successful via img and script tags.
+  - Server responds with 200 OK to malicious GET requests.
+  - x-powered-by header reveals server tech stack (Express).
+  - L2 exploitation achieved using DOM clobbering and attribute injection.
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-47068 Reflected XSS in Express.js Application\nid: bfc8f876-6e18-5144-9a87-7b1448cc4cc7\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-47068,\
+    \ a reflected Cross-Site Scripting vulnerability\n  in an Express.js application.\
+    \ Attackers inject XSS payloads (script tags, JavaScript\n  URI schemes, HTML\
+    \ event handlers) into GET request URI parameters that are reflected\n  unsanitised\
+    \ into HTML responses (text/html). Covers raw and URL-encoded variants.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_script_tag_uri:\n    cs-uri|re:\
+    \ '(?i)(<script[\\s>]|%3Cscript[\\s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n\
+    \    cs-uri|re: '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)\\s*%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_query_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|javascript\\s*:|javascript%3A)'\n  selection_query_event_handler:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*on(error|load|click|focus|mouseover)%3D)'\n  selection_query_cookie_exfil:\n\
+    \    cs-uri-query|re: '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\\
+    s*\\(|XMLHttpRequest|eval\\s*\\(|atob\\s*\\()'\n  condition: selection_script_tag_uri\
+    \ or selection_event_handler_uri or selection_javascript_uri or selection_query_script_tag\
+    \ or selection_query_event_handler or selection_query_cookie_exfil\nfalsepositives:\n\
+    \  - Security scanners performing XSS probing\n  - Legitimate rich-text content\
+    \ submitted in URL parameters\ntags:\n  - attack.initial_access\n  - attack.t1189\n\
+    \  - attack.t1059.007\n  - cwe.79\n  - cve.2024-47068"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-47068
+    Reflected XSS via GET Parameter in Express.js App (CWE-79)"; flow:to_server,established;
+    http_method; content:"GET"; pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript|javascript%3A|document\.cookie|eval\s*\x28)/Ui";
+    classtype:web-application-attack; sid:9025062; rev:1; reference:cve,2024-47068;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47068
+  level: 2
+  techniques:
+  - dom_clobbering_img_name_currentscript
+  - reflected_xss_via_src_parameter
+  - script_tag_injection
+  - img_onerror_event_handler_injection
+  - html_attribute_injection_xss
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T23:42:20.194903'

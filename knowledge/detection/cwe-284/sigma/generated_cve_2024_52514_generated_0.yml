@@ -1,0 +1,29 @@
+title: Unauthorized Folder Copy/Move via Improper Access Control - CVE-2024-52514
+id: 03744522-e690-5885-a39c-023960521047
+status: experimental
+level: high
+description: Detects unauthorized folder copy or move operations exploiting improper
+  access control (CWE-284) in CVE-2024-52514. An attacker enumerates shared folders
+  via unauthenticated GET requests, then issues a POST with a JSON source/destination
+  body to copy or exfiltrate folder contents to an attacker-controlled path.
+logsource:
+  category: webserver
+detection:
+  selection_post_folder_op:
+    cs-method: POST
+    cs-body|re: (?i)"source"\s*:\s*"(/[^"]+)"\s*,\s*"destination"\s*:\s*"(/[^"]+)"
+  selection_shared_path:
+    cs-body|re: (?i)"source"\s*:\s*"/(share|shared|public|upload|folder|files|data)[^"]*"
+  condition: selection_post_folder_op and selection_shared_path
+falsepositives:
+- Legitimate authorized folder copy or move operations by authenticated administrators
+- Application-internal file management workflows
+tags:
+- attack.privilege_escalation
+- attack.collection
+- attack.t1548
+- attack.t1074
+- cwe.284
+- cve.2024-52514
+source: generated
+quality: 1.0

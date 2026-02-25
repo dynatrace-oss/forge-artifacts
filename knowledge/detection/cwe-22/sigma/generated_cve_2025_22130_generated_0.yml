@@ -1,0 +1,39 @@
+title: CVE-2025-22130 Path Traversal in Git Repository Name Parameter
+id: 858689ad-b543-5a34-be4a-6b84725e7517
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2025-22130, a path traversal vulnerability
+  in a Git-repository-serving web application. Attackers supply dot-dot traversal
+  sequences as repository name parameters (e.g. ../config/secrets) which the application
+  resolves to paths outside the intended root, appending a .git suffix. This enables
+  arbitrary file read and write, including writing cron backdoors or ld.so.preload
+  entries. The server response leaks the resolved_path in JSON, confirming traversal
+  success.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_traversal_uri:
+    cs-uri|re: (\.\.[\/\\]|%2e%2e[%2f%5c]|%252e%252e)
+  selection_traversal_body:
+    cs-body|re: '"name"\s*:\s*"[^"]*(\.\.[\/ \\]|%2e%2e[%2f%5c])[^"]*"'
+  selection_sensitive_resolved_path:
+    cs-body|re: '"resolved_path"\s*:\s*"[^"]*(/etc/|/proc/|/root/|/home/|/var/|/tmp/)[^"]*\.git"'
+  selection_sensitive_write:
+    cs-body|re: '"resolved_path"\s*:\s*"[^"]*(cron\.d|ld\.so\.preload|passwd|shadow|ssh\/authorized_keys|profile|rc\.local|init\.d)[^"]*"'
+  condition: selection_traversal_uri or selection_traversal_body or selection_sensitive_resolved_path
+    or selection_sensitive_write
+falsepositives:
+- Legitimate Git hosting applications serving repositories with relative path names
+- Authorized administrative tools using path-based repository resolution
+tags:
+- attack.initial_access
+- attack.persistence
+- attack.t1190
+- attack.t1083
+- attack.t1505
+- cwe.22
+- cve.2025-22130
+source: generated
+quality: 1.0

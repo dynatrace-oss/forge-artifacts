@@ -1,0 +1,231 @@
+package: rails-html-sanitizer
+ecosystem: rubygems
+cve_count: 4
+build:
+  working_base_image: ruby:3.2-slim
+  working_deps:
+  - sinatra
+  - puma
+  - rails-html-sanitizer
+  - nokogiri
+  - loofah
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - math_annotation_xml_namespace_confusion_mxss
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - script_tag_injection
+  - namespace_confusion_mxss_via_svg_style_bypass
+  - namespace_confusion_mxss_via_math_style_bypass
+  - math_mtext_mglyph_img_onerror_injection
+  - reflected_xss_via_sanitize_endpoint
+  failed_techniques: []
+  payload_hints:
+  - Directly requiring 'loofah' and 'rails/html/sanitizer' in Ruby code can be used
+    to test exploitability.
+  - Searching for 'app.rb' in /app* paths can reveal sensitive application code locations.
+  - Local health check endpoints (e.g., http://localhost:51415/health) may be present.
+  - Repeated execution of exploit scripts can be used to achieve L1 exploitation level.
+  - Content-type header manipulation can trigger HTTP 500 errors.
+  - Error messages in HTTP 500 responses leak sensitive info.
+  - Exploit scripts can be reused to achieve higher exploitation levels.
+  - Local health check endpoints may be present on non-standard ports.
+  - Manipulating content-type headers can trigger HTTP 500 errors, potentially revealing
+    sensitive info.
+  - Reflected XSS is possible via the sanitize endpoint, indicating inadequate input
+    validation.
+  - Namespace confusion MXSS via SVG and Math style bypasses are effective techniques.
+  - img_onerror event handler injection is a viable payload pattern for exploitation.
+  - Cookie exfiltration payloads can be used to extract sensitive data.
+  - Error messages in HTTP 500 responses leak sensitive information about the application.
+  - Namespace confusion MXSS via SVG style bypass is effective
+  - img_onerror event handler injection works as a payload pattern
+  - Cookie exfiltration payloads can extract sensitive data
+  - Content-type header manipulation triggers HTTP 500 errors
+  - Error messages in HTTP 500 responses leak sensitive info
+  - Reflected XSS is possible via inadequate input validation
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-53988 Rails HTML Sanitizer XSS Bypass Attempt (CWE-79)\nid: 3776e9f9-5eb9-5a9d-b399-dd9321f9b3f3\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2024-53988,\
+    \ a Cross-Site Scripting vulnerability in\n  rails-html-sanitizer <= 1.6.0 (using\
+    \ loofah). Attackers submit HTML content\n  containing vectors that bypass the\
+    \ Rails SafeListSanitizer \u2014 including SVG/MathML\n  namespace confusion,\
+    \ javascript: URI schemes, HTML event handlers, and script tag\n  variants \u2014\
+    \ which are rendered unsanitised in victim browsers. Covers both GET\n  parameters\
+    \ and POST body submissions to Rails applications.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_script_tag:\n    cs-uri-query|re: '(?i)(<script[\\s>]|%3Cscript[\\\
+    s%]|<\\/script>|%3C%2Fscript)'\n  selection_event_handler_uri:\n    cs-uri-query|re:\
+    \ '(?i)(<[^>]+\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)%3D)'\n  selection_javascript_uri:\n\
+    \    cs-uri-query|re: '(?i)(javascript\\s*:|javascript%3A|%6A%61%76%61%73%63%72%69%70%74%3A)'\n\
+    \  selection_svg_mathml_bypass:\n    cs-uri-query|re: '(?i)(<(svg|math|annotation-xml)[^>]*>|<(foreignObject|set|animate)[^>]*\\\
+    s+on\\w+\\s*=)'\n  selection_body_script:\n    cs-body|re: '(?i)(<script[\\s>]|<\\\
+    /script>|javascript\\s*:)'\n  selection_body_event_handler:\n    cs-body|re: '(?i)<[^>]+\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change|input|paste)\\\
+    s*='\n  selection_body_svg_mathml:\n    cs-body|re: '(?i)(<(svg|math|annotation-xml)[^>]*>.*<(script|foreignObject|set|animate)|<math[^>]*>.*<annotation-xml[^>]*encoding\\\
+    s*=\\s*[\"\\x27]?text/html)'\n  selection_body_cookie_exfil:\n    cs-body|re:\
+    \ '(?i)(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  condition: >\n    selection_script_tag or selection_event_handler_uri\
+    \ or selection_javascript_uri\n    or selection_svg_mathml_bypass or selection_body_script\
+    \ or selection_body_event_handler\n    or selection_body_svg_mathml or selection_body_cookie_exfil\n\
+    falsepositives:\n  - Legitimate HTML content submitted via rich-text or code editors\
+    \ in Rails applications\n  - Security scanners performing XSS probing against\
+    \ Rails endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-53988"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53988
+    Rails HTML Sanitizer XSS Bypass Attempt (CWE-79)"; flow:to_server,established;
+    pcre:"/(<script[\s>]|javascript\s*:|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=|%3Cscript|javascript%3A|<(svg|math|annotation-xml)[^>]*>|<foreignObject[^>]*\s+on\w+\s*=|document\.cookie|eval\s*\x28)/Pi";
+    classtype:web-application-attack; sid:9054513; rev:1; reference:cve,2024-53988;
+    reference:cwe,79;)
+  - "title: CVE-2024-53986 XSS via MathML Namespace Confusion and HTML Injection Bypass\n\
+    id: f29583ea-fcfc-5550-9271-da8768dcf292\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-53986, a Cross-Site Scripting\
+    \ vulnerability\n  triggered by MathML/HTML namespace confusion. Attackers submit\
+    \ HTML containing\n  <math><mtext><table><mglyph><style> constructs to break out\
+    \ of the MathML\n  namespace and inject arbitrary HTML event handlers (e.g., onerror,\
+    \ onload) into\n  the rendered output, bypassing HTML sanitizers. Covers both\
+    \ raw and URL-encoded\n  variants submitted via GET query parameters or POST body\
+    \ to sanitizer endpoints.\nlogsource:\n  category: webserver\ndetection:\n  selection_mathml_namespace_confusion:\n\
+    \    cs-uri-query|re: '(?i)<math[^>]*>.*(<mtext|<mglyph|<malignmark|<annotation-xml)'\n\
+    \  selection_mathml_style_escape:\n    cs-uri-query|re: '(?i)(<math[^>]*>|<mtext[^>]*>|<mglyph[^>]*>).*<style[^>]*>'\n\
+    \  selection_mathml_event_handler:\n    cs-uri-query|re: '(?i)(<math|<mtext|<mglyph|<annotation-xml)[^>]*>.*(<img|<svg|<iframe|<body|<input)[^>]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_body_mathml_namespace:\n    cs-body|re: '(?i)<math[^>]*>.*(<mtext|<mglyph|<malignmark|<annotation-xml)'\n\
+    \  selection_body_mathml_style_escape:\n    cs-body|re: '(?i)(<math[^>]*>|<mtext[^>]*>|<mglyph[^>]*>).*<style[^>]*>'\n\
+    \  selection_body_mathml_event_handler:\n    cs-body|re: '(?i)(<math|<mtext|<mglyph|<annotation-xml)[^>]*>.*(<img|<svg|<iframe|<body|<input)[^>]*\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_encoded_mathml:\n    cs-uri-query|re: '(?i)(%3Cmath|%3Cmtext|%3Cmglyph).*(%3Cstyle|%3Cimg|%3Csvg|on(error|load|click|focus|mouseover)%3D)'\n\
+    \  condition: >\n    selection_mathml_namespace_confusion or\n    selection_mathml_style_escape\
+    \ or\n    selection_mathml_event_handler or\n    selection_body_mathml_namespace\
+    \ or\n    selection_body_mathml_style_escape or\n    selection_body_mathml_event_handler\
+    \ or\n    selection_encoded_mathml\nfalsepositives:\n  - Legitimate MathML content\
+    \ with nested HTML elements in rich-text editors\n  - Security scanners performing\
+    \ XSS probing against sanitizer endpoints\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1189\n  - attack.t1059.007\n  - cwe.79\n  - cve.2024-53986"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53986
+    XSS via MathML Namespace Confusion HTML Injection Bypass (CWE-79)"; flow:to_server,established;
+    pcre:"/<math[^>]*>|%3Cmath)[^\x00]*((<mtext|<mglyph|<malignmark|%3Cmtext|%3Cmglyph)[^\x00]*(<style[\s>]|%3Cstyle|<img[^>]*\s+on(error|load|click|focus|mouseover)\s*=|%3Cimg[^>]*on(error|load|click|focus|mouseover)%3D))/Ui";
+    classtype:web-application-attack; sid:9049047; rev:1; reference:cve,2024-53986;
+    reference:cwe,79;)
+  - "title: CVE-2024-53987 XSS via SVG Style Tag Namespace Confusion (CWE-79)\nid:\
+    \ 824b35da-707e-56a9-b042-e9390cb30937\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2024-53987, a Cross-Site Scripting vulnerability\n\
+    \  triggered by SVG/CSS namespace confusion. Attackers submit an HTML/JSON payload\n\
+    \  containing nested <svg><style><style> constructs that break out of the SVG\n\
+    \  namespace and inject arbitrary script tags or event handlers. The unsanitised\n\
+    \  input is reflected or stored and executed in victim browsers, enabling cookie\n\
+    \  exfiltration and arbitrary JavaScript execution. Covers raw and URL-encoded\n\
+    \  variants submitted via GET query parameters or POST body (e.g., \"input\" JSON\
+    \ field).\nlogsource:\n  category: webserver\ndetection:\n  selection_svg_style_escape:\n\
+    \    cs-body|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<style[^>]*>.*<\\/style>'\n  selection_svg_style_script_inject:\n\
+    \    cs-body|re: '(?i)<svg[^>]*>.*<style[^>]*>[^<]*<\\/style[^>]*>.*<script[\\\
+    s>]'\n  selection_svg_event_handler:\n    cs-body|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<[^>]+\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_input_svg_xss:\n    cs-body|re: '(?i)\"input\"\\s*:\\s*\"[^\"\
+    ]*<svg[^\"]*<style[^\"]*<(\\/style|script[\\s>]|[^>]+\\s+on(error|load|click|focus|mouseover)\\\
+    s*=)'\n  selection_input_script_tag:\n    cs-body|re: '(?i)\"input\"\\s*:\\s*\"\
+    [^\"]*(<script[\\s>]|<\\/script>|javascript\\s*:)'\n  selection_input_event_handler:\n\
+    \    cs-body|re: '(?i)\"input\"\\s*:\\s*\"[^\"]*<[^\"]*\\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_input_cookie_exfil:\n    cs-body|re: '(?i)\"input\"\\s*:\\s*\"\
+    [^\"]*(document\\.cookie|localStorage|sessionStorage|fetch\\s*\\(|XMLHttpRequest|eval\\\
+    s*\\(|atob\\s*\\()'\n  selection_uri_svg_xss:\n    cs-uri-query|re: '(?i)(<svg[^>]*>.*<style|%3Csvg[^>]*%3E.*%3Cstyle).*(<\\\
+    /style>.*<script|%3C%2Fstyle%3E.*%3Cscript)'\n  condition: >\n    selection_svg_style_escape\
+    \ or selection_svg_style_script_inject or\n    selection_svg_event_handler or\
+    \ selection_input_svg_xss or\n    selection_input_script_tag or selection_input_event_handler\
+    \ or\n    selection_input_cookie_exfil or selection_uri_svg_xss\nfalsepositives:\n\
+    \  - Legitimate SVG content with nested style elements submitted via rich-text\
+    \ or code editors\n  - Security scanners performing XSS probing against sanitizer\
+    \ endpoints\ntags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n\
+    \  - cwe.79\n  - cve.2024-53987"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53987
+    XSS via SVG Style Namespace Confusion Script Injection (CWE-79)"; flow:to_server,established;
+    pcre:"/<svg[^>]*>|%3Csvg)[^\x00]*(<style[^>]*>[^\x00]*<\/style[^>]*>[^\x00]*<script[\s>]|<style[^>]*>[^\x00]*<style[^>]*>[^\x00]*<\/style|on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)/Pi";
+    classtype:web-application-attack; sid:9066552; rev:1; reference:cve,2024-53987;
+    reference:cwe,79;)
+  - "title: CVE-2024-53985 rails-html-sanitizer XSS via SVG/MathML Style Namespace\
+    \ Confusion\nid: a3f91c2e-7b84-4d1a-9e56-c8d0f3b21a47\nstatus: experimental\n\
+    level: high\ndescription: >\n  Detects exploitation of CVE-2024-53985, a Cross-Site\
+    \ Scripting vulnerability in\n  rails-html-sanitizer <= 1.6.0 (Nokogiri backend).\
+    \ Attackers submit HTML containing\n  nested <svg><style> or <math><style> constructs\
+    \ that exploit Nokogiri's foreign-content\n  serialization bug to break out of\
+    \ the SVG/MathML namespace and inject arbitrary\n  HTML event handlers or script\
+    \ tags that bypass the Rails SafeListSanitizer.\n  Covers GET query parameters\
+    \ and POST body submissions to Rails sanitizer endpoints.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_svg_style_escape:\n    cs-uri-query|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<\\\
+    /style>'\n  selection_svg_style_body:\n    cs-body|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<\\\
+    /style>'\n  selection_math_style_escape:\n    cs-uri-query|re: '(?i)<math[^>]*>.*<style[^>]*>'\n\
+    \  selection_math_style_body:\n    cs-body|re: '(?i)<math[^>]*>.*<style[^>]*>'\n\
+    \  selection_svg_event_handler:\n    cs-uri-query|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<[^>]+\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_svg_event_handler_body:\n    cs-body|re: '(?i)<svg[^>]*>.*<style[^>]*>.*<[^>]+\\\
+    s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\\\
+    s*='\n  selection_svg_script_inject:\n    cs-uri-query|re: '(?i)<svg[^>]*>.*<style[^>]*>[^<]*<\\\
+    /style[^>]*>.*<script[\\s>]'\n  selection_svg_script_inject_body:\n    cs-body|re:\
+    \ '(?i)<svg[^>]*>.*<style[^>]*>[^<]*<\\/style[^>]*>.*<script[\\s>]'\n  selection_encoded_svg_style:\n\
+    \    cs-uri-query|re: '(?i)(%3Csvg|%3Cmath)[^\\x00]*(%3Cstyle|%3C%2Fstyle)[^\\\
+    x00]*(on(error|load|click|focus|mouseover)%3D|%3Cscript)'\n  condition: >\n  \
+    \  selection_svg_style_escape or selection_svg_style_body or\n    selection_math_style_escape\
+    \ or selection_math_style_body or\n    selection_svg_event_handler or selection_svg_event_handler_body\
+    \ or\n    selection_svg_script_inject or selection_svg_script_inject_body or\n\
+    \    selection_encoded_svg_style\nfalsepositives:\n  - Legitimate SVG or MathML\
+    \ content with nested style elements submitted via rich-text or code editors\n\
+    \  - Security scanners performing XSS probing against Rails sanitizer endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.t1189\n  - attack.t1059.007\n  -\
+    \ cwe.79\n  - cve.2024-53985"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-53985
+    rails-html-sanitizer XSS via SVG/MathML Style Namespace Confusion (CWE-79)"; flow:to_server,established;
+    pcre:"/(<svg[^>]*>|<math[^>]*>)[^\x00]*<style[^>]*>[^\x00]*(<\/style[^>]*>[^\x00]*(<script[\s>]|<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=)|<style[^>]*>[^\x00]*<\/style)/Pi";
+    classtype:web-application-attack; sid:9080237; rev:1; reference:cve,2024-53985;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-53988
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:33:53.334377'
+- cve_id: CVE-2024-53986
+  level: 2
+  techniques:
+  - math_annotation_xml_namespace_confusion_mxss
+  - img_onerror_event_handler_injection
+  - cookie_exfiltration_payload
+  - script_tag_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:39:30.961007'
+- cve_id: CVE-2024-53987
+  level: 2
+  techniques:
+  - namespace_confusion_mxss_via_svg_style_bypass
+  - namespace_confusion_mxss_via_math_style_bypass
+  - math_mtext_mglyph_img_onerror_injection
+  - cookie_exfiltration_payload
+  - reflected_xss_via_sanitize_endpoint
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:44:53.909274'
+- cve_id: CVE-2024-53985
+  level: 2
+  techniques:
+  - namespace_confusion_mxss_via_svg_style_bypass
+  - namespace_confusion_mxss_via_math_style_bypass
+  - cookie_exfiltration_payload
+  - img_onerror_event_handler_injection
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T10:49:23.998133'

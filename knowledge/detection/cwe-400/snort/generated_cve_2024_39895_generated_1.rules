@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-39895-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-39895 GraphQL Field Duplication DoS Attempt"; flow:to_server,established; content:"POST"; http_method; content:"/graphql"; http_uri; content:"_aggregated"; http_client_body; pcre:"/(\b\w+\b)(?:\s+\1){9,}/Pi"; classtype:attempted-dos; sid:9013062; rev:1;)

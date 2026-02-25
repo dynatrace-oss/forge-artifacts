@@ -1,0 +1,33 @@
+title: Sensitive Session Cookie Issued Without Secure Flag (CWE-614)
+id: 8ce04e89-7530-52ad-8c39-2e3384a2fb55
+status: experimental
+level: medium
+description: "Detects HTTP responses that set a session or authentication cookie without\
+  \ the Secure attribute. This indicates CWE-614 \u2014 the cookie can be transmitted\
+  \ over unencrypted HTTP, enabling interception and session hijacking (CVE-2024-10718).\n"
+logsource:
+  category: webserver
+detection:
+  set_cookie_response:
+    sc-status|contains:
+    - '200'
+    - '302'
+    cs-method: POST
+    cs-uri|contains:
+    - /login
+    - /signin
+    - /auth
+    - /session
+  cookie_without_secure:
+    sc-set-cookie|re: (?i)(session|sess|auth|token|sid|PHPSESSID|JSESSIONID|ASP\.NET_SessionId)[^;]*(?!.*;\s*Secure)
+  condition: set_cookie_response and cookie_without_secure
+falsepositives:
+- Internal development or staging environments intentionally using HTTP
+- Load balancer health-check endpoints that set non-sensitive cookies
+tags:
+- attack.credential_access
+- attack.t1539
+- cwe.614
+- cve.2024-10718
+source: generated
+quality: 1.0

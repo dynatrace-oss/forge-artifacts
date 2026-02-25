@@ -1,0 +1,75 @@
+package: github.com/openfga/openfga
+ecosystem: go
+cve_count: 2
+build:
+  working_base_image: golang:1.23-bullseye
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes:
+  - Use Go 1.23 or compatible version to build openfga.
+  - Set CGO_ENABLED=0 when building openfga to ensure static linking.
+  - Copy go.mod and main.go before running go mod tidy to leverage Docker cache.
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/hashicorp/go-retryablehttp\
+    \ v0.7.7\ngo: downloading g"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/go-logr/stdr\
+    \ v1.2.2\ngo: downloading github.com/antl"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/antlr4-go/antlr/v4\
+    \ v4.13.1\ngo: downloading github.c"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: OpenFGA Authorization Bypass via Cache Poisoning - CVE-2025-46331\nid:\
+    \ f8f36cca-dd4b-5302-b052-23c8f1f6d82d\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2025-46331 in OpenFGA where cyclic group membership\
+    \ tuples are written to poison the authorization check cache, causing subsequent\
+    \ checks to return incorrect results and enabling authorization bypass (CWE-284).\
+    \ Attacker writes tuples forming a cycle (e.g., group:a#member@group:b#member)\
+    \ then issues rapid Check API calls to exploit stale cached cycle-detection results.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_tuple_write_cycle:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)/stores/[^/]+/write'\n    cs-body|re:\
+    \ '(?i)\"user\"\\s*:\\s*\"group:[^#\"]+#[^\"]+@group:[^#\"]+#[^\"]+\"'\n  selection_check_api:\n\
+    \    cs-method: POST\n    cs-uri|re: '(?i)/stores/[^/]+/check'\n    cs-body|re:\
+    \ '(?i)\"tuple_key\"\\s*:\\s*\\{[^}]*\"user\"\\s*:\\s*\"(group:[^#\"]+#[^\"]+|user:[^\"\
+    ]+)\"'\n  selection_batch_check:\n    cs-method: POST\n    cs-uri|re: '(?i)/stores/[^/]+/(batch-check|check)'\n\
+    \    cs-body|re: '(?i)\"authorization_model_id\"\\s*:\\s*\"[0-9A-Z]{26}\"'\n \
+    \ condition: selection_tuple_write_cycle or (selection_check_api and selection_batch_check)\n\
+    falsepositives:\n  - Legitimate OpenFGA applications writing group membership\
+    \ tuples\n  - Authorized authorization model testing\ntags:\n  - attack.privilege_escalation\n\
+    \  - attack.t1548\n  - cwe.284\n  - cve.2025-46331"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46331
+    OpenFGA Authorization Bypass via Cyclic Tuple Cache Poisoning"; flow:to_server,established;
+    content:"POST"; http_method; pcre:"/\/stores\/[^\/]+\/write/Ui"; pcre:"/\"user\"\s*:\s*\"group:[^#\"]+#[^\"]+@group:[^#\"]+#[^\"]+\"/Pi";
+    classtype:web-application-attack; sid:9042709; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-25196
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T23:03:33.789613'
+- cve_id: CVE-2025-46331
+  level: 2
+  techniques:
+  - http_probing
+  - exploit_script
+  - file_read
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-27T14:36:34.159038'

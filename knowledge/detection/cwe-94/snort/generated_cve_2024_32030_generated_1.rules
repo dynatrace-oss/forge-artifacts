@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-32030-generated-1
+# quality: 1.0
+alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-32030 Kafka UI Groovy Script Injection RCE Attempt"; flow:to_server,established; content:"/messages"; http_uri; content:"GROOVY_SCRIPT"; http_uri; pcre:"/filterType=GROOVY_SCRIPT/Ui"; pcre:"/(?:\.execute\(\)|Runtime\.getRuntime|ProcessBuilder|\.exec\(|getClass\(\)\.forName|GroovyShell|ScriptEngineManager|evaluate\(|new\s+Script)/Pi"; classtype:web-application-attack; sid:9021107; rev:1; reference:cve,2024-32030; reference:cwe,94; reference:cwe,502;)

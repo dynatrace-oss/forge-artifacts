@@ -1,0 +1,67 @@
+package: gin-vue-admin
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\n20"
+  - "MISSING VULNERABLE PACKAGE \u2014 'gin-vue-admin' is not declared in go.mod.\
+    \ You MUST add it as a require directive and import it in your Go source files.\
+    \ | build=False deploy=False health=False"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - SQL injection via unsanitized ORDER BY clause (CVE-2024-37896)
+  - Error-based SQL injection to confirm vulnerability (HTTP 500 with SQLite error)
+  - Boolean-based blind SQL injection using CASE WHEN to enumerate schema
+  - Direct data exfiltration via ORDER BY subquery injection
+  - Password hash cracking (MD5 and SHA256) against extracted credentials
+  failed_techniques: []
+  payload_hints:
+  - ORDER BY clause is vulnerable to SQL injection with 'id' parameter
+  - SQLite error messages reveal DB tech in HTTP 500 responses
+  - CASE WHEN statements can be used for boolean-based blind SQL injection
+  - Subqueries in ORDER BY can exfiltrate data directly
+  - Extracted credentials use MD5 and SHA256 hashes, crackable with rainbow tables
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-37896 SQL Injection via ORDER BY Parameter Manipulation\nid:\
+    \ 3e7b462d-e7c7-57af-83ba-6c0198c4d479\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects SQL injection exploitation of CVE-2024-37896 where an attacker manipulates\
+    \ an ORDER BY or sort parameter to inject SQLite expressions, enabling blind enumeration\
+    \ and full credential exfiltration from the users table.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_orderby_injection:\n        cs-uri-query|re:\
+    \ '(?i)(order[\\s%20]+by[\\s%20]+\\d+[^\\w\\s,]|order[\\s%20]+by[\\s%20]+[^\\\
+    w\\s,])'\n    selection_sqli_keywords:\n        cs-uri-query|re: '(?i)(sqlite_version|sqlite_master|tbl_name|CASE\\\
+    s+WHEN|UNION\\s+(ALL\\s+)?SELECT|information_schema|pg_catalog|sys\\.tables)'\n\
+    \    selection_sqli_metachar:\n        cs-uri-query|re: '(?i)(%27|%22)(\\s|%20)*(OR|AND|UNION|SELECT|INSERT|DROP|UPDATE|DELETE|SLEEP|BENCHMARK|WAITFOR)'\n\
+    \    condition: selection_orderby_injection or selection_sqli_keywords or selection_sqli_metachar\n\
+    falsepositives:\n    - Legitimate ORDER BY usage in well-formed API requests\n\
+    \    - Database administration tooling\ntags:\n    - attack.initial_access\n \
+    \   - attack.t1190\n    - cve.2024-37896\n    - cwe.89"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-37896
+    SQL Injection ORDER BY Parameter Manipulation"; flow:to_server,established; http_uri;
+    pcre:"/(?:order[\s%20]+by[\s%20]+(?:\d+[^a-z0-9\s,]|[^a-z0-9\s,])|CASE\s+WHEN|sqlite_version|sqlite_master|UNION[\s%20]+(ALL[\s%20]+)?SELECT)/Ui";
+    classtype:web-application-attack; sid:9035155; rev:1; reference:cve,2024-37896;
+    reference:cwe,89;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-37896
+  level: 2
+  techniques:
+  - SQL injection via unsanitized ORDER BY clause (CVE-2024-37896)
+  - Error-based SQL injection to confirm vulnerability (HTTP 500 with SQLite error)
+  - Boolean-based blind SQL injection using CASE WHEN to enumerate schema
+  - Direct data exfiltration via ORDER BY subquery injection
+  - Password hash cracking (MD5 and SHA256) against extracted credentials
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T16:07:13.379150'

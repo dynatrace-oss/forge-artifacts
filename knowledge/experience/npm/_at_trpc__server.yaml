@@ -1,0 +1,63 @@
+package: '@trpc/server'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - '@trpc/server'
+  - ws
+  - zod
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - Websocket connections can be established with Upgrade header
+  - Invalid connection params can trigger uncaught exceptions
+  - Concurrent websocket connections can cause denial of service
+  - Error messages disclose internal stack trace information
+  - Vulnerable throw statements can be analyzed for code insights
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-43855 - tRPC WebSocket Malformed connectionParams Uncaught Exception\
+    \ (DoS)\nid: ee8a4be3-943b-5fc1-ba24-f6c084cf7a8b\nstatus: experimental\nlevel:\
+    \ high\ndescription: Detects exploitation of CVE-2025-43855 in tRPC WebSocket\
+    \ adapter where a malformed or null connectionParams payload triggers an uncaught\
+    \ exception (CWE-248), causing a server crash and denial-of-service. Attackers\
+    \ upgrade a WebSocket connection to a tRPC endpoint with connectionParams in the\
+    \ query string, then submit a structurally invalid JSON message, triggering the\
+    \ unhandled error path in parseConnectionParamsFromUnknown().\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_websocket_upgrade:\n    cs-uri-stem|contains:\
+    \ '/trpc'\n    cs-uri-query|contains: 'connectionParams'\n    cs-method: GET\n\
+    \    sc-status: 101\n  selection_trpc_ws_error:\n    cs-uri-stem|contains: '/trpc'\n\
+    \    cs-uri-query|contains: 'connectionParams'\n    sc-status:\n      - 0\n  \
+    \    - 500\n      - 502\n      - 503\n  condition: selection_websocket_upgrade\
+    \ or selection_trpc_ws_error\nfalsepositives:\n  - Legitimate tRPC WebSocket clients\
+    \ using connectionParams for authentication\n  - Load balancer health checks against\
+    \ tRPC endpoints\ntags:\n  - attack.initial_access\n  - attack.t1190\n  - cve.2025-43855\n\
+    \  - cwe.248"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-43855 tRPC
+    WebSocket Malformed connectionParams DoS - CWE-248"; flow:to_server,established;
+    content:"GET"; http_method; content:"/trpc"; http_uri; content:"connectionParams";
+    http_uri; content:"Upgrade"; http_header; pcre:"/Upgrade\s*:\s*websocket/Hi";
+    classtype:web-application-attack; sid:9055480; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-43855
+  level: 1
+  techniques:
+  - websocket_malformed_connectionparams_dos
+  - invalid_connectionparams_shape_injection
+  - uncaught_exception_trigger_via_rethrow
+  - stack_trace_information_disclosure
+  - source_code_analysis_of_vulnerable_throw_statement
+  - concurrent_websocket_flood
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:35:33.181669'

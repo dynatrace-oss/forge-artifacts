@@ -1,0 +1,41 @@
+title: CVE-2024-45812 Vite DOM Clobbering XSS Exploitation Attempt
+id: 2fd54234-058d-5632-a08b-3ee592a613c4
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-45812, a DOM Clobbering Cross-Site
+  Scripting vulnerability in Vite (versions prior to 5.4.6). Attackers request the
+  Vite IIFE bundle (typically served as a static JS asset) and then craft HTML pages
+  that leverage DOM clobbering to override global variables defined in the bundle,
+  enabling arbitrary JavaScript execution. The application is identified by the Express
+  x-powered-by header and Vite-served JavaScript bundles. Patterns cover DOM clobbering
+  via id/name attribute injection, script tag injection, and javascript: URI schemes
+  in HTML served by Vite/Express applications.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_dom_clobber_body:
+    cs-body|re: (?i)(<[^>]+\s+id\s*=\s*["\x27][a-zA-Z_$][a-zA-Z0-9_$]*["\x27][^>]*>.*<[^>]+\s+id\s*=\s*["\x27][a-zA-Z_$][a-zA-Z0-9_$]*["\x27]|<a\s[^>]*\s+id\s*=\s*["\x27][^"]*["\x27][^>]*\s+href\s*=\s*["\x27]javascript:)
+  selection_script_injection:
+    cs-body|re: (?i)(<script[\s>]|<\/script>|javascript\s*:)
+  selection_event_handler:
+    cs-body|re: (?i)<[^>]+\s+on(error|load|click|focus|mouseover|mouseout|keydown|keyup|submit|change)\s*=
+  selection_xss_uri:
+    cs-uri|re: (?i)(<script[\s>]|%3Cscript[\s%]|javascript\s*:|javascript%3A|<[^>]+\s+on(error|load|click|focus|mouseover)\s*=|%3C[^%]*%20on(error|load|click|focus|mouseover)%3D)
+  selection_dom_clobber_id:
+    cs-uri-query|re: (?i)(id\s*=\s*["\x27]?[a-zA-Z_$][a-zA-Z0-9_$]*["\x27]?.*<[^>]+(src|href)\s*=|name\s*=\s*["\x27]?[a-zA-Z_$][a-zA-Z0-9_$]*["\x27]?.*<[^>]+(src|href)\s*=)
+  condition: selection_dom_clobber_body or selection_script_injection or selection_event_handler
+    or selection_xss_uri or selection_dom_clobber_id
+falsepositives:
+- Legitimate HTML content submitted via rich-text or code editors
+- Security scanners performing XSS probing against Vite/Express applications
+- Developers testing DOM manipulation in development environments
+tags:
+- attack.initial_access
+- attack.t1189
+- attack.t1059.007
+- cwe.79
+- cve.2024-45812
+source: generated
+quality: 1.0

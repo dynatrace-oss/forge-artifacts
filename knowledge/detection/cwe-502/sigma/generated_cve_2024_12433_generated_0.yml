@@ -1,0 +1,46 @@
+title: CVE-2024-12433 Python Pickle Deserialization RCE Attempt
+id: 2225a0ee-6abd-58df-a5b1-db9e6f243da0
+status: experimental
+level: critical
+description: "Detects exploitation of CVE-2024-12433 \u2014 unsafe Python pickle deserialization\
+  \ in a Werkzeug/Flask application. Attackers POST crafted pickle payloads (protocol\
+  \ bytes \\x80\\x02\u2013\\x80\\x05) containing posix/system or os/system gadget\
+  \ chains to the /exp endpoint to trigger arbitrary code execution. Indicators include\
+  \ pickle protocol magic bytes, __reduce__ gadget patterns, and base64-encoded pickle\
+  \ streams.\n"
+logsource:
+  category: webserver
+detection:
+  selection_pickle_magic:
+    cs-body|contains:
+    - __reduce__
+    - 'cposix
+
+      system'
+    - 'cos
+
+      system'
+    - 'csubprocess
+
+      Popen'
+    - 'cbuiltins
+
+      exec'
+  selection_pickle_b64:
+    cs-body|re: (?i)(gAS[VW]|gAJ[VW]|gAN[VW]|gAQ[VW])[A-Za-z0-9+/]{20,}={0,2}
+  selection_target_endpoint:
+    cs-method: POST
+    cs-uri|contains: /exp
+    cs-body|re: (?i)[\x80][\x02-\x05]
+  condition: selection_pickle_magic or selection_pickle_b64 or selection_target_endpoint
+falsepositives:
+- Applications that legitimately accept serialized Python objects (internal APIs only)
+- Binary file upload endpoints that may contain coincidental byte sequences
+tags:
+- attack.execution
+- attack.t1059
+- attack.t1203
+- cwe.502
+- cve.2024-12433
+source: generated
+quality: 1.0

@@ -1,0 +1,30 @@
+title: CVE-2024-41655 ReDoS via Crafted Item Name in tf2-item-format
+id: caf8e07a-f6fe-5415-9e6a-3b280a4357aa
+status: experimental
+level: high
+description: Detects potential exploitation of CVE-2024-41655, a Regular Expression
+  Denial of Service (ReDoS) vulnerability in the tf2-item-format Node.js package.
+  Attackers submit crafted item name strings containing nested quantifier patterns
+  (e.g., (a+)+) and anchored alternation sequences that trigger catastrophic backtracking
+  in the package name-parsing regexes, causing the Node.js event loop to hang.
+logsource:
+  category: webserver
+detection:
+  selection_redos_quantifier:
+    cs-body|re: (?i)["\x27]\s*\)\s*\|\s*\^\.?\{[0-9]+\}
+  selection_redos_nested_repeat:
+    cs-body|re: \([a-zA-Z][+*]\)[+*]
+  selection_redos_alternation_anchor:
+    cs-body|re: \|\s*\^\.\{[0-9]+,?[0-9]*\}\s*\([a-zA-Z][+*]\)[+*]
+  condition: selection_redos_quantifier or selection_redos_nested_repeat or selection_redos_alternation_anchor
+falsepositives:
+- Security scanners or fuzz testing tools submitting regex-like strings
+- Legitimate item names that coincidentally contain regex metacharacters
+tags:
+- attack.availability
+- attack.t1499.004
+- cve.2024-41655
+- cwe.1333
+- cwe.624
+source: generated
+quality: 1.0

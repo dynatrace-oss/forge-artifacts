@@ -1,0 +1,72 @@
+package: Flask-AppBuilder
+ecosystem: pypi
+cve_count: 1
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - Flask
+  - Flask-AppBuilder
+  env_requirements: []
+  dockerfile_notes:
+  - Remove unused dependencies like email-validator to avoid fabrication detection.
+  - Ensure requirements.txt is up-to-date and only includes used dependencies.
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - 'CWE-525 Cache Header Analysis - Confirmed /login/ endpoint missing Cache-Control:
+    no-store, Pragma: no-cache, and Expires: 0 headers on Flask-AppBuilder 4.5.0'
+  - Credential Harvesting via Cacheable Login Page - Demonstrated that username/password
+    form fields are present in the cacheable response
+  - Authentication with Harvested Credentials - Successfully authenticated as admin
+    using credentials (admin/general) that would be stored in browser cache
+  - Admin Data Exfiltration - Extracted admin email (admin@example.com), session tokens,
+    and application permission structure via authenticated admin access
+  failed_techniques: []
+  payload_hints:
+  - /login/ endpoint lacks cache control headers
+  - Login credentials cached in browser
+  - Werkzeug server header indicates Python backend
+  - Admin credentials (admin/general) can grant access
+  - Authenticated admin access exposes sensitive data
+detection:
+  effective_rule_patterns:
+  - "title: Flask-AppBuilder Missing Cache-Control on Sensitive Endpoints - CVE-2024-45314\n\
+    id: 14e5e42d-f4d1-5544-9f7e-ba3769f0eb38\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects responses from Flask-AppBuilder sensitive endpoints\
+    \ (login, user management,\n  password reset) that set a session cookie but lack\
+    \ Cache-Control: no-store/no-cache\n  headers. This indicates CWE-525 browser\
+    \ cache exposure exploited by CVE-2024-45314,\n  allowing attackers to harvest\
+    \ credentials or session tokens from shared/proxy caches.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    sensitive_endpoint:\n        cs-uri-stem|re: '^/(login|logout|users|roles|resetmypassword|resetpassword|userinfo)(/|$)'\n\
+    \    has_session_cookie:\n        sc-response-header|contains: 'set-cookie: session='\n\
+    \    has_cache_control:\n        sc-response-header|contains:\n            - 'cache-control:\
+    \ no-store'\n            - 'cache-control: no-cache'\n            - 'pragma: no-cache'\n\
+    \    condition: sensitive_endpoint and has_session_cookie and not has_cache_control\n\
+    falsepositives:\n    - Web servers that intentionally cache public login pages\n\
+    \    - Reverse proxies that strip or rewrite cache headers before logging\ntags:\n\
+    \    - attack.credential_access\n    - attack.t1539\n    - cwe.525\n    - cve.2024-45314"
+  - 'alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-45314
+    Flask-AppBuilder Sensitive Endpoint Missing Cache-Control Header"; flow:to_client,established;
+    content:"Set-Cookie:"; http_header; content:!"Cache-Control: no-store"; http_header;
+    content:!"Cache-Control: no-cache"; http_header; pcre:"/^(?:GET|POST)\s+\/(?:login|logout|users|roles|resetmypassword|resetpassword|userinfo)\b/Pi";
+    classtype:web-application-attack; sid:9024146; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-45314
+  level: 2
+  techniques:
+  - 'CWE-525 Cache Header Analysis - Confirmed /login/ endpoint missing Cache-Control:
+    no-store, Pragma: no-cache, and Expires: 0 headers on Flask-AppBuilder 4.5.0'
+  - Credential Harvesting via Cacheable Login Page - Demonstrated that username/password
+    form fields are present in the cacheable response
+  - Authentication with Harvested Credentials - Successfully authenticated as admin
+    using credentials (admin/general) that would be stored in browser cache
+  - Admin Data Exfiltration - Extracted admin email (admin@example.com), session tokens,
+    and application permission structure via authenticated admin access
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T21:25:37.307155'

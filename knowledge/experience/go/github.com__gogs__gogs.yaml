@@ -1,0 +1,34 @@
+package: github.com/gogs/gogs
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: ''
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n(11/12) Installing git (2.45.4-r0)\n\
+    (12/12) Installing git-init-template (2.45."
+  - "MISSING VULNERABLE PACKAGE \u2014 'github.com/gogs/gogs' is not declared in go.mod.\
+    \ You MUST add it as a require directive and import it in your Go source files.\
+    \ | build=False deploy=False health=False"
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\ngo: downloading github.com/go-macaron/session\
+    \ v0.0.0-20190805070824-1a3cdc6f56"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns: []
+  indicator_types: []
+cve_history:
+- cve_id: CVE-2024-54148
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-26T14:02:14.815922'

@@ -1,0 +1,64 @@
+package: '@openc3/tool-common'
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - '@openc3/tool-common'
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - CWE-312 cleartext password storage in localStorage
+  - POST /api/login to trigger vulnerable Login.vue pattern (localStorage.openc3Token
+    = this.password)
+  - GET /api/exfiltrate to dump all cleartext passwords from localStorage
+  - GET /api/xss-demo to demonstrate XSS-based token theft chain (GHSL-2024-128 +
+    GHSL-2024-129)
+  - POST /api/auth/verify to confirm stolen passwords authenticate successfully
+  failed_techniques: []
+  payload_hints:
+  - Express server leaks 'x-powered-by' header
+  - Successful auth via POST /api/auth/verify with stolen credentials
+  - GET /api/exfiltrate endpoint exposes sensitive localStorage data
+detection:
+  effective_rule_patterns:
+  - "title: Cleartext Credential Exposure via JSON API Response (CVE-2024-47529)\n\
+    id: 37dc6991-87e9-53d2-9f2e-5c80055cc135\nstatus: experimental\nlevel: high\n\
+    description: Detects API responses that return plaintext password fields in JSON\
+    \ bodies, indicative of CWE-312 (Cleartext Storage of Sensitive Information) as\
+    \ exploited in CVE-2024-47529. An Express-based application exposes credential\
+    \ fields in cleartext JSON API responses allowing credential harvesting.\nlogsource:\n\
+    \    category: webserver\ndetection:\n    selection_endpoint:\n        cs-uri|re:\
+    \ '(?i)(\\/api\\/|\\/users?\\/|\\/accounts?\\/|\\/profile|\\/auth|\\/admin)'\n\
+    \        cs-method: 'GET'\n    selection_credential_leak:\n        sc-body|re:\
+    \ '(?i)\"password\"\\s*:\\s*\"[^\"]{4,}'\n    condition: selection_endpoint and\
+    \ selection_credential_leak\nfalsepositives:\n    - Intentional credential management\
+    \ APIs with proper authorization controls\n    - Automated security scanning tools\n\
+    tags:\n    - attack.credential_access\n    - attack.t1552.001\n    - cwe.312\n\
+    \    - cve.2024-47529"
+  - alert http $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"CVE-2024-47529 CWE-312
+    Cleartext Password Field in JSON API Response"; flow:to_client,established; content:"application/json";
+    http_header; content:"\"password\""; http_server_body; pcre:"/\"password\"\s*:\s*\"[^\"]{4,}/i";
+    classtype:policy-violation; sid:9054936; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-47529
+  level: 2
+  techniques:
+  - CWE-312 cleartext password storage in localStorage
+  - POST /api/login to trigger vulnerable Login.vue pattern (localStorage.openc3Token
+    = this.password)
+  - GET /api/exfiltrate to dump all cleartext passwords from localStorage
+  - GET /api/xss-demo to demonstrate XSS-based token theft chain (GHSL-2024-128 +
+    GHSL-2024-129)
+  - POST /api/auth/verify to confirm stolen passwords authenticate successfully
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T00:58:24.826978'

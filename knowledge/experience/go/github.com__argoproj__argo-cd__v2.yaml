@@ -1,0 +1,60 @@
+package: github.com/argoproj/argo-cd/v2
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Differential error message analysis via GET /api/v1/clusters/<name>?id.type=name
+  - Cluster name enumeration via wordlist
+  - Project name extraction from RBAC error messages
+  - Kubernetes API server URL extraction from error messages
+  failed_techniques: []
+  payload_hints:
+  - /api/v1/clusters endpoint accepts id.type=name for cluster identification
+  - Cluster names can be enumerated using a wordlist
+  - RBAC error messages reveal project names
+  - Kubernetes API server URL is leaked in error messages
+  - Application/json content-type is consistently returned for cluster queries
+detection:
+  effective_rule_patterns:
+  - "title: Argo CD Cluster Enumeration via Error Message Information Disclosure (CVE-2024-36106)\n\
+    id: e418dee6-f986-5cb4-bfc8-7c17c4f95340\nstatus: experimental\nlevel: medium\n\
+    description: >\n  Detects exploitation of CVE-2024-36106 in Argo CD where HTTP\
+    \ 403 responses to\n  /api/v1/clusters/* endpoints leak internal cluster names,\
+    \ server URLs, and user\n  identity tokens in the JSON error body. Attackers enumerate\
+    \ clusters by probing\n  the API and harvesting details from verbose permission-denied\
+    \ messages.\nlogsource:\n  category: webserver\ndetection:\n  selection_uri:\n\
+    \    cs-uri-stem|contains: '/api/v1/clusters/'\n    cs-method: 'GET'\n  selection_response:\n\
+    \    sc-status: 403\n  selection_body:\n    response_body|re: '\"error\"\\s*:\\\
+    s*\"permission denied:\\s*clusters,\\s*get,\\s*[^\"]+https?://'\n  condition:\
+    \ selection_uri and selection_response and selection_body\nfalsepositives:\n \
+    \ - Legitimate Argo CD users probing clusters they do not have access to\n  -\
+    \ Automated health-check tools querying the Argo CD API\ntags:\n  - attack.discovery\n\
+    \  - attack.t1087\n  - cve.2024-36106\n  - cwe.209"
+  - 'alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT Argo CD
+    Cluster Enumeration Info Disclosure CVE-2024-36106"; flow:to_client,established;
+    content:"403"; http_stat_code; content:"/api/v1/clusters/"; http_uri; content:"permission
+    denied: clusters, get,"; http_server_body; pcre:"/\"error\"\s*:\s*\"permission
+    denied:\s*clusters,\s*get,\s*[^\"]+(https?:\/\/)[^\"]+\"/i"; classtype:web-application-attack;
+    sid:9069848; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-36106
+  level: 2
+  techniques:
+  - Differential error message analysis via GET /api/v1/clusters/<name>?id.type=name
+  - Cluster name enumeration via wordlist
+  - Project name extraction from RBAC error messages
+  - Kubernetes API server URL extraction from error messages
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-24T21:42:05.575456'

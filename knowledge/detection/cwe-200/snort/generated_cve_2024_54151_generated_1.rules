@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2024-54151-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2024-54151 Express.js Dynatrace Agent Metadata Disclosure via ETag Header"; flow:to_client,established; content:"application/json"; http_header; content:"x-powered-by|3a 20|Express"; http_header; pcre:"/ETag[^\r\n]*dtagent\d{6,}/Hi"; classtype:web-application-attack; sid:9088040; rev:1;)

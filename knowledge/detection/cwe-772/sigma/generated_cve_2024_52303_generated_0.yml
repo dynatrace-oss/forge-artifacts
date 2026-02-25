@@ -1,0 +1,41 @@
+title: CVE-2024-52303 aiohttp Unbounded Cache Memory Exhaustion
+id: 42ea9433-f457-5b3b-831e-06ee1e14673c
+status: experimental
+level: high
+description: 'Detects exploitation of CVE-2024-52303, an aiohttp memory leak vulnerability
+  where repeated requests with unsupported HTTP methods (triggering 405 responses)
+  cause an unbounded internal LRU cache (maxsize=null) to grow indefinitely, exhausting
+  server memory. Attackers send high volumes of unique requests to drive cache growth
+  toward resource exhaustion and denial of service.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_method:
+    cs-method|contains:
+    - PATCH
+    - PUT
+    - DELETE
+    - OPTIONS
+    - TRACE
+    - CONNECT
+    - PROPFIND
+    - MKCOL
+  selection_response:
+    sc-status: 405
+  selection_server:
+    cs-version|contains: aiohttp
+  condition: (selection_method and selection_response) or (selection_server and selection_response)
+falsepositives:
+- Legitimate clients sending unsupported HTTP methods to aiohttp services
+- API explorers or scanners performing method enumeration
+tags:
+- attack.impact
+- attack.t1499
+- cve.2024-52303
+- cwe.772
+references:
+- https://github.com/aio-libs/aiohttp/security/advisories
+source: generated
+quality: 1.0

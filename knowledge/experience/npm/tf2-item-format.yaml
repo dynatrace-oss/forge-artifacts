@@ -1,0 +1,63 @@
+package: tf2-item-format
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - express
+  - tf2-item-format
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'Express server likely used, indicated by ''x-powered-by: Express'' header'
+  - GET requests returned HTTP 200, suggesting potential info disclosure
+  - POST requests resulted in HTTP 0, indicating possible request timeout or server
+    crash
+  - Command execution allowed probing of server health via 'curl http://localhost:53685/health'
+  - File read operations were successful, suggesting potential arbitrary file read
+    vulnerability
+  - Process listing and TCP6 connections readable via '/proc' filesystem
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-41655 ReDoS via Crafted Item Name in tf2-item-format\nid: caf8e07a-f6fe-5415-9e6a-3b280a4357aa\n\
+    status: experimental\nlevel: high\ndescription: Detects potential exploitation\
+    \ of CVE-2024-41655, a Regular Expression Denial of Service (ReDoS) vulnerability\
+    \ in the tf2-item-format Node.js package. Attackers submit crafted item name strings\
+    \ containing nested quantifier patterns (e.g., (a+)+) and anchored alternation\
+    \ sequences that trigger catastrophic backtracking in the package name-parsing\
+    \ regexes, causing the Node.js event loop to hang.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_redos_quantifier:\n    cs-body|re: '(?i)[\"\\x27]\\s*\\\
+    )\\s*\\|\\s*\\^\\.?\\{[0-9]+\\}'\n  selection_redos_nested_repeat:\n    cs-body|re:\
+    \ '\\([a-zA-Z][+*]\\)[+*]'\n  selection_redos_alternation_anchor:\n    cs-body|re:\
+    \ '\\|\\s*\\^\\.\\{[0-9]+,?[0-9]*\\}\\s*\\([a-zA-Z][+*]\\)[+*]'\n  condition:\
+    \ selection_redos_quantifier or selection_redos_nested_repeat or selection_redos_alternation_anchor\n\
+    falsepositives:\n  - Security scanners or fuzz testing tools submitting regex-like\
+    \ strings\n  - Legitimate item names that coincidentally contain regex metacharacters\n\
+    tags:\n  - attack.availability\n  - attack.t1499.004\n  - cve.2024-41655\n  -\
+    \ cwe.1333\n  - cwe.624"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-41655
+    tf2-item-format ReDoS via Crafted Name Field"; flow:to_server,established; content:"POST";
+    http_method; pcre:"/\"name\"\s*:\s*\"[^\"]*(?:\([a-zA-Z][+*]\)[+*]|\.\{[0-9]{2,}\}[^\"]*\([a-zA-Z][+*]\)[+*]|\)\s*\|\s*\^)/Pi";
+    threshold:type limit,track by_src,count 3,seconds 60; classtype:web-application-attack;
+    sid:9046934; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41655
+  level: 1
+  techniques:
+  - http_probing
+  - exploit_script
+  - log_analysis
+  - command_execution
+  - file_read
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-25T15:19:04.942931'

@@ -1,0 +1,99 @@
+package: actionpack
+ecosystem: rubygems
+cve_count: 2
+build:
+  working_base_image: ruby:3.1-slim
+  working_deps:
+  - sinatra
+  - puma
+  - rack
+  - actionpack
+  - activesupport
+  - actionview
+  - logger
+  - base64
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - redos_catastrophic_backtracking
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_amplification
+  - sustained_dos_attack
+  failed_techniques: []
+  payload_hints:
+  - GET requests with 'application/jso' content-type trigger varying responses
+  - Repeated 'timeout' script executions cause no change in response
+  - App logs available via get_app_logs()
+  - 'exec: command execution allows reading sensitive files like /etc/passwd'
+  - 'exec: command execution allows reading sensitive files'
+  - find commands reveal actionpack gem path
+  - curl requests to /auth with 'Token token=x' header trigger responses
+  - /auth endpoint is potentially vulnerable to auth bypass
+  - file read via read_file() function
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-41128 ActionDispatch ReDoS via Oversized Query Parameter\nid:\
+    \ 51ef22b9-65d4-5f89-812d-f175ea10faaf\nstatus: experimental\nlevel: high\ndescription:\
+    \ Detects exploitation of CVE-2024-41128, a ReDoS vulnerability in ActionDispatch::Http::FilterParameters\
+    \ (Ruby on Rails). The vulnerable PAIR_RE regex undergoes catastrophic backtracking\
+    \ when a query string contains a long key with an empty value (e.g. a=1&BBB...B=),\
+    \ causing O(n^2) CPU exhaustion and server unavailability (CWE-770).\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_long_empty_value_param:\n    cs-uri-query|re:\
+    \ '[^&=]{200,}=$'\n  selection_long_empty_value_param_mid:\n    cs-uri-query|re:\
+    \ '[^&=]{200,}=&'\n  selection_large_query_token:\n    cs-uri-query|re: '[^&=]{500,}'\n\
+    \  condition: selection_long_empty_value_param or selection_long_empty_value_param_mid\
+    \ or selection_large_query_token\nfalsepositives:\n  - Applications that legitimately\
+    \ accept very long parameter names or base64-encoded keys\n  - Search engines\
+    \ or crawlers submitting large query strings\ntags:\n  - attack.impact\n  - attack.t1499.002\n\
+    \  - cve.2024-41128\n  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-41128 ActionDispatch
+    ReDoS Oversized Query Parameter DoS Attempt"; flow:to_server,established; http_uri;
+    pcre:"/[^&=]{200,}=(?:&|$)/U"; classtype:attempted-dos; reference:cve,2024-41128;
+    sid:9066442; rev:1;)
+  - "title: CVE-2024-47887 Rails ActionPack Token Auth ReDoS Attempt\nid: b82b711f-150b-52bc-afa5-637aa5518069\n\
+    status: experimental\nlevel: high\ndescription: Detects exploitation of CVE-2024-47887,\
+    \ a ReDoS vulnerability in Ruby on Rails ActionPack Token authentication (ActionController::HttpAuthentication::Token).\
+    \ An attacker submits an Authorization header with an abnormally long Token value\
+    \ containing many spaces, commas, or space-separated key=value pairs, triggering\
+    \ catastrophic backtracking in the token-parsing regex and causing CPU exhaustion\
+    \ (CWE-770).\nlogsource:\n  category: webserver\ndetection:\n  selection_long_token_spaces:\n\
+    \    cs-headers|re: '(?i)Authorization:\\s*Token\\s+[^\\r\\n]{500,}'\n  selection_token_many_pairs:\n\
+    \    cs-headers|re: '(?i)Authorization:\\s*Token\\s+(?:[^,\\r\\n]+,\\s*){20,}'\n\
+    \  selection_token_repeated_spaces:\n    cs-headers|re: '(?i)Authorization:\\\
+    s*Token\\s+\\S+\\s{50,}'\n  condition: selection_long_token_spaces or selection_token_many_pairs\
+    \ or selection_token_repeated_spaces\nfalsepositives:\n  - Applications that legitimately\
+    \ pass very long bearer tokens or multi-value Token credentials\n  - Load testing\
+    \ tools sending large Authorization headers\ntags:\n  - attack.impact\n  - attack.t1499.002\n\
+    \  - cve.2024-47887\n  - cwe.770"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-47887 Rails
+    ActionPack Token Auth ReDoS Attempt"; flow:to_server,established; content:"Authorization|3a
+    20|Token "; http_header; pcre:"/Authorization\x3a\s*Token\s+(?:[^\x2c\r\n]+\x2c\s*){20,}|Authorization\x3a\s*Token\s+[^\r\n]{500,}|Authorization\x3a\s*Token\s+\S+\s{50,}/Hi";
+    classtype:attempted-dos; reference:cve,2024-47887; sid:9002302; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-41128
+  level: 2
+  techniques:
+  - redos_catastrophic_backtracking
+  - timing_analysis_quadratic_confirmation
+  - concurrent_request_amplification
+  - sustained_dos_attack
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T02:33:15.703527'
+- cve_id: CVE-2024-47887
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-26T02:50:06.470555'

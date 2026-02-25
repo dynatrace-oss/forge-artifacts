@@ -1,0 +1,34 @@
+title: Clickjacking / UI Redress Attack via Missing or Permissive Framing Headers
+  (CVE-2025-31138)
+id: b8bf28ab-edb9-5ae2-bac5-dbdb288bf9ca
+status: experimental
+level: medium
+description: 'Detects HTTP responses from Express-based applications that are missing
+  X-Frame-Options or Content-Security-Policy frame-ancestors directives, enabling
+  clickjacking / UI redress attacks as exploited in CVE-2025-31138 (tarteaucitron.js
+  <= 1.19.0). Responses serving HTML content without framing protections are flagged,
+  especially when served by Express.
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_express_html:
+    x-powered-by|contains: Express
+    content-type|contains: text/html
+  filter_has_xfo:
+    x-frame-options|exists: true
+  filter_has_csp_frame:
+    content-security-policy|contains: frame-ancestors
+  condition: selection_express_html and not filter_has_xfo and not filter_has_csp_frame
+falsepositives:
+- Internal development servers intentionally lacking framing headers
+- Reverse proxies that strip and re-add security headers downstream
+tags:
+- attack.defense_evasion
+- attack.t1036
+- attack.t1185
+- cwe.1021
+- cve.2025-31138
+source: generated
+quality: 1.0

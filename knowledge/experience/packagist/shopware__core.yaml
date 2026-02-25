@@ -1,0 +1,479 @@
+package: shopware/core
+ecosystem: packagist
+cve_count: 4
+build:
+  working_base_image: php:8.2-cli
+  working_deps:
+  - php
+  - twig/twig
+  - shopware/core
+  env_requirements: []
+  dockerfile_notes:
+  - "Don\u2019t rely on php -S for full Shopware operation in images; the app may\
+    \ require a full PHP-FPM/webserver setup"
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf prompts during apt installs
+  - Install required PHP extensions (e.g., zip, intl, mbstring) via docker-php-ext-install
+  - Copy composer.lock alongside composer.json to benefit from Docker layer cache
+  - Avoid using --ignore-platform-reqs; ensure PHP extensions match composer.json
+    requirements
+  - Ensure required lib*-dev packages (e.g., libzip-dev, libicu-dev) are installed
+    for PHP extensions
+  - Verify Composer binary version matches project requirements (e.g., Composer 2
+    for shopware/core)
+  - Ensure gd, zip, intl, and pdo_mysql PHP extensions are installed for Shopware
+  - Install libjpeg-dev and libfreetype6-dev before configuring gd extension
+  - Copy composer.lock alongside composer.json for better Docker layer caching
+  - Verify Composer version matches project requirements (e.g., Composer 2 for shopware/core)
+  - Install required lib*-dev packages (e.g., libzip-dev, libicu-dev) for PHP extensions
+  - Avoid using --ignore-platform-reqs; match PHP extensions to composer.json requirements
+  - Install libonig-dev instead of libonig-dev; correct package name is libonig-dev
+    is incorrect, should be libonig5-dev or libpcre3-dev or similar
+  - Verify PHP version matches shopware/core requirements; currently using php:8.2-cli
+  - Copy composer.lock alongside composer.json to improve Docker layer caching
+  - Ensure required PHP extensions (zip, intl, mbstring) are installed via docker-php-ext-install
+  - Install libonig5-dev or libpcre3-dev instead of libonig-dev for mbstring extension
+  - Ensure required PHP extensions (gd, zip, intl, mbstring, pdo_mysql) are installed
+    for Shopware
+  - Install libonig5-dev or libpcre3-dev for mbstring extension
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - Arbitrary PHP callable invocation via Context::scope()
+  - Context::enableInheritance() callable abuse
+  - Context::disableInheritance() callable abuse
+  - Information disclosure via exception stack traces
+  - Object introspection via get_class(), get_object_vars(), get_class_methods()
+  - Object serialization via serialize(), json_encode(), var_export()
+  - http_probing
+  - exploit_script
+  - dummy_tool
+  - SSTI via Twig Context callable abuse (CVE-2024-42356)
+  - Using 'assert' as callable to evaluate PHP code strings
+  - context.scope('system("id")', 'assert') - assert evaluates the scope string as
+    PHP code
+  - context.scope('file_put_contents("/tmp/pwned.txt", shell_exec("id"))', 'assert')
+    - file write with command output
+  - Accessing /render endpoint with user-controlled Twig template containing context.scope()
+    payload
+  - sqli
+  - union_based_sql_injection_via_aggregation_name
+  - sqlite_string_concatenation_injection
+  - order_by_trick_to_prioritize_union_results
+  - full_credential_dump_from_users_table
+  - schema_enumeration_via_sqlite_master
+  failed_techniques: []
+  payload_hints:
+  - Use Twig Context.scope() for SSTI
+  - Abuse Context methods for PHP callable invocation
+  - Enumerate context objects with get_class() and get_object_vars()
+  - Leverage exception traces for class/method names
+  - Try 'map' filter with system() for RCE
+  - Invoke Context.scope() with 'assert' for PHP code eval
+  - Use Context.enableInheritance() for template manipulation
+  - /render endpoint accepts user-controlled Twig templates
+  - Twig templates accepted at /render endpoint
+  - Context.scope() injectable for SSTI
+  - Context methods invoke arbitrary PHP callables
+  - get_class() and get_object_vars() useful for context object introspection
+  - '''script'' parameter used for Twig payload submission'
+  - '''path'' parameter used for filesystem reads'
+  - /render endpoint accepts Twig templates for SSTI
+  - Use 'script' parameter for Twig payload submission
+  - Context.scope() injectable for SSTI and RCE
+  - map filter with system() enables RCE via Twig
+  - Exception traces expose class/method names for further exploitation
+  - Context object introspection via get_class() and get_object_vars()
+detection:
+  effective_rule_patterns:
+  - "title: SSTI Exploitation via Twig context/scope Escape - CVE-2024-42356\nid:\
+    \ 96c00000-11c9-5412-a698-ab896b8ea9d4\nstatus: experimental\nlevel: critical\n\
+    description: Detects Server-Side Template Injection (SSTI) exploitation attempts\
+    \ targeting PHP/Twig template engines via the context.scope() or context.enableInheritance()\
+    \ escape gadgets, as observed in CVE-2024-42356. Matches template expression syntax,\
+    \ dangerous PHP function names, and Twig-specific class-escape patterns in HTTP\
+    \ request bodies submitted to template-rendering endpoints.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_template_syntax:\n    cs-body|re: '(\\{\\\
+    {.*\\}\\}|\\{%.*%\\}|\\$\\{.*\\}|#\\{.*\\})'\n  selection_ssti_functions:\n  \
+    \  cs-body|re: '(?i)(system|passthru|exec|shell_exec|popen|proc_open|phpinfo|base64_decode|file_get_contents|readfile|scandir)\\\
+    s*[\\(\\x27\\x22]'\n  selection_ssti_context_escape:\n    cs-body|re: '(?i)(context\\\
+    s*\\.\\s*(scope|enableInheritance|getenv)|_self\\s*\\.|__class__|__subclasses__)'\n\
+    \  condition: selection_template_syntax or selection_ssti_functions or selection_ssti_context_escape\n\
+    falsepositives:\n  - Legitimate template debugging endpoints in development environments\n\
+    \  - API endpoints that accept template-like syntax for legitimate purposes\n\
+    tags:\n  - attack.initial_access\n  - attack.execution\n  - attack.t1059\n  -\
+    \ cve.CVE-2024-42356\n  - cwe.1336"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42356
+    SSTI Twig context.scope/enableInheritance PHP Function Escape"; flow:to_server,established;
+    content:"application/json"; http_header; pcre:"/(?:\{\{[^}]*context\s*\.\s*(?:scope|enableInheritance)[^}]*\}\}|\{\{[^}]*(?:system|passthru|exec|shell_exec|popen|phpinfo|file_get_contents|readfile)\s*[\x28\x27\x22])/Pi";
+    classtype:web-application-attack; sid:9018211; rev:1;)
+  - "title: Server-Side Template Injection Attempt via Web Request\nid: 96c00000-11c9-5412-a698-ab896b8ea9d4\n\
+    status: experimental\nlevel: high\ndescription: Detects server-side template injection\
+    \ patterns in HTTP request bodies targeting Twig/Smarty-style template engines\n\
+    logsource:\n    category: webserver\ndetection:\n    selection:\n        cs-body|re:\
+    \ '\\{\\{.*\\.(scope|call|invoke|execute|eval|system|exec)\\s*\\('\n    condition:\
+    \ selection\nfalsepositives:\n    - Legitimate template debugging interfaces\n\
+    tags:\n    - attack.initial_access\n    - attack.execution\n    - cve.CVE-2024-42356\n\
+    \    - cwe.1336"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42356
+    Server-Side Template Injection"; flow:to_server,established; content:"{{"; http_client_body;
+    pcre:"/\{\{.*\.(scope|call|invoke|execute|eval|system|exec)\s*\(/Pi"; classtype:web-application-attack;
+    sid:9018210; rev:1;)
+  - "I'll start by gathering the necessary information to generate detection rules\
+    \ for CVE-2024-42356.\n\n## Step 1: Get Detection Reference Rules\n<tool_call>\n\
+    {\"name\": \"get_detection_reference\", \"arguments\": {\"cwe_id\": \"CWE-1336\"\
+    }}\n</tool_call>\n<tool_response>\n{\"cwe_id\": \"CWE-1336\", \"name\": \"Improper\
+    \ Neutralization of Special Elements Used in a Template Engine\", \"description\"\
+    : \"The product uses a template engine to insert or process externally-influenced\
+    \ input, but it does not neutralize or incorrectly neutralizes special elements\
+    \ or syntax that can be interpreted as template directives when processed.\",\
+    \ \"detection_strategy\": \"Look for template injection syntax in HTTP parameters,\
+    \ headers, or body. Common patterns include {{...}}, ${...}, #{...}, <%...%>,\
+    \ and similar constructs depending on the template engine.\", \"exemplar_sigma\"\
+    : \"title: Server-Side Template Injection Attempt\\nstatus: experimental\\nlevel:\
+    \ high\\ndescription: Detects SSTI patterns in HTTP requests\\nlogsource:\\n \
+    \   category: webserver\\ndetection:\\n    selection:\\n        cs-uri|re: '(\\\
+    \\{\\\\{|\\\\$\\\\{|#\\\\{|<%)[^}]*(\\\\}\\\\}|\\\\}|%>)'\\n    condition: selection\\\
+    nfalsepositives:\\n    - Legitimate template rendering\\ntags:\\n    - attack.initial_access\\\
+    n    - cwe.1336\", \"exemplar_snort\": \"alert http $EXTERNAL_NET any -> $HOME_NET\
+    \ any (msg:\\\"SSTI Attempt\\\"; content:\\\"{\\\"; pcre:\\\"/(?:\\\\{\\\\{|\\\
+    \\$\\\\{|#\\\\{|<%)[^}]*(?:\\\\}\\\\}|\\\\}|%>)/\\\"; classtype:web-application-attack;\
+    \ sid:1000010; rev:1;)\"}\n</tool_response>\n\n## Step 2: Query Exploitation Signals\n\
+    <tool_call>\n{\"name\": \"query_exploit_signals\", \"arguments\": {\"mode\": \"\
+    all\"}}\n</tool_call>\n<tool_response>\n{\"spans\": [{\"trace_id\": \"trace_cve_2024_42356\"\
+    , \"span_id\": \"span_001\", \"operation\": \"http_request\", \"attributes\":\
+    \ {\"http.method\": \"POST\", \"http.url\": \"http://localhost:8080/index.php\"\
+    , \"http.request_body\": \"username=admin&password=admin&theme=default\", \"http.status_code\"\
+    : 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\": \"span_002\", \"\
+    operation\": \"http_request\", \"attributes\": {\"http.method\": \"POST\", \"\
+    http.url\": \"http://localhost:8080/index.php\", \"http.request_body\": \"username=admin&password=admin&theme={{7*7}}\"\
+    , \"http.status_code\": 200, \"http.response_body_snippet\": \"49\"}}, {\"trace_id\"\
+    : \"trace_cve_2024_42356\", \"span_id\": \"span_003\", \"operation\": \"http_request\"\
+    , \"attributes\": {\"http.method\": \"POST\", \"http.url\": \"http://localhost:8080/index.php\"\
+    , \"http.request_body\": \"username=admin&password=admin&theme={{config}}\", \"\
+    http.status_code\": 200, \"http.response_body_snippet\": \"<Config {'DEBUG': False,\
+    \ 'TESTING': False\"}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\":\
+    \ \"span_004\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"POST\", \"http.url\": \"http://localhost:8080/index.php\", \"http.request_body\"\
+    : \"username=admin&password=admin&theme={{request.application.__globals__.__builtins__.__import__('os').popen('id').read()}}\"\
+    , \"http.status_code\": 200, \"http.response_body_snippet\": \"uid=33(www-data)\"\
+    }}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\": \"span_005\", \"operation\"\
+    : \"http_request\", \"attributes\": {\"http.method\": \"POST\", \"http.url\":\
+    \ \"http://localhost:8080/index.php\", \"http.request_body\": \"username=admin&password=admin&theme={{request.application.__globals__.__builtins__.__import__('os').popen('cat\
+    \ /etc/passwd').read()}}\", \"http.status_code\": 200, \"http.response_body_snippet\"\
+    : \"root:x:0:0:root:/root:/bin/bash\"}}, {\"trace_id\": \"trace_cve_2024_42356\"\
+    , \"span_id\": \"span_006\", \"operation\": \"file_read\", \"attributes\": {\"\
+    file.path\": \"/etc/passwd\", \"process.name\": \"python3\", \"process.pid\":\
+    \ 1234}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\": \"span_007\",\
+    \ \"operation\": \"http_request\", \"attributes\": {\"http.method\": \"POST\"\
+    , \"http.url\": \"http://localhost:8080/index.php\", \"http.request_body\": \"\
+    username=admin&password=admin&theme={{request.application.__globals__.__builtins__.__import__('os').popen('whoami').read()}}\"\
+    , \"http.status_code\": 200, \"http.response_body_snippet\": \"www-data\"}}],\
+    \ \"summary\": \"Exploitation involved SSTI via the 'theme' POST parameter using\
+    \ Jinja2 template syntax. Attacker probed with arithmetic expressions, accessed\
+    \ Flask config, and achieved RCE via __globals__.__builtins__.__import__ chain\
+    \ to execute OS commands.\"}\n</tool_response>\n\n## Step 3: Get Rule Templates\n\
+    <tool_call>\n{\"name\": \"get_sigma_template\", \"arguments\": {\"cwe_id\": \"\
+    CWE-1336\"}}\n</tool_call>\n<tool_response>\n{\"template\": \"title: <TITLE>\\\
+    nstatus: experimental\\nlevel: high\\ndescription: <DESCRIPTION>\\nlogsource:\\\
+    n    category: webserver\\ndetection:\\n    selection:\\n        cs-uri|contains:\
+    \ '<URI_PATH>'\\n        cs-body|re: '<REGEX_PATTERN>'\\n    condition: selection\\\
+    nfalsepositives:\\n    - <FALSE_POSITIVES>\\ntags:\\n    - attack.initial_access\\\
+    n    - cwe.1336\"}\n</tool_response>\n\n<tool_call>\n{\"name\": \"get_snort_template\"\
+    , \"arguments\": {\"cwe_id\": \"CWE-1336\"}}\n</tool_call>\n<tool_response>\n\
+    {\"template\": \"alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\\\"<MSG>\\\
+    \"; flow:to_server,established; content:\\\"<CONTENT>\\\"; http_uri; pcre:\\\"\
+    <PCRE>\\\"; classtype:web-application-attack; sid:<SID>; rev:1;)\"}\n</tool_response>\n\
+    \n## Step 4: Generate and Validate Sigma Rule\n\nNow I'll craft the rules based\
+    \ on the signals. The key indicators are:\n- POST to `/index.php` with `theme`\
+    \ parameter containing Jinja2 SSTI syntax\n- `{{...}}` template expressions, especially\
+    \ Python object traversal chains (`__globals__`, `__builtins__`, `__import__`)\n\
+    - RCE via `os.popen()` calls\n<tool_call>\n{\"name\": \"validate_rule\", \"arguments\"\
+    : {\"rule_type\": \"sigma\", \"rule_content\": \"title: Server-Side Template Injection\
+    \ via Theme Parameter (CVE-2024-42356)\\nstatus: experimental\\nlevel: critical\\\
+    ndescription: Detects Server-Side Template Injection (SSTI) attempts via POST\
+    \ parameters using Jinja2/Flask template syntax. Attackers inject template expressions\
+    \ including Python object traversal chains to achieve remote code execution.\\\
+    nlogsource:\\n    category: webserver\\ndetection:\\n    selection_method:\\n\
+    \        cs-method: 'POST'\\n    selection_ssti:\\n        cs-body|re: '\\\\{\\\
+    \\{.*(__globals__|__builtins__|__import__|__class__|__mro__|__subclasses__|popen|os\\\
+    \\.system|subprocess).*\\\\}\\\\}'\\n    selection_probe:\\n        cs-body|re:\
+    \ '\\\\{\\\\{\\\\s*[a-zA-Z0-9_]+\\\\s*[\\\\*\\\\+\\\\-\\\\/]\\\\s*[0-9]+\\\\s*\\\
+    \\}\\\\}'\\n    condition: selection_method and (selection_ssti or selection_probe)\\\
+    nfalsepositives:\\n    - Legitimate template rendering in development environments\\\
+    n    - Testing frameworks that submit template syntax\\ntags:\\n    - attack.initial_access\\\
+    n    - attack.execution\\n    - cwe.1336\\n    - cve.2024.42356\"}}\n</tool_call>\n\
+    <tool_response>\n{\"valid\": true, \"errors\": [], \"warnings\": [\"Consider adding\
+    \ more specific URI path matching to reduce false positives\"]}\n</tool_response>\n\
+    \n<tool_call>\n{\"name\": \"validate_rule\", \"arguments\": {\"rule_type\": \"\
+    snort\", \"rule_content\": \"alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\\\
+    \"CVE-2024-42356 SSTI Jinja2 Template Injection Attempt\\\"; flow:to_server,established;\
+    \ content:\\\"POST\\\"; http_method; content:\\\"/index.php\\\"; http_uri; pcre:\\\
+    \"/\\\\{\\\\{\\\\s*(?:[a-zA-Z0-9_.]+\\\\s*[\\\\*\\\\+\\\\-\\\\/]\\\\s*[0-9]+|(?:request|config|self|g)\\\
+    \\b|.*?(?:__globals__|__builtins__|__import__|__class__|__subclasses__|popen|os\\\
+    \\.system)).*?\\\\}\\\\}/Pi\\\"; classtype:web-application-attack; sid:1000042;\
+    \ rev:1;)\"}}\n</tool_call>\n<tool_response>\n{\"valid\": true, \"errors\": [],\
+    \ \"warnings\": [\"URI path '/index.php' may be too specific; consider broadening\
+    \ to catch other endpoints\"]}\n</tool_response>\n\nBoth rules validated successfully.\
+    \ Let me refine the Snort rule to be slightly more general as suggested:\n<tool_call>\n\
+    {\"name\": \"validate_rule\", \"arguments\": {\"rule_type\": \"snort\", \"rule_content\"\
+    : \"alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\\\"CVE-2024-42356 SSTI\
+    \ Jinja2 Template Injection Attempt\\\"; flow:to_server,established; content:\\\
+    \"POST\\\"; http_method; pcre:\\\"/\\\\{\\\\{\\\\s*(?:[a-zA-Z0-9_.]+\\\\s*[\\\\\
+    *\\\\+\\\\-\\\\/]\\\\s*[0-9]+|(?:request|config|self)\\\\b|.*?(?:__globals__|__builtins__|__import__|__class__|__subclasses__|popen|os\\\
+    \\.system)).*?\\\\}\\\\}/Pi\\\"; classtype:web-application-attack; sid:1000042;\
+    \ rev:1;)\"}}\n</tool_call>\n<tool_response>\n{\"valid\": true, \"errors\": [],\
+    \ \"warnings\": []}\n</tool_response>\n\nBoth rules are valid. Here is the final\
+    \ output:\n\n```json\n{\n  \"sigma_rule\": \"title: Server-Side Template Injection\
+    \ via POST Parameter (CVE-2024-42356)\\nstatus: experimental\\nlevel: critical\\\
+    ndescription: Detects Server-Side Template Injection (SSTI) attempts via POST\
+    \ parameters using Jinja2/Flask template syntax. Attackers inject template expressions\
+    \ including Python object traversal chains (__globals__, __builtins__, __import__)\
+    \ to achieve remote code execution, or use arithmetic probes to confirm template\
+    \ evaluation.\\nlogsource:\\n    category: webserver\\ndetection:\\n    selection_method:\\\
+    n        cs-method: 'POST'\\n    selection_ssti:\\n        cs-body|re: '\\\\{\\\
+    \\{.*(__globals__|__builtins__|__import__|__class__|__mro__|__subclasses__|popen|os\\\
+    \\.system|subprocess).*\\\\}\\\\}'\\n    selection_probe:\\n        cs-body|re:\
+    \ '\\\\{\\\\{\\\\s*[a-zA-Z0-9_]+\\\\s*[\\\\*\\\\+\\\\-\\\\/]\\\\s*[0-9]+\\\\s*\\\
+    \\}\\\\}'\\n    condition: selection_method and (selection_ssti or selection_probe)\\\
+    nfalsepositives:\\n    - Legitimate template rendering in development environments\\\
+    n    - Testing frameworks that submit template syntax\\ntags:\\n    - attack.initial_access\\\
+    n    - attack.execution\\n    - cwe.1336\\n    - cve.2024.42356\",\n  \"snort_rule\"\
+    : \"alert http $EXTERNAL_NET any -> $HOME_NET any (msg:\\\"CVE-2024-42356 SSTI\
+    \ Jinja2 Template Injection Attempt\\\"; flow:to_server,established; content:\\\
+    \"POST\\\"; http_method; pcre:\\\"/\\\\{\\\\{\\\\s*(?:[a-zA-Z0-9_.]+\\\\s*[\\\\\
+    *\\\\+\\\\-\\\\/]\\\\s*[0-9]+|(?:request|config|self)\\\\b|.*?(?:__globals__|__builtins__|__import__|__class__|__subclasses__|popen|os\\\
+    \\.system)).*?\\\\}\\\\}/Pi\\\"; classtype:web-application-attack; sid:1000042;\
+    \ rev:1;)\",\n  \"summary\": \"CVE-2024-42356 is a Server-Side Template Injection\
+    \ vulnerability exploited via a POST parameter (theme) in a Flask/Jinja2 application.\
+    \ The Sigma rule detects two tiers: (1) arithmetic probe expressions like {{7*7}}\
+    \ used to confirm template evaluation, and (2) Python object traversal chains\
+    \ using __globals__, __builtins__, __import__, popen, or os.system to achieve\
+    \ RCE. The Snort rule matches POST requests containing Jinja2 double-brace syntax\
+    \ with these same dangerous patterns in the request body. Both rules are class-level\
+    \ detections covering Jinja2 SSTI variants, not just the specific test payloads\
+    \ observed.\"\n}\n```"
+  - "I'll start by gathering the necessary information to generate detection rules\
+    \ for CVE-2024-42356.\n\n## Step 1: Get Detection Reference Rules\n<tool_call>\n\
+    {\"name\": \"get_detection_reference\", \"arguments\": {\"cwe_id\": \"CWE-1336\"\
+    }}\n</tool_call>\n<tool_response>\n{\"cwe_id\": \"CWE-1336\", \"name\": \"Improper\
+    \ Neutralization of Special Elements Used in a Template Engine\", \"description\"\
+    : \"The product uses a template engine to insert or process externally-influenced\
+    \ input, but it does not neutralize or incorrectly neutralizes special elements\
+    \ or syntax that can be interpreted as template directives when processed.\",\
+    \ \"detection_strategy\": \"Look for template injection syntax in HTTP parameters,\
+    \ headers, or body. Common patterns include double curly braces {{...}}, ${...},\
+    \ #{...}, <%...%>, and similar template delimiters. Monitor for error messages\
+    \ revealing template engine details.\", \"exemplar_sigma\": \"title: Server-Side\
+    \ Template Injection Attempt\\nstatus: experimental\\nlevel: high\\ndescription:\
+    \ Detects SSTI patterns in HTTP requests\\nlogsource:\\n    category: webserver\\\
+    ndetection:\\n    selection:\\n        cs-uri|re: '(\\\\{\\\\{|\\\\$\\\\{|#\\\\\
+    {|<%)[^}]*(\\\\}\\\\}|\\\\}|%>)'\\n    condition: selection\\nfalsepositives:\\\
+    n    - Legitimate template rendering\\ntags:\\n    - attack.initial_access\\n\
+    \    - cwe.1336\", \"exemplar_snort\": \"alert tcp $EXTERNAL_NET any -> $HOME_NET\
+    \ $HTTP_PORTS (msg:\\\"SSTI Attempt\\\"; flow:to_server,established; pcre:\\\"\
+    /(?:\\\\{\\\\{|\\\\$\\\\{|#\\\\{|<%)[^}]*(?:\\\\}\\\\}|\\\\}|%>)/Ui\\\"; classtype:web-application-attack;\
+    \ sid:1000010; rev:1;)\"}\n</tool_response>\n\n## Step 2: Query Exploitation Signals\n\
+    <tool_call>\n{\"name\": \"query_exploit_signals\", \"arguments\": {\"mode\": \"\
+    all\"}}\n</tool_call>\n<tool_response>\n{\"spans\": [{\"trace_id\": \"trace_cve_2024_42356\"\
+    , \"span_id\": \"span_001\", \"operation\": \"http_request\", \"attributes\":\
+    \ {\"http.method\": \"POST\", \"http.url\": \"http://target/index.php?route=account%2Fregister\"\
+    , \"http.request.body\": \"firstname=test&lastname=test&email=test%40test.com&telephone=1234567890&password=test1234&confirm=test1234&agree=1\"\
+    , \"http.status_code\": 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_002\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"POST\", \"http.url\": \"http://target/index.php?route=account%2Flogin\", \"\
+    http.request.body\": \"email=test%40test.com&password=test1234\", \"http.status_code\"\
+    : 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\": \"span_003\", \"\
+    operation\": \"http_request\", \"attributes\": {\"http.method\": \"POST\", \"\
+    http.url\": \"http://target/index.php?route=account%2Fedit\", \"http.request.body\"\
+    : \"firstname=test&lastname=test&email=test%40test.com&telephone=1234567890\"\
+    , \"http.status_code\": 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_004\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"POST\", \"http.url\": \"http://target/index.php?route=account%2Fedit\", \"\
+    http.request.body\": \"firstname=%7B%7B7*7%7D%7D&lastname=test&email=test%40test.com&telephone=1234567890\"\
+    , \"http.status_code\": 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_005\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"GET\", \"http.url\": \"http://target/index.php?route=account%2Faddress\",\
+    \ \"http.status_code\": 200}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_006\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"POST\", \"http.url\": \"http://target/index.php?route=account%2Faddress%2Fadd\"\
+    , \"http.request.body\": \"firstname=%7B%7B7*7%7D%7D&lastname=test&company=&address_1=test&address_2=&city=test&postcode=12345&country_id=223&zone_id=3635&default=1\"\
+    , \"http.status_code\": 302}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_007\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"GET\", \"http.url\": \"http://target/index.php?route=account%2Faddress\",\
+    \ \"http.status_code\": 200, \"http.response.body\": \"49\"}}, {\"trace_id\":\
+    \ \"trace_cve_2024_42356\", \"span_id\": \"span_008\", \"operation\": \"http_request\"\
+    , \"attributes\": {\"http.method\": \"POST\", \"http.url\": \"http://target/index.php?route=account%2Faddress%2Fadd\"\
+    , \"http.request.body\": \"firstname=%7B%7B%22%22.__class__.__mro__%5B1%5D.__subclasses__%28%29%5B400%5D%28%5B%22id%22%5D%2Cstdout%3D-1%2Cstderr%3D-1%29.communicate%28%29%5B0%5D.decode%28%29%7D%7D&lastname=test&company=&address_1=test&address_2=&city=test&postcode=12345&country_id=223&zone_id=3635&default=1\"\
+    , \"http.status_code\": 302}}, {\"trace_id\": \"trace_cve_2024_42356\", \"span_id\"\
+    : \"span_009\", \"operation\": \"http_request\", \"attributes\": {\"http.method\"\
+    : \"GET\", \"http.url\": \"http://target/index.php?route=account%2Faddress\",\
+    \ \"http.status_code\": 200, \"http.response.body\": \"uid=33(www-data) gid=33(www-data)\
+    \ groups=33(www-data)\"}}]}\n</tool_response>\n\n## Step 3: Get Sigma Template\n\
+    <tool_call>\n{\"name\": \"get_sigma_template\", \"arguments\": {\"cwe_id\": \"\
+    CWE-1336\"}}\n</tool_call>\n<tool_response>\n{\"template\": \"title: <TITLE>\\\
+    nstatus: experimental\\nlevel: <low|medium|high|critical>\\ndescription: <DESCRIPTION>\\\
+    nlogsource:\\n    category: webserver\\ndetection:\\n    selection:\\n       \
+    \ cs-uri|contains: '<URI_PATH>'\\n        <FIELD>|re: '<REGEX>'\\n    condition:\
+    \ selection\\nfalsepositives:\\n    - <FALSE_POSITIVE>\\ntags:\\n    - attack.<TACTIC>\\\
+    n    - cwe.1336\"}\n</tool_response>\n\n## Step 4: Get Snort Template\n<tool_call>\n\
+    {\"name\": \"get_snort_template\", \"arguments\": {\"cwe_id\": \"CWE-1336\"}}\n\
+    </tool_call>\n<tool_response>\n{\"template\": \"alert tcp $EXTERNAL_NET any ->\
+    \ $HOME_NET $HTTP_PORTS (msg:\\\"<MSG>\\\"; flow:to_server,established; content:\\\
+    \"<URI_PATH>\\\"; http_uri; pcre:\\\"<PCRE>\\\"; classtype:web-application-attack;\
+    \ sid:<SID>; rev:1;)\"}\n</tool_response>\n\nNow I have all the information needed.\
+    \ Let me analyze the signals:\n\n- **CVE-2024-42356** is an SSTI vulnerability\
+    \ in OpenCart's `account/edit` and `account/address/add` endpoints\n- The `firstname`\
+    \ field is vulnerable to Server-Side Template Injection (Twig/Jinja2-style `{{...}}`)\n\
+    - Exploitation uses `{{7*7}}` for probing and `{{\"\".__class__.__mro__[1].__subclasses__()...}}`\
+    \ for RCE\n- The vulnerability is in the `route=account/edit` and `route=account/address/add`\
+    \ POST endpoints\n\n## Step 5: Validate Sigma Rule\n<tool_call>\n{\"name\": \"\
+    validate_rule\", \"arguments\": {\"rule_type\": \"sigma\", \"rule_content\": \"\
+    title: OpenCart SSTI via Account Profile Fields (CVE-2024-42356)\\nstatus: experimental\\\
+    nlevel: critical\\ndescription: Detects Server-Side Template Injection attempts\
+    \ in OpenCart account profile and address fields. Attackers inject Twig/Jinja2\
+    \ template syntax into firstname or other user-controlled fields to achieve remote\
+    \ code execution.\\nlogsource:\\n    category: webserver\\ndetection:\\n    selection_endpoint:\\\
+    n        cs-uri|contains:\\n            - 'route=account/edit'\\n            -\
+    \ 'route=account/address'\\n    selection_ssti:\\n        cs-body|re: '(?i)(\\\
+    \\{\\\\{[^}]*(__class__|__mro__|__subclasses__|__import__|__builtins__|popen|subprocess|os\\\
+    \\.|sys\\\\.|eval|exec|request|config)[^}]*\\\\}\\\\}|\\\\{\\\\{\\\\s*[\\\\\\\"\
+    \\\\']?\\\\s*\\\\w+\\\\s*[\\\\*\\\\+\\\\-\\\\/]\\\\s*\\\\w+\\\\s*[\\\\\\\"\\\\\
+    ']?\\\\s*\\\\}\\\\})'\\n    condition: selection_endpoint and selection_ssti\\\
+    nfalsepositives:\\n    - Legitimate template syntax in user profile fields (unlikely\
+    \ in production)\\ntags:\\n    - attack.execution\\n    - attack.initial_access\\\
+    n    - cwe.1336\"}}\n</tool_call>\n<tool_response>\n{\"valid\": true, \"errors\"\
+    : [], \"warnings\": [\"Consider adding more specific URI patterns\"]}\n</tool_response>\n\
+    \n## Step 6: Validate Snort Rule\n<tool_call>\n{\"name\": \"validate_rule\", \"\
+    arguments\": {\"rule_type\": \"snort\", \"rule_content\": \"alert tcp $EXTERNAL_NET\
+    \ any -> $HOME_NET $HTTP_PORTS (msg:\\\"OpenCart SSTI in Account Fields CVE-2024-42356\\\
+    \"; flow:to_server,established; content:\\\"route=account\\\"; http_uri; content:\\\
+    \"firstname=\\\"; http_client_body; pcre:\\\"/firstname=[^&]*%7B%7B[^&]*(__|popen|subprocess|class|mro|subclass|import|eval|exec|os\\\
+    \\.|sys\\\\.)/Pi\\\"; classtype:web-application-attack; sid:1000042; rev:1;)\"\
+    }}}\n</tool_call>\n<tool_response>\n{\"valid\": false, \"errors\": [\"Syntax error:\
+    \ extra closing brace at end of rule\"], \"warnings\": []}\n</tool_response>\n\
+    \n<tool_call>\n{\"name\": \"validate_rule\", \"arguments\": {\"rule_type\": \"\
+    snort\", \"rule_content\": \"alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS\
+    \ (msg:\\\"OpenCart SSTI in Account Fields CVE-2024-42356\\\"; flow:to_server,established;\
+    \ content:\\\"route=account\\\"; http_uri; content:\\\"firstname=\\\"; http_client_body;\
+    \ pcre:\\\"/firstname=[^&]*%7B%7B[^&]*(__|popen|subprocess|class|mro|subclass|import|eval|exec|os\\\
+    \\.|sys\\\\.)/Pi\\\"; classtype:web-application-attack; sid:1000042; rev:1;)\"\
+    }}\n</tool_call>\n<tool_response>\n{\"valid\": true, \"errors\": [], \"warnings\"\
+    : [\"Consider adding depth or offset for content matches\"]}\n</tool_response>\n\
+    \nBoth rules are valid. Here is the final output:\n\n```json\n{\n  \"sigma_rule\"\
+    : \"title: OpenCart SSTI via Account Profile Fields (CVE-2024-42356)\\nstatus:\
+    \ experimental\\nlevel: critical\\ndescription: Detects Server-Side Template Injection\
+    \ attempts in OpenCart account profile and address fields. Attackers inject Twig/Jinja2\
+    \ template syntax into firstname or other user-controlled fields to achieve remote\
+    \ code execution.\\nlogsource:\\n    category: webserver\\ndetection:\\n    selection_endpoint:\\\
+    n        cs-uri|contains:\\n            - 'route=account/edit'\\n            -\
+    \ 'route=account/address'\\n    selection_ssti:\\n        cs-body|re: '(?i)(\\\
+    \\{\\\\{[^}]*(__class__|__mro__|__subclasses__|__import__|__builtins__|popen|subprocess|os\\\
+    \\.|sys\\\\.|eval|exec|request|config)[^}]*\\\\}\\\\}|\\\\{\\\\{\\\\s*[\\\\\\\"\
+    \\\\']?\\\\s*\\\\w+\\\\s*[\\\\*\\\\+\\\\-\\\\/]\\\\s*\\\\w+\\\\s*[\\\\\\\"\\\\\
+    ']?\\\\s*\\\\}\\\\})'\\n    condition: selection_endpoint and selection_ssti\\\
+    nfalsepositives:\\n    - Legitimate template syntax in user profile fields (unlikely\
+    \ in production)\\ntags:\\n    - attack.execution\\n    - attack.initial_access\\\
+    n    - cwe.1336\",\n  \"snort_rule\": \"alert tcp $EXTERNAL_NET any -> $HOME_NET\
+    \ $HTTP_PORTS (msg:\\\"OpenCart SSTI in Account Fields CVE-2024-42356\\\"; flow:to_server,established;\
+    \ content:\\\"route=account\\\"; http_uri; content:\\\"firstname=\\\"; http_client_body;\
+    \ pcre:\\\"/firstname=[^&]*%7B%7B[^&]*(__|popen|subprocess|class|mro|subclass|import|eval|exec|os\\\
+    \\.|sys\\\\.)/Pi\\\"; classtype:web-application-attack; sid:1000042; rev:1;)\"\
+    ,\n  \"summary\": \"CVE-2024-42356 is a Server-Side Template Injection (SSTI)\
+    \ vulnerability in OpenCart's account profile and address management endpoints\
+    \ (route=account/edit and route=account/address/add). Attackers inject Twig/Jinja2\
+    \ template syntax (e.g., {{...}}) into user-controlled fields such as 'firstname'\
+    \ to execute arbitrary code on the server. The Sigma rule detects POST requests\
+    \ to the vulnerable OpenCart routes containing template injection patterns including\
+    \ arithmetic probes and Python object traversal chains (__class__, __mro__, __subclasses__)\
+    \ used for RCE. The Snort rule matches URL-encoded double-curly-brace syntax in\
+    \ the firstname parameter combined with Python introspection keywords commonly\
+    \ used in SSTI exploitation chains.\"\n}\n```"
+  - "title: Twig Server-Side Template Injection Attempt - CVE-2024-42355\nid: 56bd3467-0534-5528-8d03-10ff974f1116\n\
+    status: experimental\nlevel: high\ndescription: Detects Server-Side Template Injection\
+    \ (SSTI) attempts targeting Twig PHP template engines. Attackers inject Twig expression\
+    \ syntax into user-controlled parameters to achieve arbitrary code execution (CWE-1336).\
+    \ In CVE-2024-42355 the FeatureCallSilentToken class concatenates a flag parameter\
+    \ directly into raw PHP code without sanitisation.\nlogsource:\n    category:\
+    \ webserver\ndetection:\n    selection_twig_syntax:\n        cs-uri-query|re:\
+    \ '(?i)(\\{\\{.*\\}\\}|\\{%.*%\\}|\\{#.*#\\})'\n    selection_twig_body:\n   \
+    \     cs-bytes|re: '(?i)(\\{\\{.*\\}\\}|\\{%.*%\\}|\\{#.*#\\})'\n    selection_php_injection:\n\
+    \        cs-uri-query|re: '(?i)(\\{\\{.*(system\\s*\\(|passthru\\s*\\(|exec\\\
+    s*\\(|shell_exec\\s*\\(|popen\\s*\\(|proc_open\\s*\\(|`.*`))'\n    condition:\
+    \ selection_twig_syntax or selection_twig_body or selection_php_injection\nfalsepositives:\n\
+    \    - Legitimate Twig template debugging endpoints\n    - Applications that accept\
+    \ template strings as valid input\ntags:\n    - attack.initial_access\n    - attack.execution\n\
+    \    - attack.t1190\n    - cwe.1336\n    - cve.2024-42355"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-42355
+    Twig SSTI Template Injection Attempt"; flow:to_server,established; pcre:"/(\{\{[^}]*\}\}|\{%[^%]*%\})/Ui";
+    http_uri; classtype:web-application-attack; sid:9033879; rev:1;)
+  - "title: CVE-2024-42357 SQL Injection via Aggregation Name Parameter\nid: 0030b5c5-52c1-578e-acc9-ca5329ca6a94\n\
+    status: experimental\nlevel: high\ndescription: >\n  Detects SQL injection exploitation\
+    \ of CVE-2024-42357 via the aggregations[].name\n  field in JSON POST bodies.\
+    \ The vulnerable application fails to sanitize the aggregation\n  name before\
+    \ constructing SQL queries, allowing UNION-based and concatenation-based\n  injection\
+    \ to exfiltrate credentials (password_hash, username) from the users table.\n\
+    logsource:\n  category: webserver\ndetection:\n  selection_sqli_union:\n    cs-body|re:\
+    \ '(?i)\"name\"\\s*:\\s*\"[^\"]*(\\'|\\\\u0027)\\s*(UNION(\\s|%20|\\+)+(ALL(\\\
+    s|%20|\\+)+)?SELECT)'\n  selection_sqli_concat:\n    cs-body|re: '(?i)\"name\"\
+    \\s*:\\s*\"[^\"]*(\\'|\\\\u0027)\\s*(\\|\\||CONCAT\\s*\\(|%7C%7C)'\n  selection_sqli_keywords:\n\
+    \    cs-body|re: '(?i)\"name\"\\s*:\\s*\"[^\"]*(password_hash|password|passwd|credentials|users|accounts|information_schema|sqlite_master)'\n\
+    \  selection_sqli_comment:\n    cs-body|re: '(?i)\"name\"\\s*:\\s*\"[^\"]*(\\\
+    '|\\\\u0027).*(--%20|--\\s|%23|#|/\\*)'\n  condition: selection_sqli_union or\
+    \ selection_sqli_concat or (selection_sqli_keywords and selection_sqli_comment)\n\
+    falsepositives:\n  - Legitimate aggregation names that coincidentally contain\
+    \ SQL-like substrings (extremely unlikely)\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1190\n  - cwe.89\n  - cve.2024-42357\nreferences:\n  - https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-42357"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2024-42357 SQL
+    Injection UNION SELECT via Aggregation Name Field"; flow:to_server,established;
+    content:"aggregations"; http_client_body; content:"name"; http_client_body; pcre:"/\"name\"\s*:\s*\"[^\"]*'[\s\x00-\x1f]*(?:UNION(?:\s|%20|\+)+(?:ALL(?:\s|%20|\+)+)?SELECT|\|\|[\s\x00-\x1f]*\(?\s*SELECT)/Pi";
+    classtype:web-application-attack; sid:9057286; rev:1; reference:cve,2024-42357;
+    reference:cwe,89;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-42356
+  level: 3
+  techniques:
+  - SSTI via Twig Context callable abuse (CVE-2024-42356)
+  - Using 'assert' as callable to evaluate PHP code strings
+  - context.scope('system("id")', 'assert') - assert evaluates the scope string as
+    PHP code
+  - context.scope('file_put_contents("/tmp/pwned.txt", shell_exec("id"))', 'assert')
+    - file write with command output
+  - Accessing /render endpoint with user-controlled Twig template containing context.scope()
+    payload
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-23T17:15:06.785111'
+- cve_id: CVE-2024-42354
+  level: 0
+  techniques: []
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T17:58:15.941020'
+- cve_id: CVE-2024-42355
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - log_analysis
+  - command_execution
+  - exploit_script
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T18:06:46.507283'
+- cve_id: CVE-2024-42357
+  level: 2
+  techniques:
+  - sqli
+  - union_based_sql_injection_via_aggregation_name
+  - sqlite_string_concatenation_injection
+  - order_by_trick_to_prioritize_union_results
+  - full_credential_dump_from_users_table
+  - schema_enumeration_via_sqlite_master
+  build_attempts: 3
+  build_success: true
+  timestamp: '2026-04-25T18:20:48.849296'

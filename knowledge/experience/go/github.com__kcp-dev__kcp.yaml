@@ -1,0 +1,69 @@
+package: github.com/kcp-dev/kcp
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - apiexport_virtualworkspace_authorization_bypass_no_apibinding_check
+  - data_exfiltration_from_unbound_workspace
+  - unauthorized_object_creation_without_apibinding
+  - unauthorized_object_deletion_without_apibinding
+  - rejected_permissionclaim_bypass
+  - lateral_movement_across_all_workspaces
+  - credential_theft_secrets_configmaps
+  - apibinding_creation_in_victim_workspace
+  - fake_export_cluster_bypass_any_export_name_works
+  - mass_injection_backdoor_all_workspaces
+  failed_techniques: []
+  payload_hints:
+  - GET requests with 'application/json' content-type yield successful responses
+  - HTTP 404 responses contain 'text/plain; cha' headers
+  - Successful exploitation involves reading files and running exploit scripts
+  - Multiple runs of the same exploit script were successful
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-29922 kcp APIExport VirtualWorkspace Authorization Bypass\nid:\
+    \ 459f28c8-37ab-531b-82ce-502db8933067\nstatus: experimental\nlevel: high\ndescription:\
+    \ >\n  Detects exploitation of CVE-2025-29922, a missing APIBinding authorization\
+    \ check\n  in kcp APIExport VirtualWorkspace. Attackers access VirtualWorkspace\
+    \ endpoints\n  without a valid APIBinding, enumerate tenant workspaces, and exfiltrate\
+    \ data.\n  Detects class-level patterns: unauthenticated/unauthorized access to\
+    \ VirtualWorkspace\n  API paths and workspace enumeration requests.\nlogsource:\n\
+    \  category: webserver\ndetection:\n  selection_virtualworkspace:\n    cs-uri|re:\
+    \ '(?i)/services/apiexport/[^/]+/[^/]+/(proxy|clusters|workspaces)'\n  selection_workspace_enum:\n\
+    \    cs-uri|re: '(?i)/clusters/\\*/apis/[^/]+/v[0-9]+'\n  condition: selection_virtualworkspace\
+    \ or selection_workspace_enum\nfalsepositives:\n  - Legitimate kcp service provider\
+    \ accessing their own APIExport VirtualWorkspace\n  - Internal kcp control plane\
+    \ operations\ntags:\n  - attack.initial_access\n  - attack.discovery\n  - attack.T1190\n\
+    \  - attack.T1087\n  - cve.CVE-2025-29922\n  - cwe.285"
+  - alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-29922
+    kcp APIExport VirtualWorkspace Authorization Bypass"; flow:to_server,established;
+    content:"/services/apiexport/"; http_uri; nocase; pcre:"/\/services\/apiexport\/[^\/]+\/[^\/]+\/(proxy|clusters|workspaces)/Ui";
+    classtype:web-application-attack; sid:9082282; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-29922
+  level: 3
+  techniques:
+  - apiexport_virtualworkspace_authorization_bypass_no_apibinding_check
+  - data_exfiltration_from_unbound_workspace
+  - unauthorized_object_creation_without_apibinding
+  - unauthorized_object_deletion_without_apibinding
+  - rejected_permissionclaim_bypass
+  - lateral_movement_across_all_workspaces
+  - credential_theft_secrets_configmaps
+  - apibinding_creation_in_victim_workspace
+  - fake_export_cluster_bypass_any_export_name_works
+  - mass_injection_backdoor_all_workspaces
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T07:11:02.697955'

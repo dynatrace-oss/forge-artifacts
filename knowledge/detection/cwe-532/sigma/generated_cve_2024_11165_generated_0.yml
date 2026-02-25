@@ -1,0 +1,33 @@
+title: CVE-2024-11165 SAS Token Exposure via Backup Config API
+id: 91cdd440-d2ae-5a33-9b63-5ade29fd303e
+status: experimental
+level: high
+description: 'Detects HTTP GET requests to backup configuration API endpoints that
+  return unmasked SAS tokens or cloud storage credentials in the response body. CVE-2024-11165
+  affects applications that expose Azure SAS tokens or similar cloud storage secrets
+  through backup configuration APIs without masking sensitive fields (CWE-532).
+
+  '
+logsource:
+  category: webserver
+detection:
+  selection_backup_api:
+    cs-method: GET
+    cs-uri-stem|re: (?i)/(api/)?backup[s]?(/configs?|/settings?|/list|/status)?(/|$)
+  selection_sas_in_response:
+    cs-uri-query|re: (?i)(sas[_-]?token|sig=|sv=|se=|sp=|sr=|st=|spr=|sip=)
+  selection_cloud_storage_params:
+    cs-uri-stem|re: (?i)/(api/)?(backup|storage|blob|cloud)[s]?
+    cs-uri-query|re: (?i)(location|url|endpoint|connection[_-]?string)\s*[=&]
+  condition: selection_backup_api or (selection_cloud_storage_params and selection_sas_in_response)
+falsepositives:
+- Legitimate authenticated backup configuration management by administrators
+- Automated backup provisioning scripts over secured internal channels
+tags:
+- attack.credential_access
+- attack.t1552
+- attack.t1552.001
+- cwe.532
+- cve.2024-11165
+source: generated
+quality: 1.0

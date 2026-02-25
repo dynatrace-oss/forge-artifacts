@@ -1,0 +1,63 @@
+package: ash_authentication
+ecosystem: hex
+cve_count: 1
+build:
+  working_base_image: elixir:1.16-slim
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - auth_bypass
+  - unauthenticated_get_confirmation_endpoint
+  - account_confirmation_without_user_interaction
+  - victim_email_registration_and_auto_confirmation
+  failed_techniques: []
+  payload_hints:
+  - GET requests to confirmation endpoints return HTTP 200
+  - Cache-control headers reveal max-age=0, private caching
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-32782 Unauthenticated Account Confirmation Token Enumeration\
+    \ and Confirmation (CWE-306)\nid: 7394565f-ff6f-50ba-b32f-20e1cffc22ce\nstatus:\
+    \ experimental\nlevel: high\ndescription: >\n  Detects exploitation of CVE-2025-32782,\
+    \ a Missing Authentication for Critical Function (CWE-306)\n  vulnerability. An\
+    \ attacker can enumerate pending account confirmation tokens via an unauthenticated\n\
+    \  admin endpoint, then confirm arbitrary user accounts via unauthenticated GET\
+    \ requests to the\n  confirmation endpoint \u2014 bypassing any email-based verification\
+    \ flow.\nlogsource:\n  category: webserver\ndetection:\n  selection_token_enum:\n\
+    \    cs-uri|re: '^/api/admin/(users|confirmations|pending)[/\\?]?'\n    cs-method:\
+    \ GET\n  filter_authenticated:\n    cs-headers|contains:\n      - 'Authorization:\
+    \ Bearer'\n      - 'Authorization: Basic'\n  selection_confirm_get:\n    cs-uri|re:\
+    \ '^/auth/user/confirm[/\\?]'\n    cs-method: GET\n  condition: (selection_token_enum\
+    \ and not filter_authenticated) or selection_confirm_get\nfalsepositives:\n  -\
+    \ Internal monitoring agents calling admin APIs without standard auth headers\n\
+    \  - Legitimate email confirmation links followed by users (confirm GET is expected,\
+    \ but high volume or scripted access is suspicious)\ntags:\n  - attack.initial_access\n\
+    \  - attack.t1078\n  - attack.t1190\n  - cwe.306\n  - cve.2025-32782"
+  - 'alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-32782 Unauthenticated
+    Account Confirmation Token Enumeration CWE-306"; flow:to_server,established; content:"/api/admin/";
+    http_uri; pcre:"/\/api\/admin\/(users|confirmations|pending)[\/\?]?/Ui"; classtype:web-application-attack;
+    reference:cve,2025-32782; sid:9070693; rev:1;)
+
+    alert http $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"CVE-2025-32782 Unauthenticated
+    GET-based Account Confirmation Abuse CWE-306"; flow:to_server,established; content:"/auth/";
+    http_uri; content:"confirm"; http_uri; pcre:"/\/auth\/user\/confirm[\/\?][a-zA-Z0-9_\-]{6,}/Ui";
+    classtype:web-application-attack; reference:cve,2025-32782; sid:9070694; rev:1;)'
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-32782
+  level: 2
+  techniques:
+  - auth_bypass
+  - unauthenticated_get_confirmation_endpoint
+  - account_confirmation_without_user_interaction
+  - victim_email_registration_and_auto_confirmation
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T11:52:05.596006'

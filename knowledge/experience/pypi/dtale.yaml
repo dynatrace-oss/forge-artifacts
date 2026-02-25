@@ -1,0 +1,83 @@
+package: dtale
+ecosystem: pypi
+cve_count: 2
+build:
+  working_base_image: python:3.11-slim
+  working_deps:
+  - dtale
+  - pandas
+  - numpy
+  env_requirements: []
+  dockerfile_notes:
+  - dtale may require native build tools (gcc, g++) for dependencies with native extensions.
+  - Set DEBIAN_FRONTEND=noninteractive to avoid debconf frontend issues during apt-get
+    operations.
+  failed_approaches:
+  - "Docker build failed \u2014 fix Dockerfile or dependencies | build=False deploy=False\
+    \ health=False | Build failed (exit 1):\n...\n\n\ndebconf: unable to initialize\
+    \ frontend: Dialog\ndebconf: (TERM is not set, so"
+  - "Container started but app crashed or health endpoint returned non-200 \u2014\
+    \ fix the application code, not the Dockerfile | build=True deploy=True health=False\
+    \ | Health check failed. Container logs:\n...\nTr"
+  - "FABRICATION DETECTED \u2014 these dependencies are declared in the manifest but\
+    \ never imported in source code: dash, dash-colorscales. You MUST import and use\
+    \ the REAL library, not build mocked/simulated c"
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - pandas_query_rce_via_builtins_import
+  - os_system_file_write
+  - file_read_credential_exfiltration
+  - root_privilege_confirmed
+  failed_techniques: []
+  payload_hints: []
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-45595 D-Tale chart-data Query Parameter Code Injection (CWE-79)\n\
+    id: 988217f9-1554-53d1-b78e-c179a6567e1d\nstatus: experimental\nlevel: high\n\
+    description: >\n  Detects exploitation of CVE-2024-45595, a code injection vulnerability\
+    \ in D-Tale 3.14.0.\n  Attackers inject Python expressions into the 'query' parameter\
+    \ of the /dtale/chart-data\n  endpoint using pandas eval bypass techniques (e.g.,\
+    \ @__builtins__.__import__, @pd.eval,\n  @eval) to achieve remote code execution.\
+    \ The vulnerability is classified as CWE-79 but\n  manifests as server-side expression\
+    \ injection via the Werkzeug/Python backend.\nlogsource:\n  category: webserver\n\
+    detection:\n  selection_dtale_endpoint:\n    cs-uri-stem|contains: '/dtale/chart-data'\n\
+    \  selection_query_import:\n    cs-uri-query|re: '(?i)query=.*@(__builtins__|__import__|pd\\\
+    .eval|eval)\\s*[\\.(]'\n  selection_query_body_import:\n    cs-body|re: '(?i)(query|filter)=.*@(__builtins__|__import__|pd\\\
+    .eval|eval)\\s*[\\.(]'\n  selection_query_os_popen:\n    cs-uri-query|re: '(?i)query=.*@[^&]*(os\\\
+    .(popen|system|execv|execve|spawn)|subprocess\\.|commands\\.)'\n  selection_query_body_os:\n\
+    \    cs-body|re: '(?i)(query|filter)=.*@[^&]*(os\\.(popen|system|execv|execve|spawn)|subprocess\\\
+    .|commands\\.)'\n  selection_query_builtins_bypass:\n    cs-body|re: '(?i)(query|filter)=.*@__builtins__\\\
+    .__import__\\s*\\('\n  condition: >\n    selection_dtale_endpoint and (\n    \
+    \  selection_query_import or\n      selection_query_body_import or\n      selection_query_os_popen\
+    \ or\n      selection_query_body_os or\n      selection_query_builtins_bypass\n\
+    \    )\nfalsepositives:\n  - Legitimate D-Tale queries using pandas eval with\
+    \ @ syntax for variable references\n  - Security scanners probing D-Tale endpoints\n\
+    tags:\n  - attack.initial_access\n  - attack.execution\n  - attack.t1059.006\n\
+    \  - attack.t1190\n  - cwe.79\n  - cve.2024-45595"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-45595
+    D-Tale chart-data Python Expression Injection (CWE-79)"; flow:to_server,established;
+    content:"/dtale/chart-data"; http_uri; nocase; pcre:"/[?&](query|filter)=[^&]*@(__builtins__|__import__|pd\.eval|eval)\s*[\x28\x2e]/Pi";
+    classtype:web-application-attack; sid:9057532; rev:1; reference:cve,2024-45595;
+    reference:cwe,79;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-3408
+  level: 0
+  techniques: []
+  build_attempts: 3
+  build_success: false
+  timestamp: '2026-04-24T23:22:51.478992'
+- cve_id: CVE-2024-45595
+  level: 2
+  techniques:
+  - pandas_query_rce_via_builtins_import
+  - os_system_file_write
+  - file_read_credential_exfiltration
+  - root_privilege_confirmed
+  build_attempts: 2
+  build_success: true
+  timestamp: '2026-04-25T22:06:02.442868'

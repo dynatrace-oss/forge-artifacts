@@ -1,0 +1,23 @@
+title: Path Traversal Attempt in HTTP Request
+id: forge-cwe22-web-001
+status: experimental
+level: high
+description: Detects directory traversal patterns in HTTP URI
+logsource:
+  category: webserver
+detection:
+  selection:
+    cs-uri-stem|contains:
+      - "../"
+      - "..%2f"
+      - "%2e%2e/"
+      - "..%5c"
+      - "%2e%2e%5c"
+      - "..../"
+  condition: selection
+falsepositives:
+  - Legitimate relative path references in application
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - cwe.22

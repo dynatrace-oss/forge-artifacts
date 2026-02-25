@@ -1,0 +1,59 @@
+package: cross-spawn
+ecosystem: npm
+cve_count: 1
+build:
+  working_base_image: node:20-slim
+  working_deps:
+  - cross-spawn
+  - express
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques: []
+  failed_techniques: []
+  payload_hints:
+  - 'Express server likely used, indicated by ''x-powered-by: Express'' header'
+  - HTTP 500 error triggered, potentially revealing internal paths or details
+  - Successful file reads suggest vulnerable file access controls
+  - 'Command execution achieved with ''exec: cat'' and ''exec: find'' commands'
+  - Directory listings obtained with 'ls' command, revealing module structure
+  - Exploit script ran successfully multiple times, indicating reliable execution
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2024-21538 cross-spawn ReDoS Exploitation Attempt\nid: 270ac498-e772-59d8-8528-de2b82de2d39\n\
+    status: experimental\nlevel: high\ndescription: Detects potential exploitation\
+    \ of CVE-2024-21538, a ReDoS vulnerability in the cross-spawn npm package (<=7.0.3).\
+    \ The vulnerable regex in lib/util/escape.js performs catastrophic backtracking\
+    \ when processing crafted shell argument strings containing dense repetitions\
+    \ of shell metacharacters (quotes, backslashes, spaces), causing Node.js event\
+    \ loop blocking and denial of service on Express applications.\nlogsource:\n \
+    \ category: webserver\ndetection:\n  selection_uri_metachar:\n    cs-uri-query|re:\
+    \ '(?:['\"\\\\\\s]{3,}){10,}'\n  selection_uri_shell_pattern:\n    cs-uri-query|re:\
+    \ '(?:[''\\\\]{2,}\\s*){5,}'\n  selection_body_metachar:\n    cs-body|re: '(?:['\"\
+    \\\\\\s]{3,}){10,}'\n  selection_body_shell_pattern:\n    cs-body|re: '(?:[''\\\
+    \\]{2,}\\s*){5,}'\n  condition: selection_uri_metachar or selection_uri_shell_pattern\
+    \ or selection_body_metachar or selection_body_shell_pattern\nfalsepositives:\n\
+    \  - Legitimate applications passing shell-escaped arguments via HTTP parameters\n\
+    \  - Security scanners testing shell injection patterns\ntags:\n  - attack.availability\n\
+    \  - attack.t1499.004\n  - cve.2024-21538\n  - cwe.1333"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2024-21538
+    cross-spawn ReDoS Crafted Shell Argument"; flow:to_server,established; pcre:"/(?:['"\\\\]{2,}\s*){10,}/Pi";
+    threshold:type limit,track by_src,count 3,seconds 10; classtype:web-application-attack;
+    sid:9079804; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2024-21538
+  level: 1
+  techniques:
+  - http_probing
+  - file_read
+  - exploit_script
+  - command_execution
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-26T05:57:44.548680'

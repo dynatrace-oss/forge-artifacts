@@ -1,0 +1,39 @@
+language: ""
+cwe_category: ""
+tips:
+  - id: gen-001
+    phase: generation
+    tip: >
+      All apps must listen on port 8080 and expose a /health endpoint
+      returning JSON {"status": "ok"}. Use EXPOSE 8080 in the Dockerfile.
+    confirmed: 5
+
+  - id: gen-002
+    phase: generation
+    tip: >
+      Never create lock files (go.sum, package-lock.json, Gemfile.lock,
+      composer.lock, Cargo.lock). Let the package manager generate them
+      inside the Docker build.
+    confirmed: 5
+
+  - id: gen-003
+    phase: generation
+    tip: >
+      In Dockerfiles, copy the dependency file first, install deps, then
+      COPY the rest. This ensures all source files are available when the
+      package manager resolves dependencies.
+    confirmed: 4
+
+  - id: gen-004
+    phase: generation
+    tip: >
+      Pin vulnerable package versions exactly (e.g., flask==2.3.0, not
+      flask>=2.0). Pick a version 1-2 minor below the fix version.
+    confirmed: 4
+
+  - id: gen-005
+    phase: generation
+    tip: >
+      Maximum 6 files per app. Avoid framework scaffolding tools like
+      composer create-project, rails new, or create-react-app.
+    confirmed: 3

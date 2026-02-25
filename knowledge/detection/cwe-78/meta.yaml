@@ -1,0 +1,16 @@
+cwe_id: CWE-78
+cwe_name: OS Command Injection
+detection_strategy: 'Tier 1 (Web): Match shell metacharacters in HTTP parameters
+
+  Tier 2 (Host): Detect suspicious process spawning from web server
+
+  Tier 3 (Network): Detect reverse shell connections
+
+  '
+tier_coverage:
+- web
+- host
+- network
+last_updated: '2026-04-27'
+source: curated, generated
+generated_rules_count: 11

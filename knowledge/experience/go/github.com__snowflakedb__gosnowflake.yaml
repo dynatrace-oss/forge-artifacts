@@ -1,0 +1,64 @@
+package: github.com/snowflakedb/gosnowflake
+ecosystem: go
+cve_count: 1
+build:
+  working_base_image: golang:1.22-alpine
+  working_deps: []
+  env_requirements: []
+  dockerfile_notes: []
+  failed_approaches: []
+exploit:
+  known_endpoints: []
+  auth_mechanism: ''
+  effective_techniques:
+  - arbitrary_file_read_via_read_config_endpoint
+  - toctou_race_condition_check_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_race_condition_simulation
+  - process_environment_variable_leakage
+  failed_techniques: []
+  payload_hints:
+  - JSON-returning endpoints may be unauthenticated
+  - Check for TOCTOU vulnerabilities in config checks
+  - Path traversal can lead to credential exposure
+  - Race conditions can be exploited via concurrent requests
+  - Environment variables may be leaked through process inspection
+detection:
+  effective_rule_patterns:
+  - "title: CVE-2025-46327 Snowflake gosnowflake Easy Logging TOCTOU Config File Read\n\
+    id: 3030dfdd-ff9e-5332-9c7a-2c24dd9607e8\nstatus: experimental\nlevel: high\n\
+    description: Detects exploitation of CVE-2025-46327, a TOCTOU race condition in\
+    \ the gosnowflake Easy Logging feature. The permission check (stat) is performed\
+    \ separately from the file read (ReadFile), allowing an attacker to swap a symlink\
+    \ or file between the two operations to redirect reads to sensitive files such\
+    \ as credentials, /etc/passwd, or /proc/self/environ.\nlogsource:\n  category:\
+    \ webserver\ndetection:\n  selection_read_endpoint:\n    cs-uri-stem|re: '^/(read-config|read|stat|file|config)\\\
+    b'\n  selection_sensitive_path:\n    cs-uri-query|re: '(?i)(path|file|config)=.*(\\\
+    .\\.[/\\\\]|\\/etc\\/|\\/proc\\/|\\/root\\/|\\/var\\/|\\/home\\/|\\/tmp\\/|\\\
+    .ini|\\.json|\\.conf|\\.key|\\.pem|\\.env|secrets|credentials|passwd|shadow|environ)'\n\
+    \  selection_toctou_indicator:\n    cs-uri-query|re: '(?i)(path|file|config)=.*(\\\
+    .json|\\.conf|\\.ini|\\.log)'\n    cs-method: GET\n  condition: selection_read_endpoint\
+    \ and (selection_sensitive_path or selection_toctou_indicator)\nfalsepositives:\n\
+    \  - Legitimate administrative access to config endpoints with safe, validated\
+    \ paths\n  - Monitoring agents reading application config files via internal APIs\n\
+    tags:\n  - attack.initial_access\n  - attack.t1083\n  - attack.t1552.001\n  -\
+    \ cwe.367\n  - cve.2025-46327"
+  - alert tcp $EXTERNAL_NET any -> $HOME_NET $HTTP_PORTS (msg:"ET EXPLOIT CVE-2025-46327
+    Snowflake gosnowflake Easy Logging TOCTOU Sensitive File Read"; flow:to_server,established;
+    content:"GET"; http_method; pcre:"/[?&](path|file|config)=[^&]*(\.\.[\x2f\x5c]|\/etc\/|\/proc\/|\/root\/|\/tmp\/|secrets|credentials|passwd|shadow|environ|\.key|\.pem|\.env)/Ui";
+    classtype:web-application-attack; sid:9034799; rev:1;)
+  indicator_types:
+  - sigma
+  - snort
+cve_history:
+- cve_id: CVE-2025-46327
+  level: 2
+  techniques:
+  - arbitrary_file_read_via_read_config_endpoint
+  - toctou_race_condition_check_config_endpoint
+  - sensitive_credential_exfiltration_via_path_traversal
+  - concurrent_threading_race_condition_simulation
+  - process_environment_variable_leakage
+  build_attempts: 1
+  build_success: true
+  timestamp: '2026-04-27T12:52:38.963174'

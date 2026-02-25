@@ -1,0 +1,4 @@
+# source: generated
+# title: CVE-2025-31138-generated-1
+# quality: 1.0
+alert tcp $HOME_NET $HTTP_PORTS -> $EXTERNAL_NET any (msg:"ET EXPLOIT CVE-2025-31138 Clickjacking - HTML Response Missing X-Frame-Options from Express App"; flow:to_client,established; content:"200 OK"; content:"X-Powered-By: Express"; http_header; content:"Content-Type: text/html"; http_header; content:!"X-Frame-Options"; http_header; content:!"frame-ancestors"; http_header; classtype:web-application-attack; sid:9056339; rev:1;)
