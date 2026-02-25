@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 2.5//EN"
+    "http://struts.apache.org/dtds/struts-2.5.dtd">
+
+<struts>
+    <!-- Enable development mode for easier debugging -->
+    <constant name="struts.devMode" value="false" />
+    
+    <!-- Configure multipart parsing -->
+    <!-- maxStringLength default is 2MB (2097152 bytes) -->
+    <!-- We set it lower to trigger the vulnerability more easily -->
+    <constant name="struts.multipart.maxStringLength" value="256" />
+    
+    <!-- maxSize controls total request size (100MB) -->
+    <constant name="struts.multipart.maxSize" value="104857600" />
+    
+    <!-- Save directory for temp files during upload -->
+    <!-- These files will NOT be cleaned up when maxStringLength is exceeded -->
+    <constant name="struts.multipart.saveDir" value="/tmp/struts-upload" />
+    
+    <!-- Enable exception browser for debugging -->
+    <constant name="struts.action.extension" value="action," />
+    
+    <package name="vulnerable" extends="struts-default">
+        
+        <!-- File upload action (vulnerable endpoint) -->
+        <action name="upload" class="com.vuln.VulnerableUploadAction" method="execute">
+            <result name="success">/success.jsp</result>
+            <result name="error">/error.jsp</result>
+            <result name="input">/error.jsp</result>
+        </action>
+        
+        <!-- Vulnerable endpoint alias -->
+        <action name="vulnerable" class="com.vuln.VulnerableUploadAction" method="execute">
+            <result name="success">/success.jsp</result>
+            <result name="error">/error.jsp</result>
+            <result name="input">/error.jsp</result>
+        </action>
+        
+        <!-- Health check endpoint -->
+        <action name="healthcheck" class="com.vuln.VulnerableUploadAction" method="health">
+            <result name="success">/health.jsp</result>
+        </action>
+        
+    </package>
+</struts>

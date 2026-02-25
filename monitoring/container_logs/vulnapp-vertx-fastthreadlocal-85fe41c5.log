@@ -1,0 +1,26 @@
+=== FORGE Vulnerability Research Framework ===
+CVE ID: CVE-2024-1023 (GHSA-5667-3wch-7q7w)
+Package: io.vertx:vertx-core 4.5.0
+Vulnerability: FastThreadLocal Memory Leak in HTTP Client
+Application Type: Vert.x HTTP Server with HTTP Client
+HTTP Endpoints: Accessible on port 8080
+WARNING: This container demonstrates a memory leak vulnerability!
+=========================================
+
+🔍 Container Startup Diagnostics:
+Java version:
+openjdk version "17.0.16" 2025-07-15
+OpenJDK Runtime Environment Temurin-17.0.16+8 (build 17.0.16+8)
+OpenJDK 64-Bit Server VM Temurin-17.0.16+8 (build 17.0.16+8, mixed mode, sharing)
+
+JAR file info:
+-rw-r--r-- 1 vulnapp vulnapp 6.4M Nov 10 13:45 /app/app.jar
+
+JVM Options: -Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC
+
+📦 Starting Vert.x HTTP server on port 8080...
+Memory leak triggered by HTTP client connections to multiple hosts
+
+Vert.x HTTP Client server started on port 8080
+CVE-2024-1023: FastThreadLocal memory leak
+Vulnerable version: 4.5.0

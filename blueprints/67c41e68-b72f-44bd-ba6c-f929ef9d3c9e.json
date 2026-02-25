@@ -1,0 +1,74 @@
+{
+  "blueprint_id": "67c41e68-b72f-44bd-ba6c-f929ef9d3c9e",
+  "name": "Jackson Databind JsonNode JDK Serialization DoS",
+  "description": "Denial of Service vulnerability in jackson-databind when using JDK serialization to serialize JsonNode. Allows attackers to cause 2GB transient heap usage per read by sending a crafted serialized payload with Integer.MAX_VALUE length field, triggering large buffer allocation.",
+  "package_name": "com.fasterxml.jackson.core:jackson-databind",
+  "package_version": "2.12.5",
+  "cve_ids": ["CVE-2021-46877"],
+  "author": "Manual Testing",
+  "created_at": "2025-11-10T18:30:00",
+  "tags": ["denial-of-service", "deserialization", "memory-exhaustion", "jackson", "set25"],
+  "metadata": {
+    "ghsa_id": "GHSA-3x8x-79m2-3w2w",
+    "cwe_ids": ["CWE-770"],
+    "vulnerability_type": "Denial of Service via JsonNode JDK Serialization",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "GHSA-3x8x-79m2-3w2w",
+      "summary": "jackson-databind possible Denial of Service if using JDK serialization to serialize JsonNode",
+      "details": "jackson-databind 2.10.x through 2.12.x before 2.12.6 and 2.13.x before 2.13.1 allows attackers to cause a denial of service (2 GB transient heap usage per read) in uncommon situations involving JsonNode JDK serialization.",
+      "published": "2023-03-19T00:30:25Z",
+      "modified": "2025-02-26T22:33:28.884683Z",
+      "affected_versions": "2.10.0 to 2.12.5, 2.13.0",
+      "fixed_versions": "2.12.6, 2.13.1"
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;\nimport com.fasterxml.jackson.databind.ObjectMapper;\n\n/**\n * Spring Boot application demonstrating CVE-2021-46877\n * Jackson Databind JsonNode JDK Serialization DoS vulnerability\n */\n@SpringBootApplication\npublic class VulnApplication {\n    \n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n        System.out.println(\"[VULN] Jackson Databind DoS Demo Started\");\n        System.out.println(\"[VULN] Package: jackson-databind 2.12.5\");\n        System.out.println(\"[VULN] CVE-2021-46877: JsonNode JDK Serialization DoS\");\n        System.out.println(\"[VULN] Endpoints:\");\n        System.out.println(\"[VULN]   GET  / - Health check\");\n        System.out.println(\"[VULN]   POST /vulnerable/deserialize - Deserialize JsonNode from bytes\");\n        System.out.println(\"[VULN]   POST /vulnerable/jsonnode - Create JsonNode from JSON\");\n    }\n    \n    @Bean\n    public ObjectMapper objectMapper() {\n        return Jackson2ObjectMapperBuilder.json().build();\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.http.MediaType;\nimport com.fasterxml.jackson.databind.ObjectMapper;\nimport com.fasterxml.jackson.databind.JsonNode;\nimport java.io.*;\nimport java.util.Base64;\n\n/**\n * Controller exposing CVE-2021-46877 vulnerability\n * JsonNode JDK deserialization without size validation\n */\n@RestController\npublic class VulnerableController {\n    \n    private final ObjectMapper objectMapper;\n    \n    public VulnerableController(ObjectMapper objectMapper) {\n        this.objectMapper = objectMapper;\n    }\n    \n    @GetMapping(\"/\")\n    public ResponseEntity<String> health() {\n        return ResponseEntity.ok(\"Jackson Databind DoS Demo - CVE-2021-46877\");\n    }\n    \n    @GetMapping(\"/api/health\")\n    public ResponseEntity<String> apiHealth() {\n        return ResponseEntity.ok(\"{\\\"status\\\":\\\"healthy\\\",\\\"cve\\\":\\\"CVE-2021-46877\\\"}\");\n    }\n    \n    /**\n     * VULNERABLE: Accepts base64-encoded JDK serialized JsonNode\n     * CVE-2021-46877: No validation of buffer size during deserialization\n     * Attacker can send payload with Integer.MAX_VALUE causing 2GB allocation\n     */\n    @PostMapping(value = \"/vulnerable/deserialize\", \n                 consumes = MediaType.APPLICATION_JSON_VALUE,\n                 produces = MediaType.APPLICATION_JSON_VALUE)\n    public ResponseEntity<String> deserializeJsonNode(@RequestBody DeserializeRequest request) {\n        try {\n            System.out.println(\"[VULN] Received deserialization request\");\n            System.out.println(\"[VULN] Payload size: \" + request.getData().length() + \" chars\");\n            \n            // Decode base64 payload\n            byte[] serializedData = Base64.getDecoder().decode(request.getData());\n            System.out.println(\"[VULN] Decoded size: \" + serializedData.length + \" bytes\");\n            \n            // VULNERABLE: JDK deserialization of JsonNode\n            // This triggers CVE-2021-46877 when payload contains MAX_VALUE length\n            ByteArrayInputStream bais = new ByteArrayInputStream(serializedData);\n            ObjectInputStream ois = new ObjectInputStream(bais);\n            \n            System.out.println(\"[VULN] Starting JDK deserialization...\");\n            long startMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();\n            \n            Object obj = ois.readObject();\n            \n            long endMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();\n            long memoryUsed = endMemory - startMemory;\n            \n            System.out.println(\"[VULN] Deserialization complete\");\n            System.out.println(\"[VULN] Memory used: \" + (memoryUsed / 1024 / 1024) + \" MB\");\n            \n            ois.close();\n            \n            if (obj instanceof JsonNode) {\n                JsonNode node = (JsonNode) obj;\n                return ResponseEntity.ok(\"{\\\"success\\\":true,\\\"nodeType\\\":\\\"\" + node.getNodeType() + \"\\\",\\\"memoryUsedMB\\\":\" + (memoryUsed / 1024 / 1024) + \"}\");\n            } else {\n                return ResponseEntity.ok(\"{\\\"success\\\":true,\\\"type\\\":\\\"\" + obj.getClass().getName() + \"\\\"}\");\n            }\n            \n        } catch (OutOfMemoryError e) {\n            System.err.println(\"[VULN] OutOfMemoryError during deserialization!\");\n            System.err.println(\"[VULN] This demonstrates CVE-2021-46877\");\n            e.printStackTrace();\n            return ResponseEntity.status(500)\n                .body(\"{\\\"error\\\":\\\"OutOfMemoryError\\\",\\\"cve\\\":\\\"CVE-2021-46877\\\",\\\"message\\\":\\\"\" + e.getMessage() + \"\\\"}\");\n        } catch (Exception e) {\n            System.err.println(\"[VULN] Deserialization error: \" + e.getMessage());\n            e.printStackTrace();\n            return ResponseEntity.status(500)\n                .body(\"{\\\"error\\\":\\\"\" + e.getClass().getSimpleName() + \"\\\",\\\"message\\\":\\\"\" + e.getMessage() + \"\\\"}\");\n        }\n    }\n    \n    /**\n     * Helper endpoint to create JsonNode from JSON for testing\n     */\n    @PostMapping(value = \"/vulnerable/jsonnode\",\n                 consumes = MediaType.APPLICATION_JSON_VALUE,\n                 produces = MediaType.APPLICATION_JSON_VALUE)\n    public ResponseEntity<String> createJsonNode(@RequestBody String json) {\n        try {\n            JsonNode node = objectMapper.readTree(json);\n            \n            // Serialize using JDK serialization\n            ByteArrayOutputStream baos = new ByteArrayOutputStream();\n            ObjectOutputStream oos = new ObjectOutputStream(baos);\n            oos.writeObject(node);\n            oos.close();\n            \n            byte[] serialized = baos.toByteArray();\n            String base64 = Base64.getEncoder().encodeToString(serialized);\n            \n            return ResponseEntity.ok(\"{\\\"success\\\":true,\\\"serialized\\\":\\\"\" + base64 + \"\\\",\\\"size\\\":\" + serialized.length + \"}\");\n        } catch (Exception e) {\n            return ResponseEntity.status(500)\n                .body(\"{\\\"error\\\":\\\"\" + e.getMessage() + \"\\\"}\");\n        }\n    }\n    \n    public static class DeserializeRequest {\n        private String data;\n        \n        public String getData() {\n            return data;\n        }\n        \n        public void setData(String data) {\n            this.data = data;\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["text/plain"],
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/vulnerable/deserialize",
+      "method": "POST",
+      "consumes": ["application/json"],
+      "produces": ["application/json"],
+      "description": "Vulnerable JDK deserialization endpoint - CVE-2021-46877"
+    },
+    {
+      "path": "/vulnerable/jsonnode",
+      "method": "POST",
+      "consumes": ["application/json"],
+      "produces": ["application/json"],
+      "description": "Helper endpoint to serialize JsonNode"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

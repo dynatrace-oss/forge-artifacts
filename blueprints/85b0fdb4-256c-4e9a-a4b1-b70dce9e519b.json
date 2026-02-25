@@ -1,0 +1,130 @@
+{
+  "blueprint_id": "85b0fdb4-256c-4e9a-a4b1-b70dce9e519b",
+  "name": "Undertow AJP URL-Encoded Path Race Condition (CVE-2024-6162)",
+  "description": "APPLICATION_LEVEL denial of service vulnerability in Undertow's AJP listener. URL-encoded request paths are mishandled during concurrent requests where the same buffer is used to decode paths for multiple requests simultaneously, leading to incorrect path information and server errors (404s or application failures).",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.2.32.Final",
+  "cve_ids": [
+    "CVE-2024-6162"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "undertow",
+    "undertow-core",
+    "ajp",
+    "application-level",
+    "race-condition",
+    "denial-of-service",
+    "url-encoding",
+    "cwe-400",
+    "ghsa-9442-gm4v-r222"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "undertow-ajp-server",
+      "framework_name": "Undertow AJP Server",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Race Condition in URL Decoding",
+      "cwe_ids": [
+        "CWE-400"
+      ],
+      "attack_pattern": "Concurrent AJP Request Path Confusion",
+      "requires_ajp": true,
+      "requires_concurrent_requests": true
+    },
+    "osv_data": {
+      "id": "GHSA-9442-gm4v-r222",
+      "summary": "Undertow's url-encoded request path information can be broken on ajp-listener",
+      "details": "A vulnerability was found in Undertow. URL-encoded request paths can be broken during concurrent requests on the AJP listener. The same buffer is used to decode the paths for multiple requests simultaneously, leading to incorrect path information being processed. This can cause the server to attempt to access wrong paths, generating 404 errors or application failures.",
+      "aliases": [
+        "CVE-2024-6162"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-400"
+        ],
+        "cvss_score": 7.5,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "nvd_published_at": "2024-08-15T14:15:36Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "io.undertow:undertow-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "2.3.0.Alpha1"
+                },
+                {
+                  "fixed": "2.3.14.Final"
+                }
+              ]
+            },
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "2.2.33.Final"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-6162",
+        "https://github.com/undertow-io/undertow/pull/1612",
+        "https://access.redhat.com/security/cve/CVE-2024-6162"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "undertow-ajp-server",
+      "requires_application_code": true,
+      "protocol_level_exploitation": false
+    }
+  },
+  "code_snippets": {
+    "AjpVulnerableServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.UndertowOptions;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.util.Headers;\nimport org.xnio.Options;\nimport java.nio.charset.StandardCharsets;\n\n/**\n * Vulnerable Undertow AJP server demonstrating CVE-2024-6162\n * Race condition in URL-encoded path decoding on AJP listener\n */\npublic class AjpVulnerableServer {\n    private static final int HTTP_PORT = 8080;\n    private static final int AJP_PORT = 8009;\n    private static final String HOST = \"0.0.0.0\";\n\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Undertow server with AJP listener\");\n        System.out.println(\"[*] HTTP Port: \" + HTTP_PORT);\n        System.out.println(\"[*] AJP Port: \" + AJP_PORT);\n        System.out.println(\"[*] Undertow version: \" + getUndertowVersion());\n        System.out.println(\"[VULN] CVE-2024-6162: AJP URL-encoded path race condition\");\n        System.out.println(\"[VULN] Concurrent requests can cause path decoding buffer reuse\");\n\n        Undertow server = Undertow.builder()\n                // HTTP listener for health checks\n                .addHttpListener(HTTP_PORT, HOST)\n                // AJP listener - VULNERABLE to CVE-2024-6162\n                // In versions < 2.2.33.Final, concurrent AJP requests reuse the same buffer\n                // for URL-decoding, causing path confusion\n                .addAjpListener(AJP_PORT, HOST)\n                .setServerOption(UndertowOptions.ENABLE_HTTP2, false)\n                .setServerOption(UndertowOptions.MAX_CONCURRENT_REQUESTS_PER_CONNECTION, 100)\n                .setServerOption(Options.WORKER_IO_THREADS, 4)\n                .setServerOption(Options.WORKER_TASK_CORE_THREADS, 8)\n                .setHandler(new RootHandler())\n                .build();\n\n        server.start();\n\n        System.out.println(\"[*] Server started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + HTTP_PORT + \"/ (health - HTTP)\");\n        System.out.println(\"    - http://localhost:\" + HTTP_PORT + \"/api/health (HTTP)\");\n        System.out.println(\"    - http://localhost:\" + HTTP_PORT + \"/vulnerable (HTTP)\");\n        System.out.println(\"    - AJP://localhost:\" + AJP_PORT + \"/ (vulnerable AJP listener)\");\n        System.out.println(\"[INFO] Send concurrent AJP requests with URL-encoded paths to trigger race condition\");\n        System.out.println(\"[INFO] Example paths: /test%2Fpath, /api%2Fdata, /resource%2F123\");\n    }\n\n    private static String getUndertowVersion() {\n        try {\n            Package pkg = Undertow.class.getPackage();\n            String version = pkg.getImplementationVersion();\n            return version != null ? version : \"Unknown\";\n        } catch (Exception e) {\n            return \"Unknown\";\n        }\n    }\n\n    static class RootHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            String path = exchange.getRequestPath();\n            String protocol = exchange.getProtocol().toString();\n            \n            System.out.println(\"[REQUEST] Protocol: \" + protocol + \", Path: \" + path);\n            \n            if (path.equals(\"/\") || path.equals(\"/api/health\")) {\n                handleHealth(exchange);\n            } else if (path.equals(\"/vulnerable\")) {\n                handleVulnerable(exchange);\n            } else if (path.startsWith(\"/test\")) {\n                handleTestPath(exchange);\n            } else {\n                exchange.setStatusCode(404);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                String response = String.format(\"Path not found: %s (decoded via %s)\", path, protocol);\n                exchange.getResponseSender().send(response);\n                System.out.println(\"[404] Path not found: \" + path);\n            }\n        }\n\n        private void handleHealth(HttpServerExchange exchange) {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n            String protocol = exchange.getProtocol().toString();\n            String response = String.format(\n                \"{\\n\" +\n                \"  \\\"status\\\": \\\"healthy\\\",\\n\" +\n                \"  \\\"service\\\": \\\"Undertow AJP Server\\\",\\n\" +\n                \"  \\\"vulnerability\\\": \\\"CVE-2024-6162\\\",\\n\" +\n                \"  \\\"cwe\\\": \\\"CWE-400\\\",\\n\" +\n                \"  \\\"protocol\\\": \\\"%s\\\",\\n\" +\n                \"  \\\"ajp_port\\\": %d,\\n\" +\n                \"  \\\"http_port\\\": %d\\n\" +\n                \"}\",\n                protocol,\n                AJP_PORT,\n                HTTP_PORT\n            );\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n\n        private void handleVulnerable(HttpServerExchange exchange) {\n            // VULNERABILITY: This endpoint exposes the path decoding behavior\n            // When accessed via AJP with URL-encoded paths in concurrent requests,\n            // the buffer reuse can cause path confusion\n            \n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            \n            String path = exchange.getRequestPath();\n            String relativePath = exchange.getRelativePath();\n            String protocol = exchange.getProtocol().toString();\n            \n            String response = String.format(\n                \"Vulnerable AJP endpoint\\n\" +\n                \"Protocol: %s\\n\" +\n                \"Decoded Path: %s\\n\" +\n                \"Relative Path: %s\\n\" +\n                \"\\n\" +\n                \"VULNERABILITY: In Undertow < 2.2.33.Final, concurrent AJP requests\\n\" +\n                \"can cause URL-encoded path buffer reuse, leading to path confusion.\\n\" +\n                \"Send concurrent requests with URL-encoded paths to trigger the race condition.\",\n                protocol, path, relativePath\n            );\n            \n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n\n        private void handleTestPath(HttpServerExchange exchange) {\n            // Test endpoint to verify path decoding\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            \n            String path = exchange.getRequestPath();\n            String response = String.format(\"Test endpoint accessed: %s\", path);\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n            System.out.println(\"[TEST] Path accessed: \" + path);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint (HTTP)"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint (HTTP/AJP)"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable endpoint exposing AJP path decoding behavior"
+    },
+    {
+      "path": "/test/*",
+      "method": "GET",
+      "description": "Test endpoint for verifying URL-encoded path decoding"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

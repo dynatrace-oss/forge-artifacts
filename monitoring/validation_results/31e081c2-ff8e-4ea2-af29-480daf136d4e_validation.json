@@ -1,0 +1,70 @@
+{
+  "validation_id": "31e081c2-ff8e-4ea2-af29-480daf136d4e_validation",
+  "blueprint_id": "31e081c2-ff8e-4ea2-af29-480daf136d4e",
+  "cve_id": "CVE-2020-5397",
+  "ghsa_id": "GHSA-7pm4-g2qj-j85x",
+  "package": "org.springframework:spring-webmvc",
+  "version": "5.2.2.RELEASE",
+  "validation_timestamp": "2026-02-05T13:00:00",
+  "container_name": "vulnapp-cve-2020-5397",
+  "port": 8279,
+  "result": {
+    "status": "EXPLOITABLE",
+    "score": 0.9,
+    "confidence": "HIGH"
+  },
+  "tests_performed": [
+    {
+      "test_id": 1,
+      "name": "CORS Configuration Check",
+      "description": "Verify CORS is globally enabled with permissive settings",
+      "result": "PASS",
+      "evidence": "CORS globally enabled with allowedOrigins=*"
+    },
+    {
+      "test_id": 2,
+      "name": "CORS Preflight (OPTIONS)",
+      "description": "Send CORS preflight request from malicious origin",
+      "result": "PASS",
+      "evidence": "Access-Control-Allow-Origin: *, Access-Control-Allow-Methods: GET,POST,PUT,DELETE,OPTIONS"
+    },
+    {
+      "test_id": 3,
+      "name": "Cross-Origin GET (State Change)",
+      "description": "Execute state-changing GET request from evil origin",
+      "result": "PASS",
+      "evidence": "Action performed, counter incremented, origin http://evil-attacker.com accepted"
+    },
+    {
+      "test_id": 4,
+      "name": "Cross-Origin POST (Settings Update)",
+      "description": "Execute state-changing POST request from evil origin",
+      "result": "PASS",
+      "evidence": "Settings updated: hacked=by-csrf from origin http://evil-attacker.com"
+    },
+    {
+      "test_id": 5,
+      "name": "State Change Verification",
+      "description": "Verify CSRF attacks modified application state",
+      "result": "PASS",
+      "evidence": "Action count increased by 1, CSRF-injected setting confirmed: hacked=by-csrf"
+    }
+  ],
+  "exploitation_evidence": {
+    "cors_misconfigured": true,
+    "cross_origin_accepted": true,
+    "state_changed": true,
+    "csrf_successful": true,
+    "attack_origin": "http://evil-attacker.com",
+    "modified_settings": {"hacked": "by-csrf"}
+  },
+  "vulnerability_details": {
+    "type": "Cross-Site Request Forgery (CSRF)",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "privileges_required": "NONE",
+    "cvss_score": 5.3,
+    "severity": "MEDIUM"
+  },
+  "notes": "CVE-2020-5397 successfully exploited. Spring WebMVC 5.2.2.RELEASE with permissive CORS configuration allows cross-origin requests from arbitrary origins. State-changing actions were triggered via CORS preflight + actual request combination. Both GET and POST requests from http://evil-attacker.com were accepted, modifying application state. Note: Full exploitation in real-world scenarios requires Chrome browser + TLS client certificate authentication context, where Chrome sends client certificates during CORS preflight in violation of spec. Impact is limited to non-authenticated endpoints and no HTTP body can be sent/received."
+}

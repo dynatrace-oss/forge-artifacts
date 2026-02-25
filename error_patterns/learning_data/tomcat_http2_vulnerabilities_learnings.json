@@ -1,0 +1,194 @@
+{
+  "framework": "tomcat-http2",
+  "learning_metadata": {
+    "created": "2025-11-08T19:25:00Z",
+    "test_set": "SET 12",
+    "cves_covered": ["CVE-2024-52317", "CVE-2024-34750", "CVE-2019-0199"],
+    "total_learnings": 10
+  },
+  "learnings": [
+    {
+      "learning_id": "tc_http2_001",
+      "category": "code_generation",
+      "title": "Tomcat Embedded HTTP/2 Connector Initialization Pattern",
+      "issue": "Cannot create duplicate connectors - lifecycle transition error when manually creating Connector with same port",
+      "context": "When enabling HTTP/2 support in embedded Tomcat, creating a new Connector object and adding it to service causes 'invalid lifecycle transition' error",
+      "solution": "Use tomcat.getConnector() to get the default connector, then addUpgradeProtocol(new Http2Protocol()) to enable HTTP/2",
+      "code_example": {
+        "wrong": "Connector connector = new Connector(\"org.apache.coyote.http11.Http11NioProtocol\");\nconnector.setPort(PORT);\nconnector.addUpgradeProtocol(new Http2Protocol());\ntomcat.setConnector(connector);\ntomcat.getService().addConnector(connector);",
+        "correct": "Connector connector = tomcat.getConnector();\nconnector.addUpgradeProtocol(new Http2Protocol());"
+      },
+      "applies_to": ["tomcat-embed-core 9.x", "tomcat-embed-core 10.x", "tomcat-embed-core 11.x"],
+      "impact": "Critical - prevents container startup",
+      "tags": ["http2", "connector", "lifecycle", "initialization"]
+    },
+    {
+      "learning_id": "tc_http2_002",
+      "category": "vulnerability_classification",
+      "title": "HTTP/2 Protocol-Level Vulnerabilities Require PROTOCOL_LEVEL Classification",
+      "issue": "HTTP/2 specific vulnerabilities like request/response mix-up and stream miscounting are protocol implementation bugs",
+      "context": "CVE-2024-52317 (object recycling) and CVE-2024-34750 (excessive headers DoS) affect HTTP/2 protocol handling, not application code",
+      "solution": "Classify as PROTOCOL_LEVEL when vulnerability is in HTTP/2 frame processing, stream management, or protocol state machine",
+      "classification_indicators": {
+        "protocol_level": ["HTTP/2 stream", "h2c upgrade", "CONTINUATION frame", "stream reset", "object recycling in protocol handler", "connection lifecycle"],
+        "application_level": ["servlet endpoint", "user input", "request parameter", "session management"]
+      },
+      "applies_to": ["HTTP/2 protocol vulnerabilities", "undertow HTTP/2", "tomcat HTTP/2", "netty HTTP/2"],
+      "impact": "High - affects exploitation strategy and tooling requirements",
+      "tags": ["classification", "http2", "protocol-level"]
+    },
+    {
+      "learning_id": "tc_http2_003",
+      "category": "exploit_development",
+      "title": "HTTP/2 Exploitation Requires Dedicated HTTP/2 Client Libraries",
+      "issue": "Standard HTTP/1.1 clients (requests, urllib) cannot exploit HTTP/2 protocol vulnerabilities",
+      "context": "Both CVE-2024-52317 and CVE-2024-34750 require HTTP/2 protocol features (concurrent streams, specific frame types) that HTTP/1.1 clients don't support",
+      "solution": "For HTTP/2 protocol exploitation: use httpx with HTTP/2 enabled, hyper library, or h2 library. For testing: use h2load, nghttp, or curl with --http2 flag",
+      "tool_recommendations": {
+        "python_libraries": ["httpx (with http2=True)", "hyper", "h2"],
+        "command_line_tools": ["h2load (load testing)", "nghttp (debug client)", "curl --http2"],
+        "verification": "Check server logs for 'configured to support HTTP upgrade to [h2c]' message"
+      },
+      "applies_to": ["HTTP/2 protocol vulnerabilities"],
+      "impact": "Critical - determines whether exploitation is possible",
+      "tags": ["exploitation", "http2", "tooling", "client-libraries"]
+    },
+    {
+      "learning_id": "tc_http2_004",
+      "category": "validation_scoring",
+      "title": "Setup-Only Validation Scoring for Protocol Limitations",
+      "issue": "When vulnerability setup is successful but exploitation cannot be demonstrated due to tooling limitations",
+      "context": "HTTP/2 vulnerabilities where container runs correctly, protocol is configured, but Python requests library cannot trigger the bug",
+      "solution": "Use SETUP_COMPLETED status with score 0.50. Score breakdown: full points for infrastructure (1.0), configuration (0.8), reduced points for exploitation (0.0-0.3)",
+      "scoring_rationale": {
+        "infrastructure_setup": 1.0,
+        "container_deployment": 1.0,
+        "service_accessibility": 1.0,
+        "protocol_configuration": 0.8,
+        "exploit_feasibility": 0.3,
+        "exploitation_success": 0.0,
+        "vulnerability_confirmation": 0.4,
+        "average": 0.50
+      },
+      "applies_to": ["PROTOCOL_LEVEL vulnerabilities with tooling limitations"],
+      "impact": "Medium - affects scoring consistency",
+      "tags": ["validation", "scoring", "setup-completed"]
+    },
+    {
+      "learning_id": "tc_http2_005",
+      "category": "code_generation",
+      "title": "HTTP/2 Server Requires Both Connector Configuration and Servlet Endpoints",
+      "issue": "HTTP/2 protocol needs proper endpoint handlers even for protocol-level vulnerabilities",
+      "context": "Must create servlets that process requests to demonstrate HTTP/2 is working, even if vulnerability is in protocol layer",
+      "solution": "Always include test endpoint servlet that echoes request info (protocol version, headers, etc.) to verify HTTP/2 is active",
+      "code_pattern": {
+        "servlet": "Create servlet that logs req.getProtocol() and header count",
+        "health_check": "Include /api/health endpoint that reports protocol version",
+        "vulnerable_endpoint": "Endpoint that processes the specific request type (headers, body, etc.)"
+      },
+      "applies_to": ["HTTP/2 protocol testing", "protocol-level vulnerability setup"],
+      "impact": "Medium - helps verify HTTP/2 is actually being used",
+      "tags": ["http2", "servlets", "endpoints", "verification"]
+    },
+    {
+      "learning_id": "tc_http2_006",
+      "category": "troubleshooting",
+      "title": "HTTP/2 Upgrade vs Native HTTP/2 in Tomcat",
+      "issue": "Tomcat embedded supports HTTP/2 via upgrade mechanism (h2c) not native HTTP/2 (h2)",
+      "context": "Log message shows 'configured to support HTTP upgrade to [h2c]' - this is HTTP/2 Cleartext (no TLS), requires Upgrade header or prior knowledge",
+      "solution": "HTTP/1.1 clients must send 'Upgrade: h2c' header or use ALPN for TLS. For testing without TLS, use h2c-aware clients",
+      "protocol_details": {
+        "h2c": "HTTP/2 over cleartext (no TLS) - requires upgrade or prior knowledge",
+        "h2": "HTTP/2 over TLS - requires ALPN negotiation",
+        "upgrade_mechanism": "Client sends HTTP/1.1 request with 'Upgrade: h2c' header"
+      },
+      "applies_to": ["Tomcat HTTP/2 configuration", "HTTP/2 protocol testing"],
+      "impact": "High - explains why HTTP/1.1 clients don't trigger HTTP/2 code paths",
+      "tags": ["http2", "h2c", "upgrade", "protocol-negotiation"]
+    },
+    {
+      "learning_id": "tc_http2_007",
+      "category": "best_practices",
+      "title": "Document Protocol Limitations in Validation Results",
+      "issue": "Need to clearly distinguish between 'vulnerability not present' vs 'cannot exploit with available tools'",
+      "context": "HTTP/2 vulnerabilities where setup is perfect but demonstration requires specialized tooling",
+      "solution": "Include detailed technical_notes in validation JSON explaining protocol requirements, limitations, and recommendations",
+      "documentation_pattern": {
+        "issue": "Describe the protocol/tooling limitation",
+        "limitation": "Specify what the current tool cannot do",
+        "configuration_status": "Confirm server is configured correctly",
+        "next_steps": "Recommend specific tools/libraries needed",
+        "validation_result": "Use SETUP_COMPLETED with appropriate score"
+      },
+      "applies_to": ["Protocol-level vulnerabilities", "tooling limitations"],
+      "impact": "High - improves transparency and reproducibility",
+      "tags": ["documentation", "validation", "best-practices"]
+    },
+    {
+      "learning_id": "tc_http2_008",
+      "category": "exploit_development",
+      "title": "Exploit Scripts Should Acknowledge Protocol Limitations",
+      "issue": "Exploit scripts for protocol vulnerabilities should explain when they cannot fully exploit due to client limitations",
+      "context": "HTTP/2 exploits using HTTP/1.1 libraries should clearly state this limitation and still validate setup",
+      "solution": "Structure exploit scripts with: 1) Setup validation, 2) Limited exploitation attempt, 3) Clear messaging about limitations, 4) Exit code 1 for 'setup OK but cannot fully exploit'",
+      "script_structure": {
+        "step_1": "Verify target is vulnerable (health check)",
+        "step_2": "Attempt exploitation with available tools",
+        "step_3": "Clearly print limitations and protocol requirements",
+        "step_4": "Return exit code 0 only if fully exploited, 1 if setup OK but limited",
+        "messaging": "Use colored output to distinguish setup success from exploitation failure"
+      },
+      "applies_to": ["Protocol-level exploit scripts", "tooling-limited scenarios"],
+      "impact": "High - sets correct expectations and enables proper validation scoring",
+      "tags": ["exploit-scripts", "user-experience", "messaging"]
+    }
+  ],
+    {
+      "learning_id": "tc_http2_009",
+      "category": "exploit_development",
+      "title": "Raw Socket HTTP/2 Frames for Thread Exhaustion DoS",
+      "issue": "CVE-2019-0199 requires opening HTTP/2 streams with blocking I/O and not sending data to exhaust threads",
+      "context": "Standard HTTP libraries handle HTTP/2 properly. To exploit thread exhaustion, need raw socket control to open streams without completing data transfer.",
+      "solution": "Use raw sockets with manual HTTP/2 frame construction: 1) Send H2 preface, 2) Send SETTINGS, 3) Send HEADERS frames (POST to blocking servlet) without DATA frames, 4) Don't send WINDOW_UPDATE. Server threads block at InputStream.read() waiting for body.",
+      "code_pattern": {
+        "h2_preface": "PRI * HTTP/2.0\\r\\n\\r\\nSM\\r\\n\\r\\n",
+        "settings_frame": "struct.pack('>I', length)[1:] + type + flags + stream_id + payload",
+        "headers_frame": "HPACK-encoded :method POST, :path /api/upload, no END_STREAM flag",
+        "key": "Never send DATA or WINDOW_UPDATE frames after HEADERS"
+      },
+      "applies_to": ["Tomcat 9.0.0.M1-9.0.14", "Tomcat 8.5.0-8.5.37"],
+      "impact": "Critical - 156/160 HTTP threads blocked in test",
+      "tags": ["http2", "thread-exhaustion", "raw-sockets", "blocking-io", "dos"]
+    },
+    {
+      "learning_id": "tc_http2_010",
+      "category": "runtime_error",
+      "title": "Tomcat Connector Double-Init Fix: Use setConnector() Only",
+      "issue": "Using both tomcat.setConnector(connector) AND tomcat.getService().addConnector(connector) causes LifecycleException: invalid transition [before_init] in state [INITIALIZED]",
+      "context": "In Tomcat 9.0.14 embedded, setConnector() already adds the connector to the service internally. Calling addConnector() again triggers double initialization.",
+      "solution": "Use ONLY tomcat.setConnector(connector) when creating a custom connector. Alternative: use tomcat.getConnector() to get the default and add Http2Protocol to it.",
+      "code_example": {
+        "wrong": "tomcat.setConnector(connector);\ntomcat.getService().addConnector(connector);",
+        "correct_option_1": "tomcat.setConnector(connector); // Only this, no addConnector",
+        "correct_option_2": "Connector connector = tomcat.getConnector();\nconnector.addUpgradeProtocol(new Http2Protocol());"
+      },
+      "applies_to": ["tomcat-embed-core 9.0.x"],
+      "impact": "Critical - prevents container startup",
+      "tags": ["tomcat", "connector", "lifecycle", "initialization", "double-init"]
+    },
+  "summary": {
+    "key_insights": [
+      "HTTP/2 protocol vulnerabilities require PROTOCOL_LEVEL classification",
+      "Tomcat embedded HTTP/2 uses h2c (upgrade mechanism), not native h2",
+      "Standard HTTP/1.1 Python libraries cannot exploit HTTP/2 protocol bugs",
+      "Use tomcat.getConnector() instead of creating new connector for HTTP/2 setup",
+      "SETUP_COMPLETED with score 0.50 appropriate when setup works but tooling limited"
+    ],
+    "actionable_improvements": [
+      "Add httpx or hyper library to project dependencies for HTTP/2 testing",
+      "Create reusable HTTP/2 client utility for future protocol-level exploits",
+      "Document protocol requirements clearly in validation results",
+      "Use consistent exit codes: 0=exploited, 1=setup_ok_but_limited, 2=failed"
+    ]
+  }
+}

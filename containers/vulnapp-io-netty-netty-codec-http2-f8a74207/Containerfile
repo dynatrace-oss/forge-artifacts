@@ -1,0 +1,89 @@
+# Containerfile for Netty HTTP/2 MadeYouReset DDoS Vulnerability Demo
+# CVE-2025-55163 - Protocol-level DoS via malformed control frames
+# Netty HTTP/2 server accessible on port 8080
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Build the shaded JAR with all dependencies
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Maven shade likely failed!" && \
+        echo "Expected: 5MB+ (shaded JAR with dependencies)" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR verification passed - shaded JAR created successfully"
+
+# Run stage - using minimal JRE image
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+# Install wget and openssl for health checks and TLS cert generation
+RUN apt-get update && apt-get install -y wget openssl && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources /app/certs && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy application artifacts from build stage (use the shaded JAR specifically)
+COPY --from=build --chown=vulnapp:vulnapp /app/target/netty-http2-madeyoureset-1.0-SNAPSHOT.jar /app/app.jar
+
+# Set security-related flags for Java
+ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+
+# Set resource limits for vulnerability testing
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+
+# Switch to non-root user
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE IDs: CVE-2025-55163"\n\
+echo "Package: io.netty:netty-codec-http2 4.1.116.Final"\n\
+echo "Vulnerability: MadeYouReset HTTP/2 DDoS"\n\
+echo "Application Type: Netty HTTP/2 Server"\n\
+echo "HTTP/2 Endpoints: Accessible on port 8080 (TLS required)"\n\
+echo "WARNING: This container demonstrates protocol-level DoS vulnerability!"\n\
+echo "========================================="\n\
+echo\n\
+echo "🔍 Container Startup Diagnostics:"\n\
+echo "Java version:"\n\
+java -version 2>&1\n\
+echo\n\
+echo "JAR file info:"\n\
+ls -lh /app/app.jar 2>&1\n\
+echo\n\
+echo "JVM Options: $JAVA_OPTS"\n\
+echo\n\
+echo "📦 Starting Netty HTTP/2 server on port 8080..."\n\
+echo "HTTP/2 protocol enabled with TLS (self-signed cert)"\n\
+echo "Vulnerable to MadeYouReset attack via malformed control frames"\n\
+echo\n\
+echo "⚠️  If container exits immediately, check logs above for errors"\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+# HTTP/2 requires TLS - health check via HTTP/2 or fallback to process check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD ps aux | grep -v grep | grep java || exit 1
+
+# Expose port 8080 for HTTP/2 access
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

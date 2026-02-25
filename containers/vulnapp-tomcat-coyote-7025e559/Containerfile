@@ -1,0 +1,27 @@
+# CVE-2019-0199 - Tomcat HTTP/2 Thread Exhaustion DoS
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/tomcat-h2-dos-app.jar 2>/dev/null || stat -f%z /app/target/tomcat-h2-dos-app.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then echo "ERROR: JAR too small" && exit 1; fi
+
+# Run stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app && chown -R vulnapp:vulnapp /app
+COPY --from=build --chown=vulnapp:vulnapp /app/target/tomcat-h2-dos-app.jar /app/app.jar
+ENV JAVA_OPTS="-Xmx256m -Xms128m"
+USER vulnapp
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD wget -q -O /dev/null http://localhost:8080/api/health || exit 1
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

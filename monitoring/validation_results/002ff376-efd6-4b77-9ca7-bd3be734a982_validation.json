@@ -1,0 +1,38 @@
+{
+  "blueprint_id": "002ff376-efd6-4b77-9ca7-bd3be734a982",
+  "cve_id": "CVE-2014-0114",
+  "validation_timestamp": "2026-02-07T18:10:00",
+  "validation_result": "EXPLOITABLE",
+  "confidence_score": 0.95,
+  "exploit_script": "CVE-2014-0114_exploit.py",
+  "test_results": {
+    "total_tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "tests": [
+      {"name": "ClassLoader direct access", "result": "PASS", "details": "LaunchedURLClassLoader accessible via PropertyUtils"},
+      {"name": "class.classLoader traversal", "result": "PASS", "details": "Full classLoader object returned"},
+      {"name": "class.classLoader.parent", "result": "PASS", "details": "Parent AppClassLoader accessible"},
+      {"name": "class.protectionDomain", "result": "PASS", "details": "ProtectionDomain with full permissions disclosed"},
+      {"name": "RequestUtils.populate() class.classLoader", "result": "PASS", "details": "class.classLoader.defaultAssertionStatus param accepted and passed to BeanUtils"},
+      {"name": "RequestUtils.populate() URLs", "result": "PASS", "details": "class.classLoader.URLs[0] param accepted"},
+      {"name": "BeanUtils.populate() class property", "result": "PASS", "details": "class.classLoader.defaultAssertionStatus set via populate"},
+      {"name": "Basic class access", "result": "PASS", "details": "class property returns UserForm class object"}
+    ]
+  },
+  "vulnerable_functions_coverage": {
+    "org.apache.struts.util.RequestUtils.populate": {
+      "covered": true,
+      "evidence": "Tests 5-6: RequestUtils.populate(form, null, null, request) accepts class.classLoader.* params from HTTP request without filtering. vulnerability_triggered=true, class_params_accepted=['class.classLoader.defaultAssertionStatus', 'class.classLoader.URLs[0]']. The fix PR adds CLASS_ACCESS_PATTERN regex to filter these params."
+    }
+  },
+  "exploitation_evidence": {
+    "classloader_accessible": true,
+    "classloader_type": "org.springframework.boot.loader.LaunchedURLClassLoader",
+    "parent_classloader_accessible": true,
+    "protection_domain_disclosed": true,
+    "request_utils_populate_unfiltered": true,
+    "beanutils_populate_unfiltered": true
+  },
+  "notes": "CVE-2014-0114 is the original ClassLoader manipulation vulnerability in Struts 1. RequestUtils.populate() passes ALL HTTP request parameters to BeanUtils.setProperty() without checking for 'class' property patterns. This is the same root cause as CVE-2019-10086 (which addressed the issue at the BeanUtils level). 8/8 tests passed. Struts 1 never received the fix (EOL), so all versions remain vulnerable."
+}

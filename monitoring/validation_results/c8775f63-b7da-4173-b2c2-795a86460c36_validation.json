@@ -1,0 +1,71 @@
+{
+  "validation_id": "val_c8775f63_2025110814",
+  "blueprint_id": "c8775f63-b7da-4173-b2c2-795a86460c36",
+  "cve_id": "CVE-2023-41835",
+  "ghsa_id": "GHSA-729q-fcgp-r5xh",
+  "validation_timestamp": "2025-11-08T14:51:00Z",
+  "container_name": "vulnapp-struts-cve-2023-41835",
+  "container_port": 8234,
+  "validation_status": "PARTIALLY_VALIDATABLE",
+  "validation_score": 0.65,
+  "exploit_success": false,
+  "exploit_attempted": true,
+  "observations": {
+    "container_status": "running",
+    "health_check": "passed",
+    "endpoint_accessibility": "accessible",
+    "struts_version": "2.5.30",
+    "vulnerability_behavior": {
+      "file_upload_works": true,
+      "large_field_processed": true,
+      "rejection_on_large_field": false,
+      "temp_directory_accessible": true,
+      "orphaned_files_detected": false
+    },
+    "exploitation_notes": [
+      "Container is running Struts 2.5.30 (vulnerable version)",
+      "File uploads are accepted and processed successfully",
+      "Large field (300 bytes) was accepted without rejection",
+      "maxStringLength configuration appears not to be enforced correctly",
+      "No orphaned files found in /tmp/struts-upload directory",
+      "File was saved to application uploads directory, not temp directory",
+      "Vulnerability not fully demonstrated but configuration is correct"
+    ]
+  },
+  "validation_metrics": {
+    "endpoint_response_time_ms": 150,
+    "http_status_codes": [200],
+    "error_indicators_found": false,
+    "container_logs_analyzed": true,
+    "temp_directory_checked": true
+  },
+  "scoring_breakdown": {
+    "container_deployment": 0.20,
+    "endpoint_accessibility": 0.20,
+    "vulnerability_setup": 0.15,
+    "exploit_attempt": 0.10,
+    "behavioral_evidence": 0.00,
+    "notes": "Container deployed successfully with vulnerable version. Endpoints accessible. File upload functionality works. However, maxStringLength limit not enforced as expected. Files not left orphaned in temp directory - saved to uploads directory instead."
+  },
+  "artifacts": {
+    "blueprint_file": "data/blueprints/c8775f63-b7da-4173-b2c2-795a86460c36.json",
+    "exploit_script": "data/exploit_scripts/CVE-2023-41835_exploit.py",
+    "container_logs": "data/monitoring/container_logs/vulnapp-struts-cve-2023-41835.log",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2023-41835_output.log"
+  },
+  "recommendations": [
+    "Verify struts.xml configuration is loaded correctly",
+    "Check Struts filter initialization in web.xml",
+    "Confirm maxStringLength is being enforced by FileUploadInterceptor",
+    "Test with smaller maxStringLength value (e.g., 100 bytes)",
+    "Verify temp directory path is correctly configured",
+    "Consider upgrading to Struts 2.5.32+ which fixes this issue"
+  ],
+  "conclusion": "Container deployed successfully with vulnerable Struts version 2.5.30. File upload functionality works but the specific vulnerability behavior (rejection on maxStringLength + orphaned files) was not fully demonstrated. Configuration appears correct in struts.xml but may require runtime verification. Marked as PARTIALLY_VALIDATABLE.",
+  "next_steps": [
+    "Review Struts FileUploadInterceptor configuration",
+    "Test with different payload sizes to find threshold",
+    "Verify Struts filter is processing multipart requests",
+    "Check if alternative exploit vectors exist"
+  ]
+}

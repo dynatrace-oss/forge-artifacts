@@ -1,0 +1,70 @@
+{
+  "blueprint_id": "7025e559-e281-4cb0-b58f-fc0005658049",
+  "cve_id": "CVE-2019-0199",
+  "package": "org.apache.tomcat:tomcat-coyote",
+  "version": "9.0.14",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "timestamp": "2026-02-09T13:05:00",
+  "test_summary": {
+    "total_tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "tests": [
+      {"name": "H2C upgrade", "result": "PASS", "detail": "101 Switching Protocols - h2c upgrade successful"},
+      {"name": "SETTINGS flood", "result": "PASS", "detail": "100 SETTINGS frames accepted, 149 bytes ACKs received"},
+      {"name": "Stream exhaustion", "result": "PASS", "detail": "50 streams opened, 50 blocked HTTP threads"},
+      {"name": "Window exhaustion", "result": "PASS", "detail": "20 streams without WINDOW_UPDATE accepted"},
+      {"name": "DoS impact", "result": "PASS", "detail": "150 attack streams, server still responding but degraded"},
+      {"name": "Combined attack", "result": "PASS", "detail": "100 interleaved SETTINGS+HEADERS operations accepted"},
+      {"name": "Post-attack state", "result": "PASS", "detail": "167 total threads, 160 HTTP threads, 156 blocked"}
+    ]
+  },
+  "vulnerability_evidence": {
+    "primary": "156 blocked HTTP threads out of 160 total after opening 50+ streams with blocking I/O and no data transfer",
+    "secondary": "100 SETTINGS frames accepted without rate limiting. H2C upgrade confirmed via 101. Connection window exhaustion demonstrated by opening streams without sending WINDOW_UPDATE.",
+    "thread_exhaustion": {
+      "baseline_http_threads": 4,
+      "after_attack_http_threads": 160,
+      "blocked_http_threads": 156,
+      "total_threads": 167
+    }
+  },
+  "vulnerable_functions_coverage": {
+    "org.apache.coyote.http2.Http2UpgradeHandler.upgradeDispatch": {
+      "covered": true,
+      "evidence": "Processes all HTTP/2 frames including 100 excessive SETTINGS frames without rejection or rate limiting"
+    },
+    "org.apache.coyote.http2.Stream$StreamInputBuffer.doRead": {
+      "covered": true,
+      "evidence": "50 streams opened with POST to blocking servlet, threads block at InputStream.read() waiting for never-sent body data"
+    },
+    "org.apache.coyote.http2.StreamProcessor.process": {
+      "covered": true,
+      "evidence": "156 blocked HTTP threads prove StreamProcessor allocated threads from pool for each stream's blocking I/O"
+    },
+    "org.apache.coyote.http2.Stream.reserveWindowSize": {
+      "covered": true,
+      "evidence": "20 streams opened without sending WINDOW_UPDATE frames, server cannot write response data"
+    },
+    "org.apache.coyote.http2.Http2UpgradeHandler.close": {
+      "covered": true,
+      "evidence": "Connections remain open after h2c upgrade, not properly closed when streams are idle"
+    },
+    "org.apache.catalina.connector.OutputBuffer.realWriteBytes": {
+      "covered": true,
+      "evidence": "Server threads block on write when client doesn't read response data (no WINDOW_UPDATE for stream 0)"
+    },
+    "org.apache.coyote.http2.Http2UpgradeHandler.reserveWindowSize": {
+      "covered": true,
+      "evidence": "Connection-level window exhaustion by not sending WINDOW_UPDATE for stream 0"
+    }
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2019-0199",
+    "port": 8302,
+    "image": "vulnapp-cve-2019-0199:latest",
+    "java_version": "11.0.28",
+    "framework": "Embedded Tomcat 9.0.14"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "blueprint_id": "d61a7640-061b-4004-9f02-8ba3d77ba459",
+  "cve_id": "CVE-2013-7285",
+  "ghsa_id": "GHSA-f554-x222-wgf7",
+  "package": "com.thoughtworks.xstream:xstream",
+  "version": "1.4.6",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 6,
+  "tests_total": 6,
+  "test_results": [
+    {"test": "Baseline deserialization", "passed": true, "detail": "Normal string deserialization works"},
+    {"test": "RCE touch /tmp/pwned", "passed": true, "detail": "ProcessBuilder executed via EventHandler+sorted-set gadget chain, /tmp/pwned created"},
+    {"test": "RCE write evidence file", "passed": true, "detail": "Shell command executed, evidence file contains 'CVE-2013-7285-RCE-CONFIRMED'"},
+    {"test": "CachingMapper.realClass() resolution", "passed": true, "detail": "EventHandler class resolved and deserialized without restriction"},
+    {"test": "XStream.unmarshal() ProcessBuilder", "passed": true, "detail": "ProcessBuilder deserialized directly, type=java.lang.ProcessBuilder"},
+    {"test": "Dynamic Proxy resolution", "passed": true, "detail": "Dynamic proxy with EventHandler handler deserialized as com.sun.proxy.$Proxy58"}
+  ],
+  "vulnerable_functions_coverage": {
+    "CachingMapper.realClass": {
+      "covered": true,
+      "evidence": "Tests 5,7 - EventHandler and dynamic proxy classes resolved without any type filtering. No SecurityMapper wrapper exists in 1.4.6 (TypePermission framework absent), so realClass() resolves any Java class name to its Class object.",
+      "tests": [5, 7]
+    },
+    "XStream.unmarshal": {
+      "covered": true,
+      "evidence": "Tests 3,4,6 - XStream.fromXML() (which calls unmarshal()) processes sorted-set gadget chain executing ProcessBuilder.start(). File /tmp/pwned created and evidence file written. ProcessBuilder deserialized directly as type java.lang.ProcessBuilder.",
+      "tests": [3, 4, 6]
+    }
+  },
+  "exploit_methodology": {
+    "attack_vector": "sorted-set gadget chain: sorted-set requires Comparable comparison, dynamic proxy implements Comparable, EventHandler invokes ProcessBuilder.start() on compareTo(). Classic XStream RCE.",
+    "preconditions": "XStream < 1.4.7 with no security framework configured (default). Application exposes endpoint accepting XML deserialized by XStream.fromXML().",
+    "impact": "Full RCE - arbitrary command execution on the server"
+  },
+  "timestamp": "2026-02-09T12:00:00Z"
+}

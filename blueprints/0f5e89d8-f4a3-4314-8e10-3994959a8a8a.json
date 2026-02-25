@@ -1,0 +1,45 @@
+{
+  "blueprint_id": "0f5e89d8-f4a3-4314-8e10-3994959a8a8a",
+  "cve_id": "CVE-2018-10054",
+  "package_name": "com.h2database:h2",
+  "package_version": "1.4.197",
+  "vulnerability_type": "REMOTE_CODE_EXECUTION",
+  "cwe_id": "CWE-94",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "SqlController.java": "package com.vuln;\n\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n@RestController\npublic class SqlController {\n    @Autowired\n    private JdbcTemplate jdbcTemplate;\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> result = new HashMap<>();\n        result.put(\"status\", \"UP\");\n        result.put(\"app\", \"h2-rce-demo\");\n        result.put(\"h2_version\", org.h2.engine.Constants.getVersion());\n        return result;\n    }\n\n    @PostMapping(\"/api/sql\")\n    public Map<String, Object> executeSql(@RequestBody Map<String, String> request) {\n        String sql = request.get(\"sql\");\n        Map<String, Object> response = new HashMap<>();\n        try {\n            String upper = sql.trim().toUpperCase();\n            if (upper.startsWith(\"CREATE\") || upper.startsWith(\"DROP\") || upper.startsWith(\"INSERT\")) {\n                jdbcTemplate.execute(sql);\n                response.put(\"status\", \"success\");\n                response.put(\"message\", \"Statement executed\");\n            } else {\n                List<Map<String, Object>> results = jdbcTemplate.queryForList(sql);\n                response.put(\"status\", \"success\");\n                response.put(\"results\", results);\n            }\n        } catch (Exception e) {\n            response.put(\"status\", \"error\");\n            response.put(\"message\", e.getMessage());\n            response.put(\"exception\", e.getClass().getName());\n        }\n        return response;\n    }\n}"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/api/sql"],
+    "additional_endpoints": ["/h2-console"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.h2.command.ddl.CreateFunctionAlias",
+      "method": "update",
+      "evidence": "CREATE ALIAS compiles arbitrary Java source code via update(). Confirmed: SHELLEXEC alias with Runtime.exec() created successfully, executed 'id' returning uid=0(root). WRITEFILE alias with FileWriter also compiled. GETENV alias compiled and read PATH env var."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE",
+      "java_version": "11"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-9pf8-qqhm-7w64",
+      "summary": "H2 1.4.197 allows remote code execution because CREATE ALIAS can execute arbitrary Java code",
+      "details": "H2 Console allows CREATE ALIAS to define Java functions that compile and execute arbitrary code. The CreateFunctionAlias.update() method uses the JDK compiler to compile user-supplied Java source code into callable functions.",
+      "cwe_ids": ["CWE-20", "CWE-94"],
+      "severity": "HIGH"
+    },
+    "github_context": {
+      "fix_commit": null,
+      "fix_description": "No true fix in H2 1.x - CREATE ALIAS is a design feature. Mitigations in H2 2.x restrict certain operations."
+    },
+    "build_notes": "Requires JDK (not JRE) in runtime image for javac compilation of CREATE ALIAS Java source code."
+  }
+}

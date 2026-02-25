@@ -1,0 +1,39 @@
+# Containerfile for Undertow PROXY Protocol Race Condition (CVE-2024-7885)
+
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mvn clean package -DskipTests && \
+    ls -lh /app/target/*.jar && \
+    echo "✅ JAR build successful"
+
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && chown -R vulnapp:vulnapp /app
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+ENV JAVA_OPTS="-Xmx512m -Xms256m"
+
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE: CVE-2024-7885 (GHSA-9623-mqmm-5rcf)"\n\
+echo "Package: io.undertow:undertow-core 2.3.0.Final"\n\
+echo "Type: PROXY Protocol Race Condition"\n\
+echo "Port: 8080"\n\
+echo "========================================="\n\
+echo\n\
+echo "Starting vulnerable PROXY Protocol server..."\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

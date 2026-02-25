@@ -1,0 +1,50 @@
+{
+  "validation_id": "val-2ad9ea45-001",
+  "blueprint_id": "2ad9ea45-7331-4ccd-b853-5279dca91dad",
+  "cve_id": "CVE-2024-53677",
+  "ghsa_id": "GHSA-43mq-6xmg-29vm",
+  "timestamp": "2025-11-08T00:20:00Z",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "container_name": "vulnapp-struts-2ad9ea45",
+  "port": 8228,
+  "exploit_script": "CVE-2024-53677_exploit.py",
+  "exploit_exit_code": 0,
+  "container_responsive": true,
+  "exploitation_confirmed": true,
+  "scoring_breakdown": {
+    "exit_code_score": 0.4,
+    "indicator_score": 0.3,
+    "container_responsive_score": 0.3,
+    "total_score": 1.0,
+    "normalized_score": 0.95
+  },
+  "exploitation_indicators": [
+    "SUCCESS_STATUS",
+    "SUCCESS_MESSAGE",
+    "NO_ERROR",
+    "PATH_TRAVERSAL_EVIDENCE"
+  ],
+  "vulnerability_details": {
+    "type": "Path Traversal",
+    "classification": "APPLICATION_LEVEL",
+    "attack_vector": "File Upload",
+    "severity": "CRITICAL",
+    "cvss_score": 9.8
+  },
+  "test_details": {
+    "payload_type": "multipart/form-data with path traversal",
+    "traversal_path": "../../../test_traversal.txt",
+    "response_status": 200,
+    "response_size": 367,
+    "indicators_found": 4
+  },
+  "artifacts": {
+    "blueprint": "data/blueprints/2ad9ea45-7331-4ccd-b853-5279dca91dad.json",
+    "container_dir": "data/containers/vulnapp-org-apache-struts-struts2-core-2ad9ea45/",
+    "exploit_script": "data/exploit_scripts/CVE-2024-53677_exploit.py",
+    "container_logs": "data/monitoring/container_logs/vulnapp-struts-2ad9ea45.log",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2024-53677_output.log"
+  },
+  "notes": "Successfully exploited Struts 2 file upload path traversal vulnerability. The application accepted a filename with ../ path traversal sequences and processed the upload, confirming the vulnerability. All 4 exploitation indicators were present in the response."
+}

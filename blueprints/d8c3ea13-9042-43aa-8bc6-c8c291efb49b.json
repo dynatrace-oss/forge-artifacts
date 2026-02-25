@@ -1,0 +1,71 @@
+{
+  "blueprint_id": "d8c3ea13-9042-43aa-8bc6-c8c291efb49b",
+  "name": "CVE-2023-20861 Spring Expression DoS Demo",
+  "description": "Demonstrates CVE-2023-20861 (GHSA-564r-hj7v-mcr5): Denial of service via specially crafted SpEL (Spring Expression Language) expression. It is possible for a user to provide a specially crafted SpEL expression that may cause a denial-of-service (DoS) condition.",
+  "package_name": "org.springframework:spring-expression",
+  "package_version": "6.0.6",
+  "cve_ids": ["CVE-2023-20861", "GHSA-564r-hj7v-mcr5"],
+  "author": "FORGE",
+  "created_at": "2025-11-08T16:15:00",
+  "updated_at": "2025-11-08T16:15:00",
+  "tags": ["spring", "spel", "expression-language", "dos", "regex"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_version": "3.0.4"
+    },
+    "vulnerability_info": {
+      "type": "APPLICATION_LEVEL",
+      "category": "denial_of_service",
+      "attack_type": "expression_language_dos",
+      "cwe_ids": ["CWE-400", "CWE-917"],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-20861",
+        "https://spring.io/security/cve-2023-20861",
+        "https://github.com/spring-projects/spring-framework/commit/430fc25acad2e85cbdddcd52b64481691f03ebd1"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_config": false,
+      "config_files": ["application.properties"],
+      "packaging": "jar"
+    },
+    "osv_data": {
+      "id": "GHSA-564r-hj7v-mcr5",
+      "summary": "Spring Framework vulnerable to denial of service via specially crafted SpEL expression",
+      "details": "In Spring Framework versions 6.0.0 - 6.0.6, 5.3.0 - 5.3.25, 5.2.0.RELEASE - 5.2.22.RELEASE, and older unsupported versions, it is possible for a user to provide a specially crafted SpEL expression that may cause a denial-of-service (DoS) condition.",
+      "affected_versions": ["6.0.0 - 6.0.6", "5.3.0 - 5.3.25"]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n/**\n * Spring Boot application demonstrating CVE-2023-20861\n * SpEL expression DoS vulnerability\n */\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.expression.ExpressionParser;\nimport org.springframework.expression.spel.standard.SpelExpressionParser;\nimport org.springframework.expression.spel.support.StandardEvaluationContext;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.http.HttpStatus;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n/**\n * Vulnerable controller demonstrating CVE-2023-20861\n * \n * Vulnerability: User-controlled SpEL expression evaluation without proper safeguards\n * can lead to resource exhaustion via regex backtracking or complex expressions.\n * \n * Attack vector: Send crafted SpEL expressions that:\n * 1. Use regex with catastrophic backtracking patterns\n * 2. Create deeply nested or recursive expressions\n * 3. Cause excessive CPU/memory consumption\n * 4. Trigger DoS condition\n */\n@RestController\npublic class VulnerableController {\n\n    /**\n     * Health check endpoint\n     */\n    @GetMapping({\"/\", \"/health\", \"/api/health\"})\n    public ResponseEntity<Map<String, Object>> health() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"service\", \"spring-spel-dos\");\n        response.put(\"cve\", \"CVE-2023-20861\");\n        response.put(\"framework\", \"Spring Framework 6.0.6\");\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Vulnerable SpEL evaluation endpoint\n     * \n     * VULNERABLE: Evaluates user-provided SpEL expressions without safeguards\n     * This allows attackers to craft expressions that cause resource exhaustion\n     */\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> evaluateExpression(@RequestBody Map<String, String> payload) {\n        Map<String, Object> response = new HashMap<>();\n        \n        try {\n            String expression = payload.get(\"expression\");\n            \n            if (expression == null || expression.isEmpty()) {\n                response.put(\"error\", \"Expression is required\");\n                return ResponseEntity.badRequest().body(response);\n            }\n            \n            System.out.println(\"[VULN-SpEL] Evaluating expression: \" + expression);\n            \n            // VULNERABLE CODE: Direct SpEL evaluation without timeout or complexity limits\n            ExpressionParser parser = new SpelExpressionParser();\n            StandardEvaluationContext context = new StandardEvaluationContext();\n            \n            // Add some context variables\n            context.setVariable(\"name\", \"test\");\n            context.setVariable(\"value\", \"example\");\n            \n            long startTime = System.currentTimeMillis();\n            \n            // This is the vulnerable evaluation - no safeguards against malicious expressions\n            Object result = parser.parseExpression(expression).getValue(context);\n            \n            long endTime = System.currentTimeMillis();\n            long duration = endTime - startTime;\n            \n            System.out.println(\"[VULN-SpEL] Expression evaluated in \" + duration + \"ms\");\n            System.out.println(\"[VULN-SpEL] Result: \" + result);\n            \n            response.put(\"success\", true);\n            response.put(\"expression\", expression);\n            response.put(\"result\", result != null ? result.toString() : \"null\");\n            response.put(\"evaluation_time_ms\", duration);\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (Exception e) {\n            System.err.println(\"[VULN-SpEL] Error evaluating expression: \" + e.getMessage());\n            e.printStackTrace();\n            \n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n            response.put(\"error_type\", e.getClass().getSimpleName());\n            \n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n        }\n    }\n\n    /**\n     * Test endpoint for validating SpEL functionality\n     */\n    @GetMapping(\"/test\")\n    public ResponseEntity<Map<String, Object>> test() {\n        Map<String, Object> response = new HashMap<>();\n        \n        try {\n            ExpressionParser parser = new SpelExpressionParser();\n            Object result = parser.parseExpression(\"'Hello ' + 'World'\").getValue();\n            \n            response.put(\"success\", true);\n            response.put(\"test_expression\", \"'Hello ' + 'World'\");\n            response.put(\"result\", result);\n            \n            return ResponseEntity.ok(response);\n        } catch (Exception e) {\n            response.put(\"success\", false);\n            response.put(\"error\", e.getMessage());\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);\n        }\n    }\n}",
+    "application.properties": "# Spring Boot Configuration for CVE-2023-20861 Demo\nserver.port=8080\nspring.application.name=spring-spel-dos-demo\n\n# Logging\nlogging.level.root=INFO\nlogging.level.com.vuln=DEBUG\n\n# Disable security for demo purposes\nmanagement.security.enabled=false\nspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "consumes": "application/json",
+      "description": "Vulnerable SpEL evaluation endpoint - accepts user-controlled expressions"
+    },
+    {
+      "path": "/test",
+      "method": "GET",
+      "consumes": "application/json",
+      "description": "Test endpoint for SpEL functionality validation"
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": "application/json",
+      "description": "Health check endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 6.5,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

@@ -1,0 +1,81 @@
+# Vert.x CVE-2024-1023 FastThreadLocal Memory Leak Container
+# Builds vulnerable Vert.x application with HTTP client
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Build fat JAR with maven-shade-plugin
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Shade plugin likely failed!" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR verification passed - fat JAR created successfully"
+
+# Run stage - using minimal JRE image
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+# Install wget and curl for health checks
+RUN apt-get update && apt-get install -y wget curl && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy application JAR from build stage
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+# Set resource limits for memory leak testing
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC"
+
+# Switch to non-root user
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE ID: CVE-2024-1023 (GHSA-5667-3wch-7q7w)"\n\
+echo "Package: io.vertx:vertx-core 4.5.0"\n\
+echo "Vulnerability: FastThreadLocal Memory Leak in HTTP Client"\n\
+echo "Application Type: Vert.x HTTP Server with HTTP Client"\n\
+echo "HTTP Endpoints: Accessible on port 8080"\n\
+echo "WARNING: This container demonstrates a memory leak vulnerability!"\n\
+echo "========================================="\n\
+echo\n\
+echo "🔍 Container Startup Diagnostics:"\n\
+echo "Java version:"\n\
+java -version 2>&1\n\
+echo\n\
+echo "JAR file info:"\n\
+ls -lh /app/app.jar 2>&1\n\
+echo\n\
+echo "JVM Options: $JAVA_OPTS"\n\
+echo\n\
+echo "📦 Starting Vert.x HTTP server on port 8080..."\n\
+echo "Memory leak triggered by HTTP client connections to multiple hosts"\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+# HTTP-based health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \
+    CMD (wget -q -O /dev/null http://localhost:8080/ || \
+         wget -q -O /dev/null http://localhost:8080/health) && echo "OK" || exit 1
+
+# Expose port 8080 for HTTP
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

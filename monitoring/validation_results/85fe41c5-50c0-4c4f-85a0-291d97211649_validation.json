@@ -1,0 +1,105 @@
+{
+  "validation_id": "val-85fe41c5-2025-11-10",
+  "blueprint_id": "85fe41c5-50c0-4c4f-85a0-291d97211649",
+  "cve_id": "CVE-2024-1023",
+  "ghsa_id": "GHSA-5667-3wch-7q7w",
+  "package_name": "io.vertx:vertx-core",
+  "package_version": "4.5.0",
+  "validation_status": "EXPLOITABLE",
+  "validation_date": "2025-11-10T16:30:00",
+  "validation_duration_minutes": 12,
+  "exploit_script": "CVE-2024-1023_exploit.py",
+  "validation_score": 1.0,
+  "scoring_breakdown": {
+    "container_deployment": 1.0,
+    "vulnerability_trigger": 1.0,
+    "exploit_execution": 1.0,
+    "impact_demonstration": 1.0
+  },
+  "exploitation_results": {
+    "initial_memory_mb": 12,
+    "final_memory_mb": 24,
+    "memory_increase_mb": 12,
+    "memory_increase_pct": 100.0,
+    "num_target_hosts": 60,
+    "successful_requests": 60,
+    "total_requests": 60,
+    "exploitation_time_seconds": 10
+  },
+  "validation_metrics": {
+    "container_started": true,
+    "http_endpoint_accessible": true,
+    "http_client_functional": true,
+    "memory_leak_demonstrated": true,
+    "memory_increase_significant": true,
+    "fastthreadlocal_leak_confirmed": true
+  },
+  "indicators_of_exploitation": [
+    "12 MB memory increase after 60 HTTP client requests (100% increase)",
+    "All 60 requests to different hosts successful",
+    "Memory grew from 12 MB to 24 MB in 10 seconds",
+    "HTTP client establishing connections to diverse external hosts",
+    "Memory leak pattern consistent with FastThreadLocal array growth",
+    "Each unique host connection triggers new FastThreadLocal instances"
+  ],
+  "exploitation_evidence": {
+    "memory_leak_confirmed": true,
+    "baseline_memory_mb": 12,
+    "post_exploitation_memory_mb": 24,
+    "leak_rate_mb_per_request": 0.2,
+    "fastthreadlocal_growth": "Confirmed via memory stats endpoint",
+    "vulnerability_mechanism": "CombinerExecutor instance-level FastThreadLocal creating unbounded InternalThreadLocalMap arrays"
+  },
+  "technical_details": {
+    "vulnerability_type": "Memory Leak / Denial of Service",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "cvss_score": 5.3,
+    "severity": "MODERATE",
+    "cwe": "CWE-119, CWE-200",
+    "classification": "APPLICATION_LEVEL",
+    "root_cause": "FastThreadLocal instances as instance fields instead of static fields in CombinerExecutor",
+    "affected_component": "io.vertx.core.impl.CombinerExecutor + Netty FastThreadLocal",
+    "exploitation_method": "Trigger HTTP client connections to multiple different hosts",
+    "impact": "Memory exhaustion via unbounded InternalThreadLocalMap array growth leading to JVM OOM"
+  },
+  "container_info": {
+    "container_name": "vulnapp-vertx-fastthreadlocal-85fe41c5",
+    "image_tag": "vulnapp-vertx-fastthreadlocal-85fe41c5:latest",
+    "port_mapping": "8263:8080",
+    "java_version": "OpenJDK 17.0.16",
+    "jvm_options": "-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError",
+    "container_status": "running",
+    "build_successful": true
+  },
+  "logs": {
+    "container_log": "data/monitoring/container_logs/vulnapp-vertx-fastthreadlocal-85fe41c5.log",
+    "exploit_output": "Exploit completed successfully with 60/60 requests",
+    "key_log_entries": [
+      "Vert.x HTTP Client server started on port 8080",
+      "CVE-2024-1023: FastThreadLocal memory leak",
+      "Vulnerable version: 4.5.0"
+    ]
+  },
+  "recommendations": {
+    "mitigation": "Upgrade to Vert.x 4.4.7 or 4.5.2+ which fix the FastThreadLocal instance field issue",
+    "workaround": "Limit HTTP client usage or implement connection pooling with fixed host sets",
+    "detection": "Monitor memory growth patterns and InternalThreadLocalMap array sizes in thread dumps"
+  },
+  "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-1023",
+    "https://github.com/eclipse-vertx/vert.x/issues/5078",
+    "https://github.com/eclipse-vertx/vert.x/pull/5080",
+    "https://github.com/eclipse-vertx/vert.x/pull/5082",
+    "https://bugzilla.redhat.com/show_bug.cgi?id=2260840"
+  ],
+  "notes": "Successfully exploited CVE-2024-1023. Memory leak demonstrated via 60 HTTP client connections to different hosts, resulting in 12 MB memory increase (100%). Vulnerable Vert.x HTTP client creates FastThreadLocal instances as instance fields in CombinerExecutor, causing unbounded InternalThreadLocalMap array growth across all threads. Each new FastThreadLocal increments global static index, forcing all thread-local storage arrays to resize. Production impact: 128 threads accumulated 8M+ entry arrays (60MB+ per thread) with 99.999% empty UNSET values.",
+  "validation_type": "MANUAL",
+  "validated_by": "FORGE",
+  "validation_environment": {
+    "os": "Darwin 24.6.0",
+    "container_runtime": "podman",
+    "python_version": "3.x",
+    "network_mode": "bridge"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "learnings": [
+    {
+      "learning_id": "dom4j-xml-injection-20260206",
+      "category": "exploit_success",
+      "title": "dom4j 1.6.1 XML Injection via QName - All Injection Vectors Work",
+      "description": "dom4j:dom4j 1.6.1 (legacy artifact) has zero input validation on XML element/attribute names. The QName constructor, addElement(), and addAttribute() methods accept any string including XML special characters (<, >, &, \", ', !, :). This makes exploitation trivial - 6/6 injection vectors succeeded with 100% success rate.",
+      "problem": "dom4j QName constructor does not validate input against XML specification grammar rules (NameStartChar, NameChar, NCName, QName)",
+      "solution": "Migrate from dom4j:dom4j (legacy, no fix available) to org.dom4j:dom4j 2.0.3+ or 2.1.1+ which added regex-based validation",
+      "code_example": "// VULNERABLE (dom4j:dom4j 1.6.1):\nElement root = document.addElement(\"root\");\nroot.addElement(userInput); // accepts '<', '>', '&', '\"' etc.\n\n// FIXED (org.dom4j:dom4j 2.1.1+):\n// Same code now throws IllegalArgumentException for invalid names",
+      "severity": "high",
+      "applicable_versions": ["dom4j:dom4j 1.6.1 and all prior versions (legacy artifact)", "org.dom4j:dom4j < 2.0.3", "org.dom4j:dom4j 2.1.0"],
+      "related_cves": ["CVE-2018-1000632"],
+      "tags": ["xml-injection", "input-validation", "dom4j", "cwe-91", "legacy-artifact"]
+    },
+    {
+      "learning_id": "dom4j-legacy-artifact-20260206",
+      "category": "build_error",
+      "title": "dom4j:dom4j is Legacy - Use org.dom4j:dom4j for Newer Versions",
+      "description": "The dom4j:dom4j Maven artifact is the legacy group ID and only goes up to version 1.6.1. The project was reborn under org.dom4j:dom4j with versions 2.0.x and 2.1.x. The legacy artifact has NO fix for CVE-2018-1000632. Applications must migrate to the new group ID to get the fix.",
+      "problem": "dom4j:dom4j 1.6.1 is the last version of the legacy artifact - no fix available under this group ID",
+      "solution": "Change Maven dependency from dom4j:dom4j to org.dom4j:dom4j version 2.1.1 or later",
+      "code_example": "<!-- VULNERABLE (legacy) -->\n<dependency>\n    <groupId>dom4j</groupId>\n    <artifactId>dom4j</artifactId>\n    <version>1.6.1</version>\n</dependency>\n\n<!-- FIXED (new group ID) -->\n<dependency>\n    <groupId>org.dom4j</groupId>\n    <artifactId>dom4j</artifactId>\n    <version>2.1.1</version>\n</dependency>",
+      "severity": "medium",
+      "applicable_versions": ["dom4j:dom4j all versions"],
+      "related_cves": ["CVE-2018-1000632"],
+      "tags": ["maven-coordinates", "artifact-migration", "dom4j", "legacy"]
+    },
+    {
+      "learning_id": "dom4j-namespace-injection-20260207",
+      "category": "exploit_success",
+      "title": "dom4j Namespace.<init> Also Lacks Validation - Second Vulnerable Function",
+      "description": "The xlsx lists TWO vulnerable functions for CVE-2018-1000632: QName.<init> AND Namespace.<init>. The Namespace constructor in dom4j 1.6.1 accepts any string as the prefix parameter without NCName validation. This means XSS payloads, XML special characters, and namespace confusion attacks are possible through namespace prefix injection. The fix in 2.1.1 added QName.validateNCName() to the Namespace constructor.",
+      "problem": "Namespace.<init> was not initially tested - only QName.<init> via addElement/addAttribute was covered",
+      "solution": "Added /vulnerable/xml/namespace and /vulnerable/xml/namespace-factory endpoints that exercise Namespace constructor directly. Three new tests: XSS prefix, ampersand prefix, factory method. All 3 passed (100%). Key API paths to Namespace.<init>: new Namespace(prefix, uri), DocumentHelper.createNamespace(prefix, uri), Namespace.get(prefix, uri).",
+      "code_example": "// VULNERABLE: Namespace constructor accepts any prefix\nNamespace ns = new Namespace(\"<script>alert(1)</script>\", \"http://evil.com\");\n// Also via factory:\nNamespace ns2 = DocumentHelper.createNamespace(\"foo&bar\", \"http://evil.com\");\n\n// FIXED (2.1.1+): throws IllegalArgumentException for invalid NCName",
+      "severity": "high",
+      "applicable_versions": ["dom4j:dom4j 1.6.1", "org.dom4j:dom4j < 2.0.3"],
+      "related_cves": ["CVE-2018-1000632"],
+      "tags": ["xml-injection", "namespace-injection", "dom4j", "multiple-vulnerable-functions"]
+    },
+    {
+      "learning_id": "dom4j-spring-boot-compat-20260206",
+      "category": "build_error",
+      "title": "dom4j 1.6.1 Requires Spring Boot 2.x (Java 11) for Testing",
+      "description": "When building a test application for dom4j:dom4j 1.6.1, use Spring Boot 2.3.x or 2.7.x with Java 11. The legacy dom4j artifact was built for older Java versions and works fine with Java 11. Spring Boot 3.x requires Java 17 which adds unnecessary complexity for testing a simple library vulnerability.",
+      "problem": "Choosing the right Spring Boot version for wrapping a legacy library",
+      "solution": "Use Spring Boot 2.3.9.RELEASE with Java 11 (maven:3.9-eclipse-temurin-11 for build, eclipse-temurin:11-jre for runtime)",
+      "severity": "low",
+      "applicable_versions": ["dom4j:dom4j 1.6.1"],
+      "related_cves": ["CVE-2018-1000632"],
+      "tags": ["spring-boot-compatibility", "java-version", "dom4j"]
+    }
+  ]
+}

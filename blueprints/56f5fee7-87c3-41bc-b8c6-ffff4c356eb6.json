@@ -1,0 +1,53 @@
+{
+  "blueprint_id": "56f5fee7-87c3-41bc-b8c6-ffff4c356eb6",
+  "cve_id": "CVE-2019-16869",
+  "ghsa_id": "GHSA-p979-4mfw-53vg",
+  "package": "io.netty:netty-codec-http",
+  "version": "4.1.41.Final",
+  "fixed_version": "4.1.42.Final",
+  "classification": "APPLICATION_LEVEL",
+  "vulnerability_type": "HTTP Request Smuggling",
+  "cwe": "CWE-444",
+  "cvss_score": 7.5,
+  "severity": "HIGH",
+  "description": "Netty before 4.1.42.Final mishandles whitespace before the colon in HTTP headers (such as 'Transfer-Encoding : chunked'), which leads to HTTP request smuggling. The splitHeader() method in HttpObjectDecoder treats whitespace characters as header name terminators, silently stripping them. Per RFC 7230 Section 3.2.4, servers MUST reject requests with whitespace between header field-name and colon with 400. A front-end proxy that correctly ignores such headers would use Content-Length while Netty uses Transfer-Encoding, causing request desynchronization.",
+  "metadata": {
+    "framework_info": {
+      "framework": "netty",
+      "container_type": "netty-embedded",
+      "java_version": "11"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-p979-4mfw-53vg",
+      "aliases": ["CVE-2019-16869"],
+      "affected_ranges": [
+        {"type": "ECOSYSTEM", "introduced": "4.0.0.Alpha1", "fixed": "4.1.42.Final"}
+      ],
+      "severity": "HIGH",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+    },
+    "github_context": {
+      "fix_commits": ["https://github.com/netty/netty/commit/017a9658c97ff1a1355c31a6a1f8bd1ea6f21c8d"],
+      "fix_summary": "Changed splitHeader() to only treat whitespace as header name terminator for responses (proxy stripping per RFC 7230), not for requests. For requests, whitespace becomes part of the header name, which fails validation in DefaultHttpHeaders.",
+      "related_pr": "https://github.com/netty/netty/pull/9585",
+      "related_issue": "https://github.com/netty/netty/issues/9571"
+    }
+  },
+  "vulnerable_functions": [
+    {
+      "class": "io.netty.handler.codec.http.HttpObjectDecoder",
+      "function": "splitHeader",
+      "description": "Parses HTTP header lines. The condition 'ch == ':' || Character.isWhitespace(ch)' treats both colon and whitespace as header name terminators. This means 'Transfer-Encoding : chunked' (with space before colon) is parsed as valid 'Transfer-Encoding: chunked'. Fix changes condition to only accept whitespace for responses: '!isDecodingRequest() && Character.isWhitespace(ch)'."
+    }
+  ],
+  "endpoint_metadata": {
+    "endpoints": [
+      {"path": "/api/health", "method": "GET", "description": "Health check endpoint"},
+      {"path": "/echo", "method": "GET/POST", "description": "Echoes back all parsed HTTP headers as JSON, shows how splitHeader parsed the request"}
+    ]
+  },
+  "code_snippets": {
+    "NettyServer.java": "Standalone Netty HTTP server using HttpServerCodec (which internally uses HttpRequestDecoder containing vulnerable splitHeader). Echoes parsed headers back as JSON to demonstrate whitespace handling.",
+    "HttpServerHandler.java": "SimpleChannelInboundHandler that returns all parsed headers, Transfer-Encoding value, Content-Length, and body content as JSON. Used to verify that headers with whitespace before colon are accepted and parsed."
+  }
+}

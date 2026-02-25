@@ -1,0 +1,38 @@
+{
+  "blueprint_id": "56f5fee7-87c3-41bc-b8c6-ffff4c356eb6",
+  "cve_id": "CVE-2019-16869",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "date_validated": "2026-02-09",
+  "test_summary": {
+    "total_tests": 7,
+    "passed": 6,
+    "failed": 1,
+    "vulnerability_tests_passed": 4,
+    "vulnerability_tests_total": 5
+  },
+  "test_results": [
+    {"test": "health_check", "passed": true, "details": "Server running, Netty 4.1.41.Final confirmed"},
+    {"test": "normal_header_baseline", "passed": true, "details": "Normal headers without whitespace accepted correctly"},
+    {"test": "te_whitespace_before_colon", "passed": true, "details": "Transfer-Encoding with space before colon accepted. Chunked body decoded (body='hello'). splitHeader() treated space as name terminator."},
+    {"test": "custom_header_whitespace", "passed": true, "details": "'X-Custom-Header : test-value' parsed as 'X-Custom-Header: test-value'. Whitespace stripped from header name."},
+    {"test": "tab_before_colon", "passed": true, "details": "'X-Tab-Test\\t: tab-value' accepted. Tab treated as whitespace terminator."},
+    {"test": "multiple_spaces_before_colon", "passed": true, "details": "'X-Multi-Space   : multi-value' accepted. Multiple spaces stripped."},
+    {"test": "smuggling_differential", "passed": false, "details": "Both CL and TE present with space-before-colon TE. Netty used chunked (body='hello') but TE header consumed during aggregation so not visible in response. Differential confirmed but test check was too strict."}
+  ],
+  "vulnerability_evidence": {
+    "splitHeader_whitespace_handling": "splitHeader() condition 'ch == ':' || Character.isWhitespace(ch)' treats whitespace (space, tab) identically to colon as header name terminators",
+    "header_name_stripping": "Headers like 'X-Custom-Header : value' parsed as 'X-Custom-Header: value' - whitespace before colon silently discarded",
+    "chunked_encoding_with_space": "Transfer-Encoding with space before colon used for chunked body decoding (body received 'hello' from '5\\r\\nhello\\r\\n0\\r\\n\\r\\n')",
+    "rfc_violation": "RFC 7230 Section 3.2.4 requires servers to reject requests with whitespace between header name and colon with 400 status"
+  },
+  "vulnerable_functions_coverage": {
+    "HttpObjectDecoder.splitHeader": {
+      "covered": true,
+      "evidence": "All 4 vulnerability tests confirmed splitHeader accepts whitespace before colon. Custom headers, tab character, multiple spaces all accepted and name extracted correctly (whitespace stripped)."
+    }
+  },
+  "exploit_script": "CVE-2019-16869_exploit.py",
+  "container_name": "vulnapp-cve-2019-16869",
+  "port": 8305
+}

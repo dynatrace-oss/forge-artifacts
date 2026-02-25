@@ -1,0 +1,80 @@
+{
+  "blueprint_id": "ef90b2c6-5b07-44cf-acfe-3da76490a60f",
+  "name": "Spring Security @AuthorizeReturnObject Authorization Bypass",
+  "description": "Demonstrates CVE-2024-38810 - Missing authorization vulnerability when using @AuthorizeReturnObject annotation in Spring Security 6.3.0-6.3.1. Security annotations on wrapped objects become ineffective, allowing unauthorized access to protected methods.",
+  "package_name": "org.springframework.security:spring-security-core",
+  "package_version": "6.3.1",
+  "cve_ids": ["CVE-2024-38810", "GHSA-hmqf-wpq9-jq83"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": ["spring-security", "authorization-bypass", "method-security", "annotation-bypass", "CWE-862"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "template": "spring_boot_web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "ghsa_id": "GHSA-hmqf-wpq9-jq83",
+      "cwe_ids": ["CWE-287", "CWE-862"],
+      "references": [
+        "https://spring.io/security/cve-2024-38810/",
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-38810"
+      ]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.aop.framework.ProxyFactory;\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.security.authorization.method.AuthorizationAdvisorProxyFactory;\nimport org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.core.userdetails.User;\nimport org.springframework.security.core.userdetails.UserDetails;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport org.springframework.security.provisioning.InMemoryUserDetailsManager;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@SpringBootApplication\n@EnableWebSecurity\n@EnableMethodSecurity(prePostEnabled = true)\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"Starting Spring Security @AuthorizeReturnObject Bypass Demo...\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n\n    @Bean\n    public PasswordEncoder passwordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n\n    @Bean\n    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {\n        UserDetails user = User.builder()\n                .username(\"user\")\n                .password(passwordEncoder.encode(\"password\"))\n                .roles(\"USER\")\n                .build();\n\n        UserDetails admin = User.builder()\n                .username(\"admin\")\n                .password(passwordEncoder.encode(\"adminpass\"))\n                .roles(\"ADMIN\")\n                .build();\n\n        return new InMemoryUserDetailsManager(user, admin);\n    }\n\n    @Bean\n    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {\n        http\n                .csrf(csrf -> csrf.disable())\n                .authorizeHttpRequests(auth -> auth\n                        .requestMatchers(\"/\", \"/actuator/health\", \"/api/health\").permitAll()\n                        .requestMatchers(\"/vulnerable/**\").authenticated()\n                        .anyRequest().authenticated()\n                )\n                .httpBasic(httpBasic -> {});\n        return http.build();\n    }\n\n    @Bean\n    public AuthorizationAdvisorProxyFactory authorizationProxyFactory() {\n        // This creates the vulnerable proxy factory used by @AuthorizeReturnObject\n        return AuthorizationAdvisorProxyFactory.withDefaults();\n    }\n\n    @Bean\n    public SecretDataService secretDataService(AuthorizationAdvisorProxyFactory proxyFactory) {\n        SecretDataService service = new SecretDataService();\n        // Wrapping service with authorization proxy - vulnerable in 6.3.0-6.3.1\n        return proxyFactory.proxy(service);\n    }\n}",
+    "SecretDataService.java": "package com.vuln;\n\nimport org.springframework.security.access.prepost.PostAuthorize;\nimport org.springframework.security.access.prepost.PreAuthorize;\nimport org.springframework.security.authorization.method.AuthorizeReturnObject;\nimport org.springframework.stereotype.Service;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@Service\npublic class SecretDataService {\n\n    /**\n     * This method should only be accessible to ADMIN role\n     * But @AuthorizeReturnObject wrapping makes @PreAuthorize ineffective in 6.3.0-6.3.1\n     */\n    @PreAuthorize(\"hasRole('ADMIN')\")\n    public Map<String, Object> getAdminSecret() {\n        Map<String, Object> secret = new HashMap<>();\n        secret.put(\"secretData\", \"TOP_SECRET_ADMIN_DATA\");\n        secret.put(\"accessLevel\", \"ADMIN\");\n        secret.put(\"timestamp\", System.currentTimeMillis());\n        return secret;\n    }\n\n    /**\n     * This method uses @PostAuthorize which is also bypassed\n     */\n    @PostAuthorize(\"hasRole('ADMIN')\")\n    public String getSecretMessage() {\n        return \"This is a confidential admin message that should not be accessible to regular users\";\n    }\n\n    /**\n     * Public method - no restriction\n     */\n    public Map<String, Object> getPublicData() {\n        Map<String, Object> data = new HashMap<>();\n        data.put(\"message\", \"Public data accessible to all\");\n        data.put(\"timestamp\", System.currentTimeMillis());\n        return data;\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.security.access.prepost.PreAuthorize;\nimport org.springframework.security.core.Authentication;\nimport org.springframework.security.core.GrantedAuthority;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\n@RestController\n@RequestMapping(\"/vulnerable\")\npublic class VulnerableController {\n\n    @Autowired\n    private SecretDataService secretDataService;\n\n    /**\n     * Endpoint that calls wrapped service method with @PreAuthorize\n     * In Spring Security 6.3.0-6.3.1, the @PreAuthorize on service method is bypassed\n     */\n    @GetMapping(\"/admin-secret\")\n    public Map<String, Object> getAdminSecret(Authentication auth) {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"username\", auth.getName());\n        response.put(\"roles\", auth.getAuthorities().stream()\n                .map(GrantedAuthority::getAuthority)\n                .collect(Collectors.toList()));\n        \n        try {\n            // This should fail for non-admin users, but bypasses in vulnerable version\n            Map<String, Object> secret = secretDataService.getAdminSecret();\n            response.put(\"secretData\", secret);\n            response.put(\"authorizationBypassed\", true);\n        } catch (Exception e) {\n            response.put(\"error\", e.getMessage());\n            response.put(\"authorizationBypassed\", false);\n        }\n        \n        return response;\n    }\n\n    /**\n     * Endpoint that calls wrapped service method with @PostAuthorize\n     */\n    @GetMapping(\"/secret-message\")\n    public Map<String, Object> getSecretMessage(Authentication auth) {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"username\", auth.getName());\n        response.put(\"roles\", auth.getAuthorities().stream()\n                .map(GrantedAuthority::getAuthority)\n                .collect(Collectors.toList()));\n        \n        try {\n            // This should fail for non-admin users due to @PostAuthorize\n            String message = secretDataService.getSecretMessage();\n            response.put(\"message\", message);\n            response.put(\"authorizationBypassed\", true);\n        } catch (Exception e) {\n            response.put(\"error\", e.getMessage());\n            response.put(\"authorizationBypassed\", false);\n        }\n        \n        return response;\n    }\n\n    /**\n     * Endpoint calling public method - should always work\n     */\n    @GetMapping(\"/public-data\")\n    public Map<String, Object> getPublicData(Authentication auth) {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"username\", auth.getName());\n        response.put(\"publicData\", secretDataService.getPublicData());\n        return response;\n    }\n\n    /**\n     * Direct admin endpoint with controller-level @PreAuthorize\n     * This should still work correctly\n     */\n    @GetMapping(\"/controller-admin\")\n    @PreAuthorize(\"hasRole('ADMIN')\")\n    public Map<String, Object> controllerAdmin(Authentication auth) {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"message\", \"Controller-level @PreAuthorize works correctly\");\n        response.put(\"username\", auth.getName());\n        return response;\n    }\n}",
+    "HealthController.java": "package com.vuln;\n\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class HealthController {\n\n    @GetMapping(\"/\")\n    public Map<String, String> root() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"running\");\n        response.put(\"application\", \"Spring Security @AuthorizeReturnObject Bypass\");\n        response.put(\"cve\", \"CVE-2024-38810\");\n        return response;\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        return response;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "authentication_required": false
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check",
+      "authentication_required": false
+    },
+    {
+      "path": "/vulnerable/admin-secret",
+      "method": "GET",
+      "description": "Calls service method with @PreAuthorize - bypassed in 6.3.0-6.3.1",
+      "authentication_required": true,
+      "vulnerability": "Service-level @PreAuthorize bypassed via @AuthorizeReturnObject"
+    },
+    {
+      "path": "/vulnerable/secret-message",
+      "method": "GET",
+      "description": "Calls service method with @PostAuthorize - bypassed in 6.3.0-6.3.1",
+      "authentication_required": true,
+      "vulnerability": "Service-level @PostAuthorize bypassed"
+    },
+    {
+      "path": "/vulnerable/public-data",
+      "method": "GET",
+      "description": "Calls public service method - no authorization required",
+      "authentication_required": true
+    },
+    {
+      "path": "/vulnerable/controller-admin",
+      "method": "GET",
+      "description": "Controller-level @PreAuthorize - should work correctly",
+      "authentication_required": true,
+      "authorization_required": "ROLE_ADMIN"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 6.5,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

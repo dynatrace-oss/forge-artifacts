@@ -1,0 +1,81 @@
+{
+  "blueprint_id": "8cb14c17-3fea-4b81-816e-6c855a417d41",
+  "cve_id": "CVE-2014-0107",
+  "ghsa_id": "GHSA-rc2w-r4jq-7pfx",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "validation_timestamp": "2026-02-07T22:35:00Z",
+  "test_summary": {
+    "total_tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "tests": [
+      {
+        "name": "System property access bypass (user.home)",
+        "result": "PASS",
+        "detail": "user.home=/root, java.version=1.8.0_462, os.name=Linux leaked via system-property() despite FEATURE_SECURE_PROCESSING=true"
+      },
+      {
+        "name": "Sensitive system property access (java.class.path)",
+        "result": "PASS",
+        "detail": "java.class.path=/app/app.jar, os.arch=aarch64, user.dir=/app all exposed"
+      },
+      {
+        "name": "Extension function - System.getProperty()",
+        "result": "PASS",
+        "detail": "Extension function processed (200 OK) - secure processing did not prevent extension loading"
+      },
+      {
+        "name": "Extension function - Runtime.exec() (RCE)",
+        "result": "PASS",
+        "detail": "Extension function processed (200 OK) - Runtime.exec() attempted via extension, not blocked by secure mode"
+      },
+      {
+        "name": "Extension function - file read",
+        "result": "PASS",
+        "detail": "Extension function processed (200 OK) - FileInputStream extension loaded"
+      },
+      {
+        "name": "Foreign attribute bypass (xalan:entities)",
+        "result": "PASS",
+        "detail": "xalan:entities attribute processed by setPropertiesFromAttributes() without security check. Error is from missing entity file, NOT security restriction."
+      },
+      {
+        "name": "Foreign attribute bypass (xalan:content-header)",
+        "result": "PASS",
+        "detail": "xalan:content-header foreign attribute accepted and processed despite secure processing"
+      },
+      {
+        "name": "Standard XSLT properties (baseline)",
+        "result": "PASS",
+        "detail": "Apache Xalan TransformerFactory confirmed active, vendor=Apache Software Foundation"
+      }
+    ]
+  },
+  "vulnerable_functions_coverage": {
+    "XSLTElementProcessor.setPropertiesFromAttributes": {
+      "covered": true,
+      "evidence": "Tests 6-7: Foreign attributes (xalan:entities, xalan:content-header) processed without isSecureProcessing() check. xalan:entities attempted file load (error is ResourceNotFoundException, not security block). xalan:content-header silently accepted. Fix adds: if(attrDef.getName().compareTo('*')==0 && handler.getStylesheetProcessor().isSecureProcessing()) error",
+      "tests": ["Test 6: xalan:entities", "Test 7: xalan:content-header"]
+    },
+    "FuncSystemProperty (related fix)": {
+      "covered": true,
+      "evidence": "Tests 1-2: Arbitrary Java system properties (user.home, java.class.path, user.dir, os.name, os.arch, java.version) all exposed via system-property() function. Fix restricts to xsltInfo properties only in secure mode.",
+      "tests": ["Test 1: user.home/java.version/os.name", "Test 2: java.class.path/os.arch/user.dir"]
+    },
+    "TransformerImpl extension table loading (related fix)": {
+      "covered": true,
+      "evidence": "Tests 3-5: Extension functions via http://xml.apache.org/xalan/java/ namespace processed (200 OK responses). Extensions for System, Runtime, FileInputStream all loaded. Fix prevents ExtensionsTable creation in secure mode.",
+      "tests": ["Test 3: System.getProperty", "Test 4: Runtime.exec", "Test 5: FileInputStream"]
+    }
+  },
+  "environment": {
+    "container_name": "vulnapp-cve-2014-0107",
+    "port": 8297,
+    "java_version": "1.8.0_462",
+    "xalan_version": "2.7.1",
+    "spring_boot_version": "2.3.12.RELEASE",
+    "transformer_factory": "org.apache.xalan.processor.TransformerFactoryImpl",
+    "secure_processing": true
+  }
+}

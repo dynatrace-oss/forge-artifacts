@@ -1,0 +1,75 @@
+{
+  "blueprint_id": "b8f4c721-9a3e-4f29-8c1b-5e7d9f2a6b4c",
+  "name": "CVE-2024-26308 - Commons Compress Pack200 OOM",
+  "description": "OutOfMemoryError when unpacking broken Pack200 files in Apache Commons Compress. Malformed Pack200 files can cause uncontrolled memory allocation leading to denial of service.",
+  "package_name": "org.apache.commons:commons-compress",
+  "package_version": "1.25.0",
+  "cve_ids": ["CVE-2024-26308"],
+  "ghsa_ids": ["GHSA-4265-ccf5-phj5"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T12:30:00",
+  "updated_at": "2025-11-10T12:30:00",
+  "tags": ["denial-of-service", "out-of-memory", "pack200", "resource-exhaustion", "commons-compress"],
+  "version": 1,
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Denial of Service (Memory Exhaustion)",
+      "cwe_ids": ["CWE-770"],
+      "affected_versions": "1.21 to 1.25.0",
+      "fixed_version": "1.26.0"
+    },
+    "osv_data": {
+      "summary": "Apache Commons Compress: OutOfMemoryError unpacking broken Pack200 file",
+      "severity": "MODERATE",
+      "cvss_score": 5.5,
+      "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-26308",
+        "https://lists.apache.org/thread/ch5yo2d21p7vlqrhll9b17otbyq4npfg"
+      ]
+    }
+  },
+  "cvss_score": 5.5,
+  "severity_level": "MODERATE",
+  "attack_vector": "LOCAL",
+  "attack_complexity": "LOW",
+  "code_snippets": {
+    "VulnerableApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnerableApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnerableApplication.class, args);\n    }\n}",
+    "VulnerablePack200Controller.java": "package com.vuln;\n\nimport org.apache.commons.compress.compressors.pack200.Pack200CompressorInputStream;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport java.io.ByteArrayInputStream;\nimport java.io.ByteArrayOutputStream;\nimport java.io.IOException;\nimport java.util.HashMap;\nimport java.util.Map;\n\n/**\n * CVE-2024-26308: Pack200 File Unpacking OOM\n * \n * This controller accepts Pack200 file uploads and unpacks them using Apache Commons Compress 1.25.0.\n * Vulnerable to OutOfMemoryError when processing malformed Pack200 files that claim to unpack to\n * extremely large sizes, causing uncontrolled memory allocation.\n * \n * Pack200 is a compression format for JAR files used in Java applications.\n */\n@RestController\n@RequestMapping(\"/api\")\npublic class VulnerablePack200Controller {\n    \n    private static final Logger logger = LoggerFactory.getLogger(VulnerablePack200Controller.class);\n    private static final long MAX_OUTPUT_SIZE = 100 * 1024 * 1024; // 100MB limit\n    \n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, Object>> health() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"application\", \"Commons Compress Pack200 OOM Demo\");\n        response.put(\"vulnerability\", \"CVE-2024-26308\");\n        response.put(\"package\", \"org.apache.commons:commons-compress:1.25.0\");\n        response.put(\"endpoints\", Map.of(\n            \"health\", \"/api/\",\n            \"unpack_pack200\", \"/api/unpack-pack200 (POST with file upload)\",\n            \"vulnerable\", \"/api/vulnerable (GET test endpoint)\"\n        ));\n        return ResponseEntity.ok(response);\n    }\n    \n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerable() {\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"message\", \"Pack200 unpacking endpoint ready\");\n        response.put(\"vulnerability\", \"CVE-2024-26308\");\n        response.put(\"method\", \"Upload a malformed Pack200 file to /api/unpack-pack200\");\n        response.put(\"impact\", \"OutOfMemoryError causing application crash\");\n        return ResponseEntity.ok(response);\n    }\n    \n    /**\n     * Vulnerable Pack200 unpacking endpoint.\n     * Accepts Pack200 file uploads and unpacks them.\n     * \n     * VULNERABILITY: No proper validation of claimed uncompressed size before allocation.\n     * Malformed Pack200 files can claim extremely large uncompressed sizes, causing\n     * OutOfMemoryError when Commons Compress attempts to allocate buffers.\n     */\n    @PostMapping(\"/unpack-pack200\")\n    public ResponseEntity<?> unpackPack200(@RequestParam(\"file\") MultipartFile file) {\n        if (file.isEmpty()) {\n            return ResponseEntity.badRequest().body(Map.of(\"error\", \"File is empty\"));\n        }\n        \n        if (!file.getOriginalFilename().endsWith(\".pack\") && \n            !file.getOriginalFilename().endsWith(\".pack.gz\")) {\n            return ResponseEntity.badRequest().body(\n                Map.of(\"error\", \"File must be a .pack or .pack.gz file\")\n            );\n        }\n        \n        logger.info(\"Unpacking Pack200 file: {}\", file.getOriginalFilename());\n        long startTime = System.currentTimeMillis();\n        \n        Runtime runtime = Runtime.getRuntime();\n        long memBefore = runtime.totalMemory() - runtime.freeMemory();\n        \n        try (ByteArrayInputStream bis = new ByteArrayInputStream(file.getBytes());\n             Pack200CompressorInputStream pack200Input = new Pack200CompressorInputStream(bis);\n             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {\n            \n            logger.info(\"Starting Pack200 decompression...\");\n            \n            // VULNERABLE CODE: Reads from Pack200 stream without size limits\n            // If the Pack200 file is malformed and claims huge uncompressed size,\n            // this will attempt to allocate massive amounts of memory\n            byte[] buffer = new byte[8192];\n            int bytesRead;\n            long totalRead = 0;\n            \n            while ((bytesRead = pack200Input.read(buffer)) != -1) {\n                bos.write(buffer, 0, bytesRead);\n                totalRead += bytesRead;\n                \n                // Basic size check to prevent legitimate large files from crashing\n                // But malformed Pack200 can still trigger OOM before reaching here\n                if (totalRead > MAX_OUTPUT_SIZE) {\n                    logger.warn(\"Output size exceeded {}MB, stopping\", MAX_OUTPUT_SIZE / 1024 / 1024);\n                    return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)\n                        .body(Map.of(\n                            \"error\", \"Unpacked size exceeds limit\",\n                            \"limit_mb\", MAX_OUTPUT_SIZE / 1024 / 1024,\n                            \"read_bytes\", totalRead\n                        ));\n                }\n            }\n            \n            long duration = System.currentTimeMillis() - startTime;\n            long memAfter = runtime.totalMemory() - runtime.freeMemory();\n            long memUsed = memAfter - memBefore;\n            \n            logger.info(\"Pack200 decompression completed in {} ms\", duration);\n            logger.info(\"Memory used: {} MB\", memUsed / 1024 / 1024);\n            \n            Map<String, Object> response = new HashMap<>();\n            response.put(\"message\", \"Pack200 file unpacked successfully\");\n            response.put(\"filename\", file.getOriginalFilename());\n            response.put(\"compressed_size\", file.getSize());\n            response.put(\"uncompressed_size\", totalRead);\n            response.put(\"processing_time_ms\", duration);\n            response.put(\"memory_used_mb\", memUsed / 1024 / 1024);\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (OutOfMemoryError e) {\n            long duration = System.currentTimeMillis() - startTime;\n            logger.error(\"OutOfMemoryError during Pack200 decompression: {}\", e.getMessage());\n            \n            // Try to recover\n            System.gc();\n            \n            Map<String, Object> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"OutOfMemoryError\");\n            errorResponse.put(\"message\", \"Malformed Pack200 file caused memory exhaustion\");\n            errorResponse.put(\"processing_time_ms\", duration);\n            errorResponse.put(\"vulnerability\", \"CVE-2024-26308\");\n            \n            return ResponseEntity.status(HttpStatus.INSUFFICIENT_STORAGE).body(errorResponse);\n            \n        } catch (IOException e) {\n            long duration = System.currentTimeMillis() - startTime;\n            logger.error(\"Error unpacking Pack200 file: {}\", e.getMessage(), e);\n            \n            Map<String, Object> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"Failed to unpack Pack200 file\");\n            errorResponse.put(\"message\", e.getMessage());\n            errorResponse.put(\"processing_time_ms\", duration);\n            \n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);\n        } catch (Exception e) {\n            long duration = System.currentTimeMillis() - startTime;\n            logger.error(\"Unexpected error: {}\", e.getMessage(), e);\n            \n            Map<String, Object> errorResponse = new HashMap<>();\n            errorResponse.put(\"error\", \"Unexpected error during Pack200 unpacking\");\n            errorResponse.put(\"message\", e.getMessage());\n            errorResponse.put(\"processing_time_ms\", duration);\n            \n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "vulnerability_exposed": false
+    },
+    {
+      "path": "/api/vulnerable",
+      "method": "GET",
+      "description": "Test endpoint showing vulnerability information",
+      "vulnerability_exposed": false
+    },
+    {
+      "path": "/api/unpack-pack200",
+      "method": "POST",
+      "description": "Vulnerable Pack200 unpacking endpoint (CVE-2024-26308)",
+      "vulnerability_exposed": true,
+      "consumes": "multipart/form-data",
+      "parameters": [
+        {
+          "name": "file",
+          "type": "MultipartFile",
+          "required": true,
+          "description": "Pack200 file to unpack (.pack or .pack.gz)"
+        }
+      ]
+    }
+  ]
+}

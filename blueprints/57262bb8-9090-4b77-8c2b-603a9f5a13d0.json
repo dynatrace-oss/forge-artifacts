@@ -1,0 +1,67 @@
+{
+  "blueprint_id": "57262bb8-9090-4b77-8c2b-603a9f5a13d0",
+  "name": "Netty HttpPostRequestDecoder Out-of-Memory DoS",
+  "description": "Denial of Service vulnerability in Netty's HttpPostRequestDecoder. The decoder can be tricked to accumulate data without limits via two attack vectors: (1) sending chunked POST with unlimited small form fields that accumulate in bodyListHttpData list, (2) cumulating bytes in undecodedChunk buffer by sending incomplete field data. Both vectors cause unbounded memory consumption leading to OOM.",
+  "package_name": "io.netty:netty-codec-http",
+  "package_version": "4.1.100.Final",
+  "cve_ids": ["CVE-2024-29025"],
+  "author": "Manual Testing",
+  "created_at": "2025-11-10T19:00:00",
+  "tags": ["denial-of-service", "oom", "http-decoder", "chunked-transfer", "netty", "set25"],
+  "metadata": {
+    "ghsa_id": "GHSA-5jpm-x58v-624v",
+    "cwe_ids": ["CWE-770"],
+    "vulnerability_type": "Out-of-Memory via HTTP Post Decoder",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "netty-http",
+      "forced_type": "netty-http"
+    },
+    "enhanced_metadata": {
+      "framework_type": "netty-standalone",
+      "requires_spring_boot": false,
+      "servlet_container": "netty"
+    },
+    "osv_data": {
+      "id": "GHSA-5jpm-x58v-624v",
+      "summary": "Netty's HttpPostRequestDecoder can OOM",
+      "details": "HttpPostRequestDecoder can be tricked to accumulate data. Attack vectors: (1) No limits on form field count - chunked POST with many small fields accumulates in bodyListHttpData. (2) undecodedChunk buffer cumulates bytes without limits while waiting to decode fields.",
+      "published": "2024-03-25T19:40:50Z",
+      "modified": "2024-10-22T05:29:03Z",
+      "affected_versions": "0 to 4.1.107.Final",
+      "fixed_versions": "4.1.108.Final"
+    }
+  },
+  "code_snippets": {
+    "NettyServerApplication.java": "package com.vuln;\n\nimport io.netty.bootstrap.ServerBootstrap;\nimport io.netty.channel.*;\nimport io.netty.channel.nio.NioEventLoopGroup;\nimport io.netty.channel.socket.SocketChannel;\nimport io.netty.channel.socket.nio.NioServerSocketChannel;\nimport io.netty.handler.codec.http.*;\nimport io.netty.handler.logging.LogLevel;\nimport io.netty.handler.logging.LoggingHandler;\n\n/**\n * Netty HTTP server demonstrating CVE-2024-29025\n * HttpPostRequestDecoder OOM vulnerability\n */\npublic class NettyServerApplication {\n\n    private static final int PORT = 8080;\n\n    public static void main(String[] args) throws Exception {\n        System.out.println(\"[VULN] Netty HttpPostRequestDecoder DoS Demo\");\n        System.out.println(\"[VULN] CVE-2024-29025: HttpPostRequestDecoder OOM\");\n        System.out.println(\"[VULN] Package: io.netty:netty-codec-http 4.1.100.Final\");\n        System.out.println(\"[VULN] Endpoints:\");\n        System.out.println(\"[VULN]   GET  / - Health check\");\n        System.out.println(\"[VULN]   POST /upload - Multipart form upload (vulnerable)\");\n        System.out.println(\"[VULN] Starting server on port \" + PORT);\n\n        EventLoopGroup bossGroup = new NioEventLoopGroup(1);\n        EventLoopGroup workerGroup = new NioEventLoopGroup();\n\n        try {\n            ServerBootstrap b = new ServerBootstrap();\n            b.group(bossGroup, workerGroup)\n             .channel(NioServerSocketChannel.class)\n             .handler(new LoggingHandler(LogLevel.INFO))\n             .childHandler(new ChannelInitializer<SocketChannel>() {\n                 @Override\n                 protected void initChannel(SocketChannel ch) {\n                     ChannelPipeline p = ch.pipeline();\n                     p.addLast(new HttpServerCodec());\n                     p.addLast(new HttpObjectAggregator(65536));\n                     p.addLast(new VulnerableHttpHandler());\n                 }\n             });\n\n            Channel ch = b.bind(PORT).sync().channel();\n            System.out.println(\"[VULN] Server started successfully on port \" + PORT);\n            ch.closeFuture().sync();\n        } finally {\n            bossGroup.shutdownGracefully();\n            workerGroup.shutdownGracefully();\n        }\n    }\n}",
+    "VulnerableHttpHandler.java": "package com.vuln;\n\nimport io.netty.buffer.Unpooled;\nimport io.netty.channel.*;\nimport io.netty.handler.codec.http.*;\nimport io.netty.handler.codec.http.multipart.*;\nimport io.netty.util.CharsetUtil;\n\nimport java.util.List;\n\n/**\n * HTTP handler exposing CVE-2024-29025 vulnerability\n * Uses HttpPostRequestDecoder without field limits\n */\n@ChannelHandler.Sharable\npublic class VulnerableHttpHandler extends SimpleChannelInboundHandler<FullHttpRequest> {\n\n    @Override\n    protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest request) {\n        String uri = request.uri();\n        HttpMethod method = request.method();\n\n        System.out.println(\"[VULN] Request: \" + method + \" \" + uri);\n\n        if (uri.equals(\"/\") && method == HttpMethod.GET) {\n            handleHealth(ctx, request);\n        } else if (uri.equals(\"/api/health\") && method == HttpMethod.GET) {\n            handleHealth(ctx, request);\n        } else if (uri.startsWith(\"/upload\") && method == HttpMethod.POST) {\n            handleUpload(ctx, request);\n        } else {\n            sendError(ctx, HttpResponseStatus.NOT_FOUND);\n        }\n    }\n\n    private void handleHealth(ChannelHandlerContext ctx, FullHttpRequest request) {\n        String content = \"{\\\"status\\\":\\\"healthy\\\",\\\"cve\\\":\\\"CVE-2024-29025\\\"}\";\n        sendResponse(ctx, HttpResponseStatus.OK, content);\n    }\n\n    /**\n     * VULNERABLE: Uses HttpPostRequestDecoder without field count limits\n     * CVE-2024-29025 Attack Vectors:\n     * 1. Unlimited fields - chunked POST with many small fields accumulates in bodyListHttpData\n     * 2. Incomplete field data - cumulates in undecodedChunk buffer without limits\n     */\n    private void handleUpload(ChannelHandlerContext ctx, FullHttpRequest request) {\n        HttpPostRequestDecoder decoder = null;\n\n        try {\n            System.out.println(\"[VULN] Processing multipart/form-data upload\");\n            System.out.println(\"[VULN] Content-Type: \" + request.headers().get(HttpHeaderNames.CONTENT_TYPE));\n            System.out.println(\"[VULN] Content-Length: \" + request.headers().get(HttpHeaderNames.CONTENT_LENGTH));\n\n            long startMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();\n\n            // VULNERABLE: HttpPostRequestDecoder with no field count limits\n            // Attack Vector 1: Attacker sends many small fields -> accumulates in bodyListHttpData\n            // Attack Vector 2: Attacker sends incomplete field data -> cumulates in undecodedChunk\n            decoder = new HttpPostRequestDecoder(new DefaultHttpDataFactory(false), request);\n\n            int fieldCount = 0;\n            List<InterfaceHttpData> bodyHttpDatas = decoder.getBodyHttpDatas();\n\n            System.out.println(\"[VULN] Decoding form fields...\");\n\n            for (InterfaceHttpData data : bodyHttpDatas) {\n                fieldCount++;\n                if (fieldCount % 100 == 0) {\n                    System.out.println(\"[VULN] Processed \" + fieldCount + \" fields...\");\n                }\n\n                if (data.getHttpDataType() == InterfaceHttpData.HttpDataType.Attribute) {\n                    Attribute attribute = (Attribute) data;\n                    // Process attribute (accumulates in memory)\n                }\n            }\n\n            long endMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();\n            long memoryUsed = endMemory - startMemory;\n\n            System.out.println(\"[VULN] Processed \" + fieldCount + \" fields\");\n            System.out.println(\"[VULN] Memory used: \" + (memoryUsed / 1024 / 1024) + \" MB\");\n\n            String content = \"{\\\"success\\\":true,\\\"fields\\\":\" + fieldCount + \",\\\"memoryMB\\\":\" + (memoryUsed / 1024 / 1024) + \"}\";\n            sendResponse(ctx, HttpResponseStatus.OK, content);\n\n        } catch (OutOfMemoryError e) {\n            System.err.println(\"[VULN] OutOfMemoryError during form decoding!\");\n            System.err.println(\"[VULN] This demonstrates CVE-2024-29025\");\n            e.printStackTrace();\n\n            String content = \"{\\\"error\\\":\\\"OutOfMemoryError\\\",\\\"cve\\\":\\\"CVE-2024-29025\\\"}\";\n            sendResponse(ctx, HttpResponseStatus.INTERNAL_SERVER_ERROR, content);\n\n        } catch (Exception e) {\n            System.err.println(\"[VULN] Error processing upload: \" + e.getMessage());\n            e.printStackTrace();\n\n            String content = \"{\\\"error\\\":\\\"\" + e.getClass().getSimpleName() + \"\\\"}\";\n            sendResponse(ctx, HttpResponseStatus.INTERNAL_SERVER_ERROR, content);\n\n        } finally {\n            if (decoder != null) {\n                decoder.destroy();\n            }\n        }\n    }\n\n    private void sendResponse(ChannelHandlerContext ctx, HttpResponseStatus status, String content) {\n        FullHttpResponse response = new DefaultFullHttpResponse(\n            HttpVersion.HTTP_1_1,\n            status,\n            Unpooled.copiedBuffer(content, CharsetUtil.UTF_8)\n        );\n\n        response.headers().set(HttpHeaderNames.CONTENT_TYPE, \"application/json\");\n        response.headers().setInt(HttpHeaderNames.CONTENT_LENGTH, response.content().readableBytes());\n\n        ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);\n    }\n\n    private void sendError(ChannelHandlerContext ctx, HttpResponseStatus status) {\n        sendResponse(ctx, status, \"{\\\"error\\\":\\\"\" + status.reasonPhrase() + \"\\\"}\");\n    }\n\n    @Override\n    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {\n        System.err.println(\"[VULN] Exception: \" + cause.getMessage());\n        cause.printStackTrace();\n        ctx.close();\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/upload",
+      "method": "POST",
+      "consumes": ["multipart/form-data", "application/x-www-form-urlencoded"],
+      "produces": ["application/json"],
+      "description": "Vulnerable multipart upload endpoint - CVE-2024-29025"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

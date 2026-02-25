@@ -1,0 +1,114 @@
+{
+  "blueprint_id": "0c734698-b701-438a-9c57-c0e4466bb4db",
+  "name": "Tomcat Embed Core HTTP/2 Header DoS (CVE-2024-34750)",
+  "description": "Improper Handling of Exceptional Conditions leading to Uncontrolled Resource Consumption in Apache Tomcat HTTP/2. When processing an HTTP/2 stream, Tomcat did not handle some cases of excessive HTTP headers correctly, leading to miscounting of active HTTP/2 streams and use of incorrect infinite timeout, allowing connections to remain open indefinitely.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.85",
+  "cve_ids": [
+    "CVE-2024-34750"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "http2",
+    "dos",
+    "resource-exhaustion",
+    "cwe-400",
+    "cwe-755",
+    "protocol-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Denial of Service via Excessive Headers",
+      "cwe_ids": [
+        "CWE-400",
+        "CWE-755"
+      ],
+      "requires_http2": true,
+      "dos_vulnerability": true
+    },
+    "osv_data": {
+      "id": "GHSA-wm9w-rjj3-j356",
+      "summary": "Apache Tomcat - Denial of Service",
+      "details": "Improper Handling of Exceptional Conditions, Uncontrolled Resource Consumption vulnerability in Apache Tomcat. When processing an HTTP/2 stream, Tomcat did not handle some cases of excessive HTTP headers correctly. This led to a miscounting of active HTTP/2 streams which in turn led to the use of an incorrect infinite timeout which allowed connections to remain open which should have been closed. This issue affects Apache Tomcat: from 11.0.0-M1 through 11.0.0-M20, from 10.1.0-M1 through 10.1.24, from 9.0.0-M1 through 9.0.89. The following versions were EOL at the time the CVE was created but are known to be affected: 8.5.0 though 8.5.100. Users are recommended to upgrade to version 11.0.0-M21, 10.1.25 or 9.0.90, which fixes the issue.",
+      "aliases": [
+        "BIT-tomcat-2024-34750",
+        "CVE-2024-34750"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-400",
+          "CWE-755"
+        ],
+        "nvd_published_at": "2024-07-03T20:15:04Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0-M1"
+                },
+                {
+                  "fixed": "9.0.90"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-34750",
+        "https://lists.apache.org/thread/4kqf0bc9gxymjc2x7v3p7dvplnl77y8l",
+        "https://tomcat.apache.org/security-9.html"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http2-server",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.connector.Connector;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.coyote.http2.Http2Protocol;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-http2-dos-vuln-test\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create temporary directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Files.createDirectories(webappDir);\n\n        System.out.println(\"[*] Starting vulnerable Tomcat HTTP/2 server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n        System.out.println(\"[*] Tomcat version: 9.0.85 (Vulnerable to CVE-2024-34750)\");\n        System.out.println(\"[VULN] HTTP/2 excessive headers DoS vulnerability present\");\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create HTTP/2 connector\n        Connector connector = new Connector(\"org.apache.coyote.http11.Http11NioProtocol\");\n        connector.setPort(PORT);\n        \n        // VULNERABILITY: Enable HTTP/2 support\n        // The vulnerability is in HTTP/2 stream handling with excessive headers\n        Http2Protocol http2Protocol = new Http2Protocol();\n        connector.addUpgradeProtocol(http2Protocol);\n        \n        tomcat.setConnector(connector);\n        tomcat.getService().addConnector(connector);\n\n        // Create context\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // Add test servlet that can receive headers\n        Wrapper testServlet = ctx.createWrapper();\n        testServlet.setName(\"test\");\n        testServlet.setServletClass(TestServlet.class.getName());\n        testServlet.setLoadOnStartup(1);\n        ctx.addChild(testServlet);\n        ctx.addServletMappingDecoded(\"/test\", \"test\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully with HTTP/2 support\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/test (accepts excessive headers)\");\n        System.out.println(\"[VULN] Sending excessive HTTP/2 headers will cause DoS via stream miscounting\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "TestServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\nimport java.util.Enumeration;\n\npublic class TestServlet extends HttpServlet {\n    \n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        handleRequest(req, resp);\n    }\n    \n    @Override\n    protected void doPost(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        handleRequest(req, resp);\n    }\n    \n    private void handleRequest(HttpServletRequest req, HttpServletResponse resp)\n            throws IOException {\n        \n        // Count headers (this will trigger the vulnerability when excessive headers are sent)\n        int headerCount = 0;\n        Enumeration<String> headerNames = req.getHeaderNames();\n        while (headerNames.hasMoreElements()) {\n            headerNames.nextElement();\n            headerCount++;\n        }\n        \n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"ok\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\",\");\n        out.println(\"  \\\"header_count\\\": \" + headerCount + \",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-34750\\\",\");\n        out.println(\"  \\\"message\\\": \\\"Endpoint processes headers - excessive headers cause DoS\\\"\");\n        out.println(\"}\");\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core HTTP/2 DoS\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-34750\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-400, CWE-755\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/test",
+      "method": "GET",
+      "description": "Test endpoint that processes HTTP headers"
+    },
+    {
+      "path": "/test",
+      "method": "POST",
+      "description": "Test endpoint that processes HTTP headers"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

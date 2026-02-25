@@ -1,0 +1,109 @@
+[1/2] STEP 1/7: FROM maven:3.9-eclipse-temurin-17 AS build
+[1/2] STEP 2/7: WORKDIR /app
+--> Using cache 328b1008458a05bb046fbedcacb3ef9fa041edebdb8586c64ea08eb0f67def15
+--> 328b1008458a
+[1/2] STEP 3/7: COPY pom.xml .
+--> Using cache fc336254bbf9a2be77732e5d8102cb804020cac1b06fba4b37894674572426e2
+--> fc336254bbf9
+[1/2] STEP 4/7: RUN mvn dependency:go-offline -B || true
+--> Using cache 82b29591de4401408309787a94948d4744bd6359c03b1a835b2665bed5e4a792
+--> 82b29591de44
+[1/2] STEP 5/7: COPY src ./src
+--> 12b12fdcd67b
+[1/2] STEP 6/7: RUN mkdir -p /app/src/main/resources
+--> 1ff5752a2f01
+[1/2] STEP 7/7: RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 1000000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Spring Boot repackage likely failed!" &&         exit 1;     fi &&     echo "✅ JAR verification passed - fat JAR created successfully"
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------< org.cve-emulator:spring-boot-endpoint-security-demo >---------
+[INFO] Building Vulnerability Demo - Spring Boot EndpointRequest (CVE-2025-22235) 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+Downloading from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy/1.14.19/byte-buddy-1.14.19.pom
+Progress (1): 973 BProgress (1): 3.7 kBProgress (1): 5.8 kBProgress (1): 13 kB Progress (1): 16 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy/1.14.19/byte-buddy-1.14.19.pom (16 kB at 99 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-parent/1.14.19/byte-buddy-parent-1.14.19.pom
+Progress (1): 852 BProgress (1): 2.1 kBProgress (1): 3.0 kBProgress (1): 5.3 kBProgress (1): 7.4 kBProgress (1): 8.8 kBProgress (1): 12 kB Progress (1): 14 kBProgress (1): 17 kBProgress (1): 22 kBProgress (1): 25 kBProgress (1): 30 kBProgress (1): 46 kBProgress (1): 50 kBProgress (1): 54 kBProgress (1): 58 kBProgress (1): 62 kB                   Downloaded from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-parent/1.14.19/byte-buddy-parent-1.14.19.pom (62 kB at 1.5 MB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.pom
+Progress (1): 1.2 kBProgress (1): 3.6 kBProgress (1): 5.2 kBProgress (1): 8.5 kBProgress (1): 10 kB                    Downloaded from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.pom (10 kB at 317 kB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy/1.14.19/byte-buddy-1.14.19.jar
+Progress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.1/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.2/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.3/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.4/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.5/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.6/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.7/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.8/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 0.9/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.0/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.1/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.2/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.3/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.4/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.5/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.6/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.7/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.8/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 1.9/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.0/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.1/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.2/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.3/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.4/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.5/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.6/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.7/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.8/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 2.9/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.0/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.1/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.2/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.3/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.4/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.5/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.6/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.7/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.8/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 3.9/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.0/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.1/4.2 MBProgress (1): 4.2/4.2 MBProgress (1): 4.2/4.2 MBProgress (1): 4.2/4.2 MBProgress (1): 4.2/4.2 MBProgress (1): 4.2/4.2 MBProgress (1): 4.2 MB                        Downloaded from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy/1.14.19/byte-buddy-1.14.19.jar (4.2 MB at 14 MB/s)
+Downloading from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.jar
+Progress (1): 7.7/263 kBProgress (1): 16/263 kB Progress (1): 25/263 kBProgress (1): 41/263 kBProgress (1): 57/263 kBProgress (1): 74/263 kBProgress (1): 90/263 kBProgress (1): 106/263 kBProgress (1): 123/263 kBProgress (1): 139/263 kBProgress (1): 156/263 kBProgress (1): 172/263 kBProgress (1): 188/263 kBProgress (1): 205/263 kBProgress (1): 221/263 kBProgress (1): 238/263 kBProgress (1): 254/263 kBProgress (1): 263 kB                        Downloaded from central: https://repo.maven.apache.org/maven2/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.jar (263 kB at 5.0 MB/s)
+[INFO] 
+[INFO] --- clean:3.3.2:clean (default-clean) @ spring-boot-endpoint-security-demo ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ spring-boot-endpoint-security-demo ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.13.0:compile (default-compile) @ spring-boot-endpoint-security-demo ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 3 source files with javac [debug parameters release 17] to target/classes
+[WARNING] /app/src/main/java/com/vuln/SecurityConfig.java:[31,13] httpBasic() in org.springframework.security.config.annotation.web.builders.HttpSecurity has been deprecated and marked for removal
+[WARNING] /app/src/main/java/com/vuln/SecurityConfig.java:[32,13] and() in org.springframework.security.config.annotation.SecurityConfigurerAdapter has been deprecated and marked for removal
+[WARNING] /app/src/main/java/com/vuln/SecurityConfig.java:[33,13] csrf() in org.springframework.security.config.annotation.web.builders.HttpSecurity has been deprecated and marked for removal
+[INFO] /app/src/main/java/com/vuln/SecurityConfig.java: /app/src/main/java/com/vuln/SecurityConfig.java uses or overrides a deprecated API.
+[INFO] /app/src/main/java/com/vuln/SecurityConfig.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ spring-boot-endpoint-security-demo ---
+[INFO] skip non existing resourceDirectory /app/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ spring-boot-endpoint-security-demo ---
+[INFO] No sources to compile
+[INFO] 
+[INFO] --- surefire:3.2.5:test (default-test) @ spring-boot-endpoint-security-demo ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ spring-boot-endpoint-security-demo ---
+[INFO] Building jar: /app/target/spring-boot-endpoint-security-1.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- spring-boot:3.3.10:repackage (repackage) @ spring-boot-endpoint-security-demo ---
+[INFO] Layout: JAR
+[INFO] Replacing main artifact /app/target/spring-boot-endpoint-security-1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to /app/target/spring-boot-endpoint-security-1.0-SNAPSHOT.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  1.633 s
+[INFO] Finished at: 2025-11-10T15:49:26Z
+[INFO] ------------------------------------------------------------------------
+=== Build Verification ===
+JAR files created:
+-rw-r--r-- 1 root root 25M Nov 10 15:49 /app/target/spring-boot-endpoint-security-1.0-SNAPSHOT.jar
+JAR size: 26111632 bytes
+✅ JAR verification passed - fat JAR created successfully
+--> 11e4977a76d8
+[2/2] STEP 1/13: FROM eclipse-temurin:17-jre
+[2/2] STEP 2/13: WORKDIR /app
+--> Using cache 82d0650944b52d7415584030fba12a740e2484dd39655aa2cddf940987581695
+--> 82d0650944b5
+[2/2] STEP 3/13: RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+--> Using cache 4a620186cf0a8ac7265ce09bca166fd6e4fff5c6365bc234573b48a24e65c421
+--> 4a620186cf0a
+[2/2] STEP 4/13: RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp &&     mkdir -p /app/resources &&     chown -R vulnapp:vulnapp /app
+--> Using cache bcce76de3f159b1f713c2aac5462c7e241c6ef926825e3bb64e1600470efe7af
+--> bcce76de3f15
+[2/2] STEP 5/13: COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+--> 651dd1c001de
+[2/2] STEP 6/13: RUN mkdir -p /app/resources && chown -R vulnapp:vulnapp /app/resources
+--> b1e0330ea1d0
+[2/2] STEP 7/13: ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+--> b11061f4c9a1
+[2/2] STEP 8/13: ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+--> ad376c9dec57
+[2/2] STEP 9/13: USER vulnapp
+--> 7b7339e4f3a1
+[2/2] STEP 10/13: RUN echo '#!/bin/sh\necho "=== FORGE Vulnerability Research Framework ==="\necho "CVE ID: CVE-2025-22235"\necho "Package: org.springframework.boot:spring-boot 3.3.10"\necho "Application Type: Spring Boot Web Application"\necho "HTTP Endpoints: Accessible on port 8080"\necho "WARNING: This container demonstrates vulnerabilities!"\necho "========================================="\necho\necho "📦 Starting Spring Boot web application on port 8080..."\necho\nexec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh &&     chmod +x /app/entrypoint.sh
+--> d6d249a6d207
+[2/2] STEP 11/13: HEALTHCHECK --interval=30s --timeout=3s --start-period=30s     CMD (wget -q -O /dev/null http://localhost:8080/actuator/health ||          wget -q -O /dev/null http://localhost:8080/ ||          wget -q -O /dev/null http://localhost:8080/api/) && echo "OK" || exit 1
+time="2025-11-10T16:49:30+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 67ad77894b15
+[2/2] STEP 12/13: EXPOSE 8080
+time="2025-11-10T16:49:30+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 86b99af64b0b
+[2/2] STEP 13/13: ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]
+[2/2] COMMIT vulnapp-spring-boot-endpoint-vuln:latest
+time="2025-11-10T16:49:30+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> c70504ab2855
+Successfully tagged localhost/vulnapp-spring-boot-endpoint-vuln:latest
+c70504ab285505a5532bc188b5340ce55ca16059e748e103d596648ade231fba

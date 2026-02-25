@@ -1,0 +1,22 @@
+# CVE-2013-5823 - Apache Santuario xmlsec Infinite Loop DoS
+# Build stage
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mkdir -p /app/src/main/resources && \
+    mvn clean package -DskipTests -q && \
+    JAR_SIZE=$(stat -c%s /app/target/xmlsec-vuln-app.jar 2>/dev/null || stat -f%z /app/target/xmlsec-vuln-app.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then echo "ERROR: JAR too small" && exit 1; fi
+
+# Run stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+COPY --from=build /app/target/xmlsec-vuln-app.jar /app/app.jar
+EXPOSE 8080
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8080/api/health || exit 1
+# Need large heap for the infinite loop test (buffer grows to ~512MB before overflow)
+CMD ["java", "-Xmx1g", "-jar", "/app/app.jar"]

@@ -1,0 +1,142 @@
+{
+  "blueprint_id": "7025e559-e281-4cb0-b58f-fc0005658049",
+  "name": "Tomcat HTTP/2 Thread Exhaustion DoS (CVE-2019-0199)",
+  "description": "The HTTP/2 implementation in Apache Tomcat 9.0.0.M1 to 9.0.14 accepted streams with excessive numbers of SETTINGS frames and permitted clients to keep streams open without reading/writing request/response data. By keeping streams open for requests that utilized the Servlet API's blocking I/O, clients caused server-side threads to block, leading to thread exhaustion DoS.",
+  "package_name": "org.apache.tomcat:tomcat-coyote",
+  "package_version": "9.0.14",
+  "cve_ids": ["CVE-2019-0199"],
+  "author": "FORGE",
+  "created_at": "2026-02-09T00:00:00",
+  "updated_at": "2026-02-09T00:00:00",
+  "tags": ["tomcat", "http2", "dos", "thread-exhaustion", "cwe-400", "protocol-level"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Denial of Service via Thread Exhaustion",
+      "cwe_ids": ["CWE-400"],
+      "requires_http2": true,
+      "dos_vulnerability": true
+    },
+    "osv_data": {
+      "id": "CVE-2019-0199",
+      "ghsa_id": "GHSA-qcxh-w3j9-58qr",
+      "summary": "Apache Tomcat Denial of Service via HTTP/2",
+      "details": "The HTTP/2 implementation in Apache Tomcat 9.0.0.M1 to 9.0.14 and 8.5.0 to 8.5.37 accepted streams with excessive numbers of SETTINGS frames and also permitted clients to keep streams open without reading/writing request/response data. By keeping streams open for requests that utilised the Servlet API's blocking I/O, clients were able to cause server-side threads to block eventually leading to thread exhaustion and a DoS.",
+      "aliases": ["GHSA-qcxh-w3j9-58qr"],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": ["CWE-400"],
+        "nvd_published_at": "2019-04-10T15:29:00Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat:tomcat-coyote",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "9.0.0.M1"},
+                {"fixed": "9.0.16"}
+              ]
+            }
+          ]
+        },
+        {
+          "package": {
+            "name": "org.apache.tomcat:tomcat-coyote",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "8.5.0"},
+                {"fixed": "8.5.38"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.coyote.http2.Http2UpgradeHandler",
+        "function": "upgradeDispatch",
+        "description": "Processes HTTP/2 frames including excessive SETTINGS frames without rate limiting",
+        "evidence": "100 SETTINGS frames accepted, 149 bytes of ACKs received"
+      },
+      {
+        "class": "org.apache.coyote.http2.Stream$StreamInputBuffer",
+        "function": "doRead",
+        "description": "Blocks waiting for stream data when client keeps stream open without sending body",
+        "evidence": "50 streams opened without DATA frames, blocking I/O read causes thread to block"
+      },
+      {
+        "class": "org.apache.coyote.http2.StreamProcessor",
+        "function": "process",
+        "description": "Processes stream requests, allocates thread from pool for blocking I/O",
+        "evidence": "156 blocked HTTP threads after attack (from ~4 baseline)"
+      },
+      {
+        "class": "org.apache.coyote.http2.Stream",
+        "function": "reserveWindowSize",
+        "description": "Manages flow control window, blocks when window exhausted",
+        "evidence": "20 streams opened without WINDOW_UPDATE frames"
+      },
+      {
+        "class": "org.apache.coyote.http2.Http2UpgradeHandler",
+        "function": "close",
+        "description": "Connection close handling for HTTP/2 upgrade",
+        "evidence": "Connections remain open after h2c upgrade"
+      },
+      {
+        "class": "org.apache.catalina.connector.OutputBuffer",
+        "function": "realWriteBytes",
+        "description": "Writes response bytes using blocking I/O on HTTP/2 stream",
+        "evidence": "Server threads block on write when client doesn't read response"
+      },
+      {
+        "class": "org.apache.coyote.http2.Http2UpgradeHandler",
+        "function": "reserveWindowSize",
+        "description": "Connection-level flow control window reservation",
+        "evidence": "No WINDOW_UPDATE sent for stream 0, server write operations block"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableTomcatH2Application.java": "See containers/vulnapp-tomcat-coyote-7025e559/",
+    "BlockingIOServlet.java": "See containers/vulnapp-tomcat-coyote-7025e559/",
+    "HealthServlet.java": "See containers/vulnapp-tomcat-coyote-7025e559/",
+    "ThreadInfoServlet.java": "See containers/vulnapp-tomcat-coyote-7025e559/"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/upload",
+      "method": "POST",
+      "description": "Blocking I/O upload endpoint (thread blocks waiting for body)"
+    },
+    {
+      "path": "/api/threads",
+      "method": "GET",
+      "description": "Thread monitoring endpoint showing blocked/waiting threads"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

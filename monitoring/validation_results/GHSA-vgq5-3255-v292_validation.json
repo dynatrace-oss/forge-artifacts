@@ -1,0 +1,25 @@
+{
+  "vulnerability_id": "GHSA-vgq5-3255-v292",
+  "cve_id": "CVE-2025-27817",
+  "package": "org.apache.kafka:kafka-clients",
+  "version": "3.5.2",
+  "blueprint_id": "2afe2178-199c-44f3-aea8-3a98c4e09bd5",
+  "container_id": "dd9808bb1eca",
+  "container_name": "vulnapp-kafka-oauth-ssrf",
+  "container_port": 8261,
+  "validation_status": "PARTIALLY_VALIDATABLE",
+  "exploit_successful": false,
+  "exploit_script": "/Users/farooq.shaikh/dev_research/forge/data/exploit_scripts/CVE-2025-27817_exploit.py",
+  "exploit_output": "File access confirmed via file:// URL in OAuth configuration, but file contents not directly leaked in error messages due to JWT parsing requirements",
+  "vulnerability_confirmed": true,
+  "exploitation_method": "SASL/OAUTHBEARER configuration with file:// URL - Kafka accesses the URL but expects JWT format",
+  "partial_validation_reason": "File read vulnerability confirmed (Kafka processes file:// URLs in OAuth config), but full exploitation requires JWT-formatted files or SSRF testing with external HTTP server. OAuth handler attempts to parse file contents as JWT tokens, which fails for non-JWT files without leaking raw contents in error messages.",
+  "evidence": [
+    "Container logs show file:// URL was accepted: sasl.oauthbearer.token.endpoint.url = file:///app/oauth-config/oauth.properties",
+    "OAuth login errors indicate file was read and parsing attempted",
+    "Error: 'No principal name in JWT claim: sub' confirms file contents were processed"
+  ],
+  "target_file": "/app/oauth-config/oauth.properties",
+  "timestamp": "2025-11-10T14:28:00Z",
+  "notes": "CVE-2025-27817 vulnerability confirmed present in kafka-clients 3.5.2. The application accepts user-controlled OAuth endpoint URLs including file:// schemes. Kafka successfully reads files from file:// URLs as evidenced by OAuth parsing errors. However, direct file content leakage requires either: (1) target file in valid JWT format, (2) HTTP SSRF demonstration with external server, or (3) specific error conditions that expose raw file data. The vulnerability allows filesystem access and SSRF, which is the core security issue described in the CVE."
+}

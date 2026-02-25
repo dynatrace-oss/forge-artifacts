@@ -1,0 +1,120 @@
+{
+  "blueprint_id": "b0131d8a-93a7-4bcc-a61e-649e242b4ce3",
+  "name": "Tomcat Embed Core TOCTOU Race Condition (CVE-2024-56337)",
+  "description": "Time-of-check Time-of-use (TOCTOU) race condition vulnerability in Apache Tomcat's default servlet on case-insensitive file systems. Incomplete mitigation for CVE-2024-50379. Exploitable when default servlet write is enabled and sun.io.useCanonCaches is not properly configured.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.80",
+  "cve_ids": [
+    "CVE-2024-56337"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T00:00:00",
+  "updated_at": "2025-11-07T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "race-condition",
+    "toctou",
+    "file-system",
+    "servlet",
+    "cwe-367",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "servlet-container",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Time-of-check Time-of-use Race Condition",
+      "cwe_ids": [
+        "CWE-367"
+      ],
+      "related_cves": [
+        "CVE-2024-50379"
+      ],
+      "requires_case_insensitive_fs": true,
+      "requires_write_enabled": true,
+      "java_version_specific": true
+    },
+    "osv_data": {
+      "id": "GHSA-27hp-xhwr-wr2m",
+      "summary": "Apache Tomcat Time-of-check Time-of-use (TOCTOU) Race Condition vulnerability",
+      "details": "Time-of-check Time-of-use (TOCTOU) Race Condition vulnerability in Apache Tomcat. This issue affects Apache Tomcat: from 11.0.0-M1 through 11.0.1, from 10.1.0-M1 through 10.1.33, from 9.0.0.M1 through 9.0.97. The mitigation for CVE-2024-50379 was incomplete. Users running Tomcat on a case insensitive file system with the default servlet write enabled (readonly initialization parameter set to the non-default value of false) may need additional configuration to fully mitigate CVE-2024-50379 depending on which version of Java they are using with Tomcat: running on Java 8 or Java 11: the system property sun.io.useCanonCaches must be explicitly set to false (it defaults to true); running on Java 17: the system property sun.io.useCanonCaches, if set, must be set to false (it defaults to false); running on Java 21 onwards: no further configuration is required (the system property and the problematic cache have been removed).",
+      "aliases": [
+        "BIT-tomcat-2024-56337",
+        "CVE-2024-56337"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-367"
+        ],
+        "nvd_published_at": "2024-12-20T16:15:24Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0.M1"
+                },
+                {
+                  "fixed": "9.0.98"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-56337",
+        "https://tomcat.apache.org/security-9.html#Fixed_in_Apache_Tomcat_9.0.98",
+        "https://www.cve.org/CVERecord?id=CVE-2024-50379"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "servlet-container",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.catalina.servlets.DefaultServlet;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-vuln-test\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create temporary directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Files.createDirectories(webappDir);\n\n        // Create a test file to demonstrate write capability\n        Path testFile = webappDir.resolve(\"test.txt\");\n        Files.writeString(testFile, \"Original content\\n\");\n\n        System.out.println(\"[*] Starting vulnerable Tomcat server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n        System.out.println(\"[*] OS: \" + System.getProperty(\"os.name\"));\n        \n        // VULNERABILITY: Enable sun.io.useCanonCaches for Java 8/11\n        // This is the problematic setting that enables the TOCTOU race condition\n        String javaVersion = System.getProperty(\"java.version\");\n        if (javaVersion.startsWith(\"1.8\") || javaVersion.startsWith(\"11\")) {\n            System.setProperty(\"sun.io.useCanonCaches\", \"true\");\n            System.out.println(\"[VULN] sun.io.useCanonCaches=true (VULNERABLE on Java \" + javaVersion + \")\");\n        } else if (javaVersion.startsWith(\"17\")) {\n            System.out.println(\"[INFO] Java 17 detected - sun.io.useCanonCaches defaults to false\");\n            // Explicitly set to true to create vulnerability for testing\n            System.setProperty(\"sun.io.useCanonCaches\", \"true\");\n            System.out.println(\"[VULN] Forcing sun.io.useCanonCaches=true for testing\");\n        }\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create context for default servlet\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // VULNERABILITY: Configure DefaultServlet with write enabled (readonly=false)\n        // This is the critical non-default configuration that enables the vulnerability\n        Wrapper defaultServlet = ctx.createWrapper();\n        defaultServlet.setName(\"default\");\n        defaultServlet.setServletClass(DefaultServlet.class.getName());\n        defaultServlet.addInitParameter(\"readonly\", \"false\");  // VULNERABLE: write enabled\n        defaultServlet.addInitParameter(\"listings\", \"true\");\n        defaultServlet.addInitParameter(\"debug\", \"1\");\n        defaultServlet.setLoadOnStartup(1);\n        ctx.addChild(defaultServlet);\n        ctx.addServletMappingDecoded(\"/\", \"default\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.getConnector();\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/test.txt (PUT/DELETE allowed)\");\n        System.out.println(\"[VULN] Default servlet write operations enabled - TOCTOU race condition possible\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-56337\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-367\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\",\");\n        out.println(\"  \\\"os\\\": \\\"\" + System.getProperty(\"os.name\") + \"\\\",\");\n        out.println(\"  \\\"sun_io_useCanonCaches\\\": \\\"\" + System.getProperty(\"sun.io.useCanonCaches\", \"not set\") + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Default servlet - directory listing"
+    },
+    {
+      "path": "/{filename}",
+      "method": "PUT",
+      "description": "Default servlet - file upload (write enabled)"
+    },
+    {
+      "path": "/{filename}",
+      "method": "DELETE",
+      "description": "Default servlet - file deletion (write enabled)"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.2,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

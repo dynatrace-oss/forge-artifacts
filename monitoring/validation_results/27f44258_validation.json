@@ -1,0 +1,76 @@
+{
+  "validation_id": "val-27f44258-2025-24813",
+  "blueprint_id": "27f44258-a4ac-4ce3-a0a3-e01e2fa11d96",
+  "cve_id": "CVE-2025-24813",
+  "ghsa_id": "GHSA-83qj-6fr2-vhqg",
+  "container_name": "vulnapp-tomcat-cve-2025-24813",
+  "container_port": 8273,
+  "exploit_script": "CVE-2025-24813_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.92,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "Partial PUT path equivalence successfully exploited",
+    "Path separator / replaced with . in temp filename creates equivalence",
+    "Successfully read sensitive files: config.properties (secret123, sk-12345)",
+    "Successfully read public.txt via path traversal",
+    "Successfully wrote arbitrary file injected.txt outside upload directory",
+    "Write operations enabled (readonly=false)",
+    "Partial PUT enabled (allowPartialPut=true)",
+    "File-based session persistence configured for RCE pathway",
+    "Commons Collections 3.2.1 deserialization gadget available",
+    "3 file operations successfully exploited",
+    "Information disclosure achieved",
+    "File content injection achieved"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "Status: EXPLOITATION SUCCESSFUL\nExploited 3 file operation(s)\n\nExploited Operations:\n  1. Operation: READ - Target: ../config.properties - database.password=secret123, api.key=sk-12345\n  2. Operation: READ - Target: ../public.txt\n  3. Operation: WRITE - Target: ../injected.txt - INJECTED_CONTENT: This file was modified via CVE-2025-24813\n\nVulnerability Details:\n  - Path equivalence with internal dots exploited\n  - Partial PUT creates temp files with . replacing /\n  - Allows reading/writing files outside upload directory\n  - Sensitive information disclosed\n  - Arbitrary file content injection achieved\n\nRCE Pathway:\n  - Requires file-based session persistence enabled\n  - Requires deserialization-vulnerable library (Commons Collections)\n  - Inject malicious serialized payload into SESSIONS.ser\n  - Trigger deserialization on session load\n  - Execute arbitrary code\n\nCVE-2025-24813 successfully exploited!",
+  "container_logs_snippet": "[*] Starting vulnerable Tomcat server on port 8080\n[*] Upload directory: /tmp/tomcat-partial-put/webapp/uploads\n[*] Sessions directory: /tmp/tomcat-partial-put/webapp/sessions\nNov 10, 2025 7:33:00 PM org.apache.catalina.core.StandardEngine startInternal\nINFO: Starting Servlet engine: [Apache Tomcat/9.0.98]\n[*] Tomcat started successfully\n[VULN] Default servlet write operations enabled - readonly=false\n[VULN] Partial PUT enabled - allowPartialPut=true\n[VULN] File-based session persistence enabled\n[VULN] Path equivalence with internal dots allows arbitrary file write\n[VULN] Temporary file based on user filename with path separator replaced by dot\nNov 10, 2025 7:38:01 PM DefaultServlet.serveResource: Serving resource '/config.properties'\nNov 10, 2025 7:38:02 PM DefaultServlet.serveResource: Serving resource '/injected.txt'",
+  "test_duration_seconds": 22.3,
+  "timestamp": "2025-11-10T19:38:00",
+  "validation_method": "manual",
+  "notes": "CVE-2025-24813 successfully exploited. Path equivalence vulnerability in Tomcat's partial PUT handling allows reading sensitive files and writing arbitrary content outside the upload directory. The vulnerability stems from Tomcat creating temp files by replacing path separators with dots, creating internal dot path equivalence. Successfully extracted database passwords and API keys. File injection confirmed. RCE pathway exists when combined with file-based session persistence and deserialization gadgets (Commons Collections present). This is a critical 2025 vulnerability affecting Tomcat 9.0.0-9.0.98.",
+  "vulnerability_details": {
+    "cve_id": "CVE-2025-24813",
+    "ghsa_id": "GHSA-83qj-6fr2-vhqg",
+    "cwe": "CWE-44, CWE-502",
+    "severity": "CRITICAL",
+    "cvss_score": 9.2,
+    "package": "org.apache.tomcat.embed:tomcat-embed-core",
+    "package_version": "9.0.98",
+    "vulnerability_type": "Path Equivalence with Internal Dots + Deserialization RCE",
+    "classification": "APPLICATION_LEVEL",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "description": "Path equivalence vulnerability in Tomcat's partial PUT handling. Temp file created using user filename with / replaced by . allows arbitrary file read/write via path traversal. Can lead to RCE with session persistence and deserialization",
+    "exploitation_requirements": [
+      "Default servlet write enabled (readonly=false)",
+      "Partial PUT enabled (allowPartialPut=true)",
+      "Network access to Tomcat server",
+      "For RCE: file-based session persistence + deserialization gadget"
+    ]
+  },
+  "test_metadata": {
+    "test_set": "SET 26",
+    "test_date": "2025-11-10",
+    "tomcat_version": "9.0.98",
+    "java_version": "11.0.28",
+    "port": 8273,
+    "files_accessed": [
+      "../config.properties",
+      "../public.txt",
+      "../injected.txt",
+      "../test_write.txt"
+    ],
+    "operations_tested": {
+      "information_disclosure": "SUCCESS",
+      "file_injection": "SUCCESS",
+      "rce_prerequisites": "PRESENT"
+    },
+    "extracted_credentials": [
+      "database.password=secret123",
+      "api.key=sk-12345"
+    ],
+    "deserialization_gadget": "commons-collections:3.2.1"
+  }
+}

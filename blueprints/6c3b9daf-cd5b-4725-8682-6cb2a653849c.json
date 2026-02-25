@@ -1,0 +1,119 @@
+{
+  "blueprint_id": "6c3b9daf-cd5b-4725-8682-6cb2a653849c",
+  "name": "Tomcat Embed Core JSP Compilation TOCTOU RCE (CVE-2024-50379)",
+  "description": "Time-of-check Time-of-use (TOCTOU) race condition vulnerability during JSP compilation in Apache Tomcat permits RCE on case-insensitive file systems when the default servlet is enabled for write. The vulnerability occurs during JSP compilation where Tomcat checks file existence, then writes compiled JSP files, creating a race window for malicious file substitution.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.80",
+  "cve_ids": [
+    "CVE-2024-50379"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T00:00:00",
+  "updated_at": "2025-11-07T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "race-condition",
+    "toctou",
+    "jsp-compilation",
+    "rce",
+    "cwe-367",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "servlet-container",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Time-of-check Time-of-use Race Condition leading to RCE",
+      "cwe_ids": [
+        "CWE-367"
+      ],
+      "related_cves": [
+        "CVE-2024-56337"
+      ],
+      "requires_case_insensitive_fs": true,
+      "requires_write_enabled": true,
+      "enables_rce": true
+    },
+    "osv_data": {
+      "id": "GHSA-5j33-cvvr-w245",
+      "summary": "Time-of-check Time-of-use (TOCTOU) Race Condition vulnerability during JSP compilation in Apache Tomcat permits an RCE on case insensitive file systems when the default servlet is enabled for write",
+      "details": "This vulnerability affects JSP compilation processes and requires a non-standard configuration where the default servlet has write permissions enabled. The flaw exists on case-insensitive file systems during JSP compilation, allowing an attacker to substitute malicious JSP files during the compilation race window.",
+      "aliases": [
+        "CVE-2024-50379"
+      ],
+      "database_specific": {
+        "severity": "CRITICAL",
+        "cvss_v3": 9.8,
+        "cvss_v4": 7.2,
+        "cwe_ids": [
+          "CWE-367"
+        ]
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0.M1"
+                },
+                {
+                  "fixed": "9.0.98"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-50379",
+        "https://tomcat.apache.org/security-9.html#Fixed_in_Apache_Tomcat_9.0.98"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "servlet-container",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableJspTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.catalina.servlets.DefaultServlet;\nimport org.apache.jasper.servlet.JspServlet;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableJspTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-jsp-vuln\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Files.createDirectories(webappDir);\n\n        // Create a vulnerable JSP file\n        Path jspFile = webappDir.resolve(\"test.jsp\");\n        Files.writeString(jspFile, \n            \"<%@ page contentType=\\\"text/html\\\" %>\\n\" +\n            \"<html><body>\\n\" +\n            \"<h1>Vulnerable JSP Test</h1>\\n\" +\n            \"<p>Server Time: <%= new java.util.Date() %></p>\\n\" +\n            \"<p>Request URI: <%= request.getRequestURI() %></p>\\n\" +\n            \"</body></html>\\n\");\n\n        System.out.println(\"[*] Starting vulnerable Tomcat server with JSP support on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n        System.out.println(\"[*] OS: \" + System.getProperty(\"os.name\"));\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create context\n        Context ctx = tomcat.addWebapp(\"\", webappDir.toString());\n\n        // VULNERABILITY: Configure DefaultServlet with write enabled\n        Wrapper defaultServlet = ctx.createWrapper();\n        defaultServlet.setName(\"default\");\n        defaultServlet.setServletClass(DefaultServlet.class.getName());\n        defaultServlet.addInitParameter(\"readonly\", \"false\");  // VULNERABLE: write enabled\n        defaultServlet.addInitParameter(\"listings\", \"true\");\n        defaultServlet.addInitParameter(\"debug\", \"1\");\n        defaultServlet.setLoadOnStartup(1);\n        ctx.addChild(defaultServlet);\n        ctx.addServletMappingDecoded(\"/\", \"default\");\n\n        // Configure JSP servlet (vulnerable to TOCTOU during compilation)\n        Wrapper jspServlet = ctx.createWrapper();\n        jspServlet.setName(\"jsp\");\n        jspServlet.setServletClass(JspServlet.class.getName());\n        jspServlet.addInitParameter(\"fork\", \"false\");\n        jspServlet.addInitParameter(\"development\", \"true\");\n        jspServlet.setLoadOnStartup(3);\n        ctx.addChild(jspServlet);\n        ctx.addServletMappingDecoded(\"*.jsp\", \"jsp\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.getConnector();\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/test.jsp (JSP compilation)\");\n        System.out.println(\"[VULN] JSP compilation with write-enabled servlet - TOCTOU RCE possible\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core JSP\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-50379\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-367\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\",\");\n        out.println(\"  \\\"os\\\": \\\"\" + System.getProperty(\"os.name\") + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Default servlet - directory listing"
+    },
+    {
+      "path": "/{filename}.jsp",
+      "method": "GET",
+      "description": "JSP servlet - executes JSP files (TOCTOU during compilation)"
+    },
+    {
+      "path": "/{filename}",
+      "method": "PUT",
+      "description": "Default servlet - file upload (write enabled)"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 9.8,
+  "severity_level": "CRITICAL",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

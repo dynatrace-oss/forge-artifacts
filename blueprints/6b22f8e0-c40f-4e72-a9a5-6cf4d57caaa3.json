@@ -1,0 +1,61 @@
+{
+  "blueprint_id": "6b22f8e0-c40f-4e72-a9a5-6cf4d57caaa3",
+  "name": "Apache Struts File Upload Path Traversal (S2-066)",
+  "description": "Path traversal vulnerability in Apache Struts 6.0.0-6.3.0.1. An attacker can manipulate file upload params to enable path traversal via uploadFileName parameter and upload malicious files for Remote Code Execution.",
+  "package_name": "org.apache.struts:struts2-core",
+  "package_version": "6.3.0",
+  "cve_ids": ["CVE-2023-50164", "GHSA-2j39-qcjm-428w"],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:25:00",
+  "tags": ["struts", "file-upload", "path-traversal", "rce", "critical", "s2-066"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "struts",
+      "version": "6.3.0"
+    },
+    "enhanced_metadata": {
+      "framework_type": "struts",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "protocol_type": "HTTP"
+    },
+    "osv_data": {
+      "id": "GHSA-2j39-qcjm-428w",
+      "summary": "Apache Struts vulnerable to path traversal",
+      "aliases": ["CVE-2023-50164"],
+      "database_specific": {
+        "cwe_ids": ["CWE-552"],
+        "severity": "CRITICAL"
+      },
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-50164",
+        "https://cwiki.apache.org/confluence/display/WW/S2-066"
+      ]
+    },
+    "struts_action_config": {
+      "action_class": "com.vuln.VulnerableFileUploadAction",
+      "action_name": "vulnerable",
+      "filter_class": "org.apache.struts2.dispatcher.filter.StrutsPrepareAndExecuteFilter"
+    }
+  },
+  "code_snippets": {
+    "VulnerableFileUploadAction.java": "package com.vuln;\n\nimport com.opensymphony.xwork2.ActionSupport;\nimport org.apache.struts2.ServletActionContext;\nimport java.io.File;\nimport java.io.FileInputStream;\nimport java.io.FileOutputStream;\nimport java.io.InputStream;\nimport java.io.OutputStream;\n\npublic class VulnerableFileUploadAction extends ActionSupport {\n    private File upload;\n    private String uploadFileName;\n    private String uploadContentType;\n    \n    private static final String UPLOAD_DIR = \"/uploads\";\n    \n    public String execute() {\n        try {\n            String uploadPath = ServletActionContext.getServletContext().getRealPath(UPLOAD_DIR);\n            File uploadDir = new File(uploadPath);\n            if (!uploadDir.exists()) {\n                uploadDir.mkdirs();\n            }\n            \n            if (upload != null && uploadFileName != null) {\n                // VULNERABLE: uploadFileName not sanitized - S2-066\n                File destFile = new File(uploadDir, uploadFileName);\n                \n                System.out.println(\"[VULN-S2-066] Uploading file: \" + uploadFileName);\n                System.out.println(\"[VULN-S2-066] Destination: \" + destFile.getAbsolutePath());\n                \n                try (InputStream in = new FileInputStream(upload);\n                     OutputStream out = new FileOutputStream(destFile)) {\n                    byte[] buffer = new byte[1024];\n                    int length;\n                    while ((length = in.read(buffer)) > 0) {\n                        out.write(buffer, 0, length);\n                    }\n                }\n                \n                addActionMessage(\"File uploaded: \" + uploadFileName);\n                System.out.println(\"[VULN-S2-066] File saved to: \" + destFile.getAbsolutePath());\n                return SUCCESS;\n            } else {\n                addActionError(\"No file uploaded\");\n                return ERROR;\n            }\n        } catch (Exception e) {\n            e.printStackTrace();\n            addActionError(\"Upload failed: \" + e.getMessage());\n            return ERROR;\n        }\n    }\n    \n    public String health() {\n        addActionMessage(\"OK\");\n        return SUCCESS;\n    }\n    \n    public File getUpload() {\n        return upload;\n    }\n    \n    public void setUpload(File upload) {\n        this.upload = upload;\n    }\n    \n    public String getUploadFileName() {\n        return uploadFileName;\n    }\n    \n    public void setUploadFileName(String uploadFileName) {\n        this.uploadFileName = uploadFileName;\n    }\n    \n    public String getUploadContentType() {\n        return uploadContentType;\n    }\n    \n    public void setUploadContentType(String uploadContentType) {\n        this.uploadContentType = uploadContentType;\n    }\n}\n"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/vulnerable.action",
+      "method": "POST",
+      "consumes": "multipart/form-data",
+      "description": "File upload endpoint vulnerable to S2-066 path traversal via uploadFileName"
+    },
+    {
+      "path": "/health.action",
+      "method": "GET",
+      "description": "Health check endpoint"
+    }
+  ],
+  "cvss_score": 9.8,
+  "severity_level": "CRITICAL",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW",
+  "version": 1
+}

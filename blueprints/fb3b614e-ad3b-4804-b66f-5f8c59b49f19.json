@@ -1,0 +1,76 @@
+{
+  "blueprint_id": "fb3b614e-ad3b-4804-b66f-5f8c59b49f19",
+  "name": "Undertow Learning Push Handler Memory Leak",
+  "description": "Memory leak vulnerability in Undertow's learning-push handler when maxAge is left at default -1 value. The handler accumulates push history data without cleanup, causing unbounded memory growth when processing HTTP requests.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.10.Final",
+  "cve_ids": [
+    "CVE-2024-3653",
+    "GHSA-ch7q-gpff-h9hp"
+  ],
+  "author": "System",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "undertow",
+    "memory-leak",
+    "resource-exhaustion",
+    "learning-push-handler",
+    "CWE-401"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "undertow-standalone",
+      "vulnerability_classification": "APPLICATION_LEVEL"
+    },
+    "osv_data": {
+      "id": "GHSA-ch7q-gpff-h9hp",
+      "summary": "Undertow Missing Release of Memory after Effective Lifetime vulnerability",
+      "details": "A vulnerability was found in Undertow. This issue requires enabling the learning-push handler in the server's config, which is disabled by default, leaving the maxAge config in the handler unconfigured. The default is -1, which makes the handler vulnerable. If someone overwrites that config, the server is not subject to the attack. The attacker needs to be able to reach the server with a normal HTTP request.",
+      "affected_versions": "2.3.0.Alpha1 to 2.3.14.Final, 0 to 2.2.33.Final",
+      "fixed_versions": "2.3.15.Final, 2.2.34.Final"
+    },
+    "enhanced_metadata": {
+      "framework_type": "undertow-standalone",
+      "requires_protocol_server": false,
+      "requires_http2": false,
+      "exploitation_approach": "Send multiple HTTP requests to trigger learning-push handler memory accumulation"
+    }
+  },
+  "code_snippets": {
+    "VulnerableServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.LearningPushHandler;\nimport io.undertow.util.Headers;\n\nimport java.util.concurrent.atomic.AtomicInteger;\n\n/**\n * Vulnerable Undertow server with learning-push handler configured with default maxAge=-1\n * Demonstrates CVE-2024-3653 - Memory leak in LearningPushHandler\n */\npublic class VulnerableServer {\n\n    private static final AtomicInteger requestCounter = new AtomicInteger(0);\n\n    public static void main(String[] args) {\n        int port = Integer.parseInt(System.getenv().getOrDefault(\"PORT\", \"8080\"));\n        \n        System.out.println(\"Starting Undertow server with vulnerable learning-push handler...\");\n        System.out.println(\"CVE-2024-3653: Memory leak via LearningPushHandler with maxAge=-1\");\n        System.out.println(\"Port: \" + port);\n\n        // Create base handler\n        HttpHandler baseHandler = new HttpHandler() {\n            @Override\n            public void handleRequest(HttpServerExchange exchange) throws Exception {\n                int count = requestCounter.incrementAndGet();\n                \n                String path = exchange.getRelativePath();\n                \n                if (path.equals(\"/\") || path.equals(\"/health\")) {\n                    exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                    exchange.getResponseSender().send(\"OK - Request #\" + count);\n                } else if (path.equals(\"/vulnerable\")) {\n                    handleVulnerableEndpoint(exchange, count);\n                } else if (path.equals(\"/api/health\")) {\n                    exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n                    exchange.getResponseSender().send(\"{\\\"status\\\":\\\"healthy\\\",\\\"requests\\\":\" + count + \"}\");\n                } else if (path.equals(\"/stats\")) {\n                    Runtime runtime = Runtime.getRuntime();\n                    long usedMemory = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024;\n                    long maxMemory = runtime.maxMemory() / 1024 / 1024;\n                    \n                    String stats = String.format(\n                        \"Memory Stats:\\nUsed: %d MB\\nMax: %d MB\\nRequests: %d\",\n                        usedMemory, maxMemory, count\n                    );\n                    \n                    exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                    exchange.getResponseSender().send(stats);\n                } else {\n                    exchange.setStatusCode(404);\n                    exchange.getResponseSender().send(\"Not Found\");\n                }\n            }\n        };\n\n        // Wrap with vulnerable LearningPushHandler\n        // maxAge=-1 (default) causes memory leak - no cleanup of push history\n        LearningPushHandler learningPushHandler = new LearningPushHandler(\n            100,  // maxEntries\n            -1,   // maxAge = -1 (VULNERABLE: no expiration, unbounded memory growth)\n            baseHandler\n        );\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(port, \"0.0.0.0\")\n                .setHandler(learningPushHandler)\n                .build();\n\n        server.start();\n        System.out.println(\"Server started on port \" + port);\n        System.out.println(\"Endpoints:\");\n        System.out.println(\"  GET  /              - Health check\");\n        System.out.println(\"  GET  /vulnerable    - Trigger memory leak\");\n        System.out.println(\"  POST /vulnerable    - Trigger memory leak with body\");\n        System.out.println(\"  GET  /stats         - Memory statistics\");\n        System.out.println(\"  GET  /api/health    - JSON health check\");\n    }\n\n    private static void handleVulnerableEndpoint(HttpServerExchange exchange, int count) {\n        // This endpoint triggers the learning-push handler to record push history\n        // With maxAge=-1, this data is never cleaned up, causing memory leak\n        \n        String clientId = exchange.getRequestHeaders().getFirst(\"X-Client-ID\");\n        if (clientId == null) {\n            clientId = exchange.getSourceAddress().toString();\n        }\n        \n        // Simulate response with resources that would be learned for push\n        String response = String.format(\n            \"Request #%d processed for client %s\\n\" +\n            \"This request adds entry to LearningPushHandler history (never cleaned up due to maxAge=-1)\\n\" +\n            \"Repeated requests cause unbounded memory growth.\",\n            count, clientId\n        );\n        \n        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n        exchange.getResponseSender().send(response);\n    }\n}\n",
+    "VulnerableHandler.java": "package com.vuln;\n\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.util.Headers;\n\n/**\n * Simple handler for demonstration purposes\n * The actual vulnerability is in the LearningPushHandler wrapper\n */\npublic class VulnerableHandler implements HttpHandler {\n\n    @Override\n    public void handleRequest(HttpServerExchange exchange) throws Exception {\n        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n        exchange.getResponseSender().send(\"Response with learning-push handler\");\n    }\n}\n"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable endpoint that triggers LearningPushHandler memory accumulation"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Vulnerable endpoint (POST variant)"
+    },
+    {
+      "path": "/stats",
+      "method": "GET",
+      "description": "Memory statistics endpoint to observe memory growth"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "JSON health check endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

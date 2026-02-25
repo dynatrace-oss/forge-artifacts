@@ -1,0 +1,45 @@
+=== FORGE Vulnerability Research Framework ===
+CVE ID: CVE-2025-9784 (GHSA-95h4-w6j8-2rp8)
+Package: io.undertow:undertow-core 2.2.37.Final
+Vulnerability: HTTP/2 MadeYouReset DoS
+Application Type: Undertow HTTP/2 Server
+HTTP/2 Endpoints: Accessible on port 8080
+WARNING: This container demonstrates vulnerabilities!
+=========================================
+
+🔍 Container Startup Diagnostics:
+Java version:
+Picked up JAVA_TOOL_OPTIONS: -Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true
+openjdk version "11.0.28" 2025-07-15
+OpenJDK Runtime Environment Temurin-11.0.28+6 (build 11.0.28+6)
+OpenJDK 64-Bit Server VM Temurin-11.0.28+6 (build 11.0.28+6, mixed mode, sharing)
+
+JAR file info:
+-rw-r--r-- 1 vulnapp vulnapp 3.5M Nov  7 21:29 /app/app.jar
+
+JVM Options: -Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC -XX:MaxGCPauseMillis=200
+
+📦 Starting Undertow HTTP/2 server on port 8080...
+Vulnerability is accessible via HTTP/2 protocol
+
+⚠️  If container exits immediately, check logs above for errors
+
+Picked up JAVA_TOOL_OPTIONS: -Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true
+[*] Starting Undertow HTTP/2 server on 0.0.0.0:8080
+[*] Undertow version: Unknown
+[VULN] CVE-2025-9784: MadeYouReset HTTP/2 stream reset vulnerability
+[VULN] Server-side stream resets do not trigger abuse counters
+Nov 07, 2025 9:29:40 PM io.undertow.Undertow start
+INFO: starting server: Undertow - 2.2.37.Final
+Nov 07, 2025 9:29:40 PM org.xnio.Xnio <clinit>
+INFO: XNIO version 3.8.8.Final
+Nov 07, 2025 9:29:40 PM org.xnio.nio.NioXnio <clinit>
+INFO: XNIO NIO Implementation Version 3.8.8.Final
+Nov 07, 2025 9:29:40 PM org.jboss.threads.Version <clinit>
+INFO: JBoss Threads version 3.1.0.Final
+[*] HTTP/2 server started successfully
+[*] Test endpoints:
+    - http://localhost:8080/ (health)
+    - http://localhost:8080/api/health
+    - http://localhost:8080/vulnerable (stream reset trigger)
+[INFO] Use HTTP/2 client to exploit stream reset vulnerability

@@ -1,0 +1,65 @@
+{
+  "validation_id": "val-40cf4abe-2025-11-07",
+  "blueprint_id": "40cf4abe-20ec-4bb5-94c0-c616c2973e1b",
+  "cve_id": "CVE-2025-9784",
+  "ghsa_id": "GHSA-95h4-w6j8-2rp8",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.2.37.Final",
+  "validation_timestamp": "2025-11-07T21:40:00Z",
+  "validation_result": "SETUP_COMPLETED",
+  "exploitation_confirmed": false,
+  "validation_score": 0.70,
+  "scoring_breakdown": {
+    "exit_code_score": 0.40,
+    "exit_code": 0,
+    "exit_code_weight": 0.40,
+    "indicators_found_score": 0.30,
+    "indicators_found": [
+      "Undertow version 2.2.37.Final confirmed",
+      "HTTP/2 server started successfully",
+      "Vulnerable endpoint accessible",
+      "CVE-2025-9784 confirmed in health check"
+    ],
+    "indicators_weight": 0.30,
+    "container_responsive_score": 0.00,
+    "container_responsive": true,
+    "container_responsive_weight": 0.30,
+    "notes": "Protocol-level vulnerability requires HTTP/2 client for full exploitation"
+  },
+  "test_details": {
+    "container_name": "vulnapp-undertow-http2-40cf4abe",
+    "container_id": "db11d458fc7e",
+    "port": 8224,
+    "exploit_script": "CVE-2025-9784_exploit.py",
+    "exploit_output_summary": "Vulnerability setup confirmed. Server is exploitable with HTTP/2 tools. Full exploitation requires specialized HTTP/2 client (h2spec, curl --http2) to send malformed frames triggering stream resets.",
+    "health_check_passed": true,
+    "endpoints_tested": [
+      "/api/health",
+      "/vulnerable"
+    ],
+    "http2_enabled": false,
+    "http2_upgrade_required": true
+  },
+  "vulnerability_classification": "PROTOCOL_LEVEL",
+  "exploitation_requirements": {
+    "requires_http2_client": true,
+    "requires_specialized_tools": true,
+    "tools_needed": [
+      "h2spec",
+      "curl with --http2",
+      "Custom HTTP/2 client"
+    ],
+    "attack_complexity": "LOW",
+    "setup_complexity": "MEDIUM"
+  },
+  "exploitation_indicators": [
+    "Server running vulnerable Undertow 2.2.37.Final",
+    "HTTP/2 support configurable (ENABLE_HTTP2 option present)",
+    "Vulnerable endpoint accessible",
+    "MadeYouReset attack pattern applicable"
+  ],
+  "notes": "CVE-2025-9784 is a PROTOCOL_LEVEL vulnerability in HTTP/2 implementation. The vulnerable server is properly configured and running. Full exploitation requires HTTP/2 protocol-level tools to send malformed frames that trigger server-side stream resets without incrementing abuse counters. The setup is complete and the vulnerability is demonstrable with appropriate HTTP/2 clients.",
+  "recommendations": "Upgrade to Undertow 2.2.38.Final or later. Implement proper stream reset abuse tracking. Use HTTP/2 connection limits and rate limiting.",
+  "container_logs_path": "data/monitoring/container_logs/vulnapp-undertow-http2-40cf4abe.log",
+  "exploit_script_path": "data/exploit_scripts/CVE-2025-9784_exploit.py"
+}

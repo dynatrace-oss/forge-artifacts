@@ -1,0 +1,42 @@
+{
+  "learnings": [
+    {
+      "learning_id": "xalan-secure-processing-bypass-20260207",
+      "category": "exploit_success",
+      "title": "Xalan 2.7.1 FEATURE_SECURE_PROCESSING completely ignored",
+      "description": "Apache Xalan-Java before 2.7.2 does not enforce FEATURE_SECURE_PROCESSING. The feature flag is accepted but has no effect on restricting extension functions, system property access, foreign attributes, or external entities.",
+      "problem": "Application sets FEATURE_SECURE_PROCESSING=true expecting restriction of dangerous XSLT features, but Xalan 2.7.1 ignores this setting entirely",
+      "solution": "Upgrade to xalan:xalan 2.7.2+ which adds 4 security checks: (1) XSLTElementProcessor.setPropertiesFromAttributes blocks foreign attributes, (2) TransformerImpl prevents extension table loading, (3) FuncSystemProperty restricts to xsltInfo properties, (4) TransformerFactoryImpl disables external entities",
+      "code_example": "TransformerFactory factory = TransformerFactory.newInstance(\"org.apache.xalan.processor.TransformerFactoryImpl\", Thread.currentThread().getContextClassLoader()); factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true); // Does nothing in 2.7.1!",
+      "severity": "critical",
+      "applicable_versions": ["< 2.7.2"],
+      "related_cves": ["CVE-2014-0107"],
+      "tags": ["xalan", "xslt", "secure-processing", "extension-functions", "system-property", "security-bypass"]
+    },
+    {
+      "learning_id": "xalan-explicit-factory-selection-20260207",
+      "category": "build_success",
+      "title": "Must explicitly specify Xalan TransformerFactory to avoid JDK built-in",
+      "description": "JDK includes its own internal Xalan copy. To test the standalone xalan:xalan library, must explicitly use TransformerFactory.newInstance(className, classLoader) to ensure the vulnerable library is used, not the JDK's patched copy.",
+      "problem": "TransformerFactory.newInstance() may pick up JDK's internal Xalan instead of the vulnerable standalone library",
+      "solution": "Use TransformerFactory.newInstance(\"org.apache.xalan.processor.TransformerFactoryImpl\", Thread.currentThread().getContextClassLoader()) to explicitly select the standalone Xalan",
+      "severity": "high",
+      "applicable_versions": ["all"],
+      "related_cves": ["CVE-2014-0107"],
+      "tags": ["xalan", "transformer-factory", "service-loader", "jdk-internal"]
+    },
+    {
+      "learning_id": "xalan-extension-namespaces-20260207",
+      "category": "exploit_technique",
+      "title": "Xalan extension functions via namespace URI pattern",
+      "description": "Xalan allows calling arbitrary Java methods via the namespace URI pattern http://xml.apache.org/xalan/java/<fully-qualified-class-name>. For example, xmlns:rt='http://xml.apache.org/xalan/java/java.lang.Runtime' then rt:getRuntime() and rt:exec($rtObj, cmd). This works even with FEATURE_SECURE_PROCESSING in 2.7.1.",
+      "problem": "Need to execute arbitrary Java methods via XSLT",
+      "solution": "Use Xalan-specific namespace URI pattern: xmlns:prefix='http://xml.apache.org/xalan/java/fully.qualified.ClassName', then call prefix:methodName(args)",
+      "code_example": "<xsl:stylesheet xmlns:sys='http://xml.apache.org/xalan/java/java.lang.System'><xsl:template match='/'><xsl:value-of select=\"sys:getProperty('user.home')\"/></xsl:template></xsl:stylesheet>",
+      "severity": "critical",
+      "applicable_versions": ["< 2.7.2"],
+      "related_cves": ["CVE-2014-0107"],
+      "tags": ["xalan", "extension-functions", "rce", "xslt-injection"]
+    }
+  ]
+}

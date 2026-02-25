@@ -1,0 +1,83 @@
+# Universal Containerfile for HTTP-Based Java Vulnerability Demonstrations
+# All applications run as Spring Boot web applications accessible on port 8080
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Spring Boot Maven Plugin requires src/main/resources/ to exist for repackaging
+RUN mkdir -p /app/src/main/resources
+
+# Build the fat JAR
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Spring Boot repackage likely failed!" && \
+        echo "Expected: 25MB+ (fat JAR with dependencies)" && \
+        echo "Got: Thin JAR with only compiled classes" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR verification passed - fat JAR created successfully"
+
+# Run stage
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+# Install wget for health checks
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy application artifacts from build stage
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+# Set security-related flags for Java
+ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+
+# Set resource limits
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC"
+
+# Switch to non-root user
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE IDs: CVE-2023-6481"\n\
+echo "Package: ch.qos.logback:logback-core 1.4.13"\n\
+echo "Vulnerability: Logback Receiver Serialization DoS"\n\
+echo "Application Type: Spring Boot Web Application"\n\
+echo "HTTP Endpoints: Accessible on port 8080"\n\
+echo "Receiver Port: 4560 (listens for serialized log events)"\n\
+echo "WARNING: This container demonstrates vulnerabilities!"\n\
+echo "========================================="\n\
+echo\n\
+echo "📦 Starting Spring Boot application..."\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+# HTTP-based health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD (wget -q -O /dev/null http://localhost:8080/actuator/health || \
+         wget -q -O /dev/null http://localhost:8080/ || \
+         wget -q -O /dev/null http://localhost:8080/api/health) && echo "OK" || exit 1
+
+# Expose HTTP port and receiver port
+EXPOSE 8080
+EXPOSE 4560
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

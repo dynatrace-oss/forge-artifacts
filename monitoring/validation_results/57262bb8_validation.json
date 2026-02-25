@@ -1,0 +1,70 @@
+{
+  "blueprint_id": "57262bb8-9090-4b77-8c2b-603a9f5a13d0",
+  "cve_id": "CVE-2024-29025",
+  "ghsa_id": "GHSA-5jpm-x58v-624v",
+  "package": "io.netty:netty-codec-http",
+  "version": "4.1.100.Final",
+  "validation_timestamp": "2025-11-10T18:20:00Z",
+  "exploitation_confirmed": true,
+  "exploitation_method": "Netty HttpPostRequestDecoder OOM via unbounded field accumulation",
+  "exploit_details": {
+    "attack_vector": "Unlimited field accumulation in HttpPostRequestDecoder bodyListHttpData",
+    "payload_type": "Multipart form data with 3,000,000 small fields",
+    "payload_size": "327,777,823 bytes (312.59 MB)",
+    "field_count": 3000000,
+    "heap_limit": "512MB",
+    "connection_result": "Connection aborted - server crashed"
+  },
+  "server_evidence": {
+    "error_type": "java.lang.OutOfMemoryError",
+    "error_message": "Java heap space",
+    "heap_dump_created": true,
+    "heap_dump_path": "/app/oom_dump.hprof",
+    "heap_dump_size": 749581852,
+    "exception_handler": "UncaughtExceptionHandler in thread nioEventLoopGroup-3-6",
+    "memory_progression": [
+      "Started collecting fields",
+      "Memory grew from 179 MB to 187 MB during collection",
+      "OutOfMemoryError triggered during multipart decoding"
+    ]
+  },
+  "vulnerable_code_location": {
+    "file": "src/main/java/com/vuln/VulnerableHttpHandler.java",
+    "method": "channelRead0",
+    "vulnerability": "HttpPostRequestDecoder created without field limits, fields accumulate in bodyListHttpData without bounds"
+  },
+  "cve_details": {
+    "cvss_score": 5.3,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+    "cwe_id": "CWE-770",
+    "cwe_name": "Allocation of Resources Without Limits or Throttling",
+    "description": "Netty's HttpPostRequestDecoder accumulates data in bodyListHttpData list without limits when processing chunked multipart requests, leading to memory exhaustion and DoS"
+  },
+  "exploit_success_indicators": [
+    "Connection aborted with TimeoutError('timed out')",
+    "Server logs show OutOfMemoryError: Java heap space",
+    "Heap dump generated automatically by JVM",
+    "Server became unresponsive after exploit",
+    "Memory accumulated from 179MB to 187MB+ before OOM"
+  ],
+  "container_info": {
+    "image": "vulnapp-netty-cve-2024-29025:latest",
+    "port_mapping": "8280:8080",
+    "jvm_options": "-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError",
+    "framework": "Netty",
+    "application_type": "Standalone HTTP Server"
+  },
+  "remediation": {
+    "fixed_version": "4.1.101.Final",
+    "fix_description": "Upgrade to Netty 4.1.101.Final or later where HttpPostRequestDecoder includes limits on field accumulation",
+    "mitigation": "Implement request size limits at infrastructure level (e.g., reverse proxy), or use HttpObjectAggregator with size limits before HttpPostRequestDecoder"
+  },
+  "validation_status": "SUCCESSFUL",
+  "notes": [
+    "Initial attempts with 500k fields did not trigger OOM due to efficient field size",
+    "Increased to 3M fields successfully triggered OutOfMemoryError",
+    "The vulnerability manifests when fields accumulate in decoder's internal bodyListHttpData list without being released",
+    "Handler code was modified to collect all fields before releasing to maximize memory pressure",
+    "Actual CVE occurs naturally when decoder accumulates fields during chunked processing without immediate draining"
+  ]
+}

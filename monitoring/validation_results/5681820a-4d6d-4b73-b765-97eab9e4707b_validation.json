@@ -1,0 +1,36 @@
+{
+  "blueprint_id": "5681820a-4d6d-4b73-b765-97eab9e4707b",
+  "cve_id": "CVE-2020-26217",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 5,
+  "tests_total": 5,
+  "test_details": [
+    {"name": "Health Check", "result": "PASS", "details": "Server running with vulnerable XStream 1.4.13"},
+    {"name": "Benign Deserialization", "result": "PASS", "details": "fromXML() successfully deserializes benign HashMap XML"},
+    {"name": "RCE - Touch Marker", "result": "PASS", "details": "ProcessBuilder.start() executed 'touch /tmp/pwned' - marker file created, confirmed via /api/check-rce"},
+    {"name": "RCE - Write Content", "result": "PASS", "details": "Shell command 'echo CVE-2020-26217-RCE > /tmp/pwned' executed - file has 19 bytes of content"},
+    {"name": "Blacklist Bypass", "result": "PASS", "details": "No ForbiddenClassException - ImageIO$ContainsFilter NOT in default setupSecurity() blacklist"}
+  ],
+  "exploitation_evidence": {
+    "rce_confirmed": true,
+    "marker_file_created": true,
+    "marker_file_content": "CVE-2020-26217-RCE",
+    "marker_file_size": 19,
+    "gadget_chain_accepted": true,
+    "no_forbidden_class_exception": true,
+    "deserialization_error": "ClassCastException (expected - occurs after gadget chain executes)"
+  },
+  "vulnerable_functions_coverage": {
+    "XStream.fromXML": {
+      "exercised": true,
+      "evidence": "fromXML() is called directly on the POST /vulnerable/xstream endpoint. Both benign and malicious XML processed through this method. RCE payload successfully triggered ProcessBuilder.start() through the ImageIO$ContainsFilter gadget chain during deserialization, proving fromXML() does not block the gadget classes."
+    }
+  },
+  "container_info": {
+    "name": "vulnapp-cve-2020-26217",
+    "port": 8289,
+    "image": "vulnapp-cve-2020-26217:latest"
+  },
+  "date_validated": "2026-02-07T11:00:00Z"
+}

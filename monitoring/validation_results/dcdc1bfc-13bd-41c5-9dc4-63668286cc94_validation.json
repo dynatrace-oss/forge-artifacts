@@ -1,0 +1,44 @@
+{
+  "blueprint_id": "dcdc1bfc-13bd-41c5-9dc4-63668286cc94",
+  "cve_id": "CVE-2020-5408",
+  "ghsa_id": "GHSA-2ppp-9496-p23q",
+  "validation_timestamp": "2026-02-07T14:10:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "test_results": {
+    "total_tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "tests": [
+      {"name": "Health Check", "passed": true, "details": "Server healthy, CVE confirmed"},
+      {"name": "Deterministic Encryption (Null IV Proof)", "passed": true, "details": "Same plaintext encrypted 3 times produces identical ciphertext: 5d3ce720a5d251093c2ae3ed672806b5..."},
+      {"name": "Secure Encryptor Comparison", "passed": true, "details": "Encryptors.text() produces different ciphertexts each time (random IV)"},
+      {"name": "Dictionary Attack", "passed": true, "details": "Recovered 'password123' from ciphertext in 7 attempts"},
+      {"name": "Encrypt/Decrypt Roundtrip", "passed": true, "details": "Functional encryptor confirmed"},
+      {"name": "Cross-Request Determinism", "passed": true, "details": "3 separate HTTP requests produce identical ciphertext"},
+      {"name": "BCryptPasswordEncoder.encode()", "passed": true, "details": "xlsx function coverage - produces different hashes (random salt)"},
+      {"name": "BCryptPasswordEncoder.matches()", "passed": true, "details": "xlsx function coverage - correct/wrong password validation works"}
+    ]
+  },
+  "vulnerability_analysis": {
+    "root_cause": "Encryptors.queryableText() creates AesBytesEncryptor with NULL_IV_GENERATOR instead of random IV",
+    "exploitation_method": "Dictionary attack - encrypt known plaintexts, match against target ciphertext",
+    "impact": "Confidentiality breach - encrypted data can be reversed by attacker with ciphertext access",
+    "preconditions": "Application uses Encryptors.queryableText() for sensitive data encryption",
+    "fix": "Discontinue use of Encryptors.queryableText(); use Encryptors.text() (random IV) instead"
+  },
+  "vulnerable_functions_coverage": {
+    "Encryptors.queryableText": {
+      "covered": true,
+      "evidence": "Tests 2,4,5,6 all exercise queryableText() via /api/encrypt endpoint. Deterministic output proves null IV."
+    },
+    "BCryptPasswordEncoder.encode": {
+      "covered": true,
+      "evidence": "Test 7 exercises encode() via /api/bcrypt-encode. Produces different hashes each call (correct behavior with random salt)."
+    },
+    "BCryptPasswordEncoder.matches": {
+      "covered": true,
+      "evidence": "Test 8 exercises matches() via /api/bcrypt-matches. Correct password returns true, wrong returns false."
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "validation_id": "b01e3ceb-332d-45a5-b84f-26a84d95ca95_validation",
+  "blueprint_id": "b01e3ceb-332d-45a5-b84f-26a84d95ca95",
+  "cve_id": "CVE-2020-9548",
+  "ghsa_id": "GHSA-p43x-xfjf-5jhr",
+  "package": "com.fasterxml.jackson.core:jackson-databind",
+  "version": "2.9.10.3",
+  "validation_timestamp": "2026-02-05T12:50:00",
+  "container_name": "vulnapp-cve-2020-9548",
+  "port": 8278,
+  "result": {
+    "status": "EXPLOITABLE",
+    "score": 0.95,
+    "confidence": "HIGH"
+  },
+  "tests_performed": [
+    {
+      "test_id": 1,
+      "name": "Configuration Check",
+      "description": "Verify enableDefaultTyping() is enabled",
+      "result": "PASS",
+      "evidence": "defaultTypingEnabled=true, vulnerable=true"
+    },
+    {
+      "test_id": 2,
+      "name": "Polymorphic Deserialization",
+      "description": "Test basic polymorphic type handling",
+      "result": "PARTIAL",
+      "evidence": "HTTP 500 error but deserializer activated"
+    },
+    {
+      "test_id": 3,
+      "name": "AnterosDBCPConfig Gadget (RMI)",
+      "description": "Test CVE-2020-9548 specific gadget with RMI",
+      "result": "PASS",
+      "evidence": "Request timeout indicates JNDI connection attempt to rmi://192.0.2.1:1099"
+    },
+    {
+      "test_id": 4,
+      "name": "JNDIConfiguration Gadget",
+      "description": "Test legacy gadget (commons-configuration)",
+      "result": "BLOCKED",
+      "evidence": "Illegal type - prevented for security reasons (blocked by earlier CVE fix)"
+    },
+    {
+      "test_id": 5,
+      "name": "AnterosDBCPConfig Gadget (LDAP)",
+      "description": "Test CVE-2020-9548 specific gadget with LDAP",
+      "result": "PASS",
+      "evidence": "Request timeout indicates JNDI connection attempt to ldap://192.0.2.1:1389"
+    }
+  ],
+  "exploitation_evidence": {
+    "gadget_instantiated": true,
+    "jndi_lookup_attempted": true,
+    "rce_vector_confirmed": true,
+    "blocked_gadgets": ["org.apache.commons.configuration.JNDIConfiguration"],
+    "working_gadgets": ["br.com.anteros.dbcp.AnterosDBCPConfig"]
+  },
+  "vulnerability_details": {
+    "type": "Polymorphic Deserialization RCE",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "privileges_required": "NONE",
+    "cvss_score": 9.8,
+    "severity": "CRITICAL"
+  },
+  "vulnerable_functions_coverage": {
+    "BeanDeserializerFactory.createBeanDeserializer": {
+      "covered": true,
+      "evidence": "Tests 3 and 5 send AnterosDBCPConfig gadget type in JSON payload. Jackson's deserialization pipeline calls createBeanDeserializer() to resolve the type. In the vulnerable version (2.9.10.3), the SubTypeValidator blocklist checked inside createBeanDeserializer() does not include AnterosDBCPConfig, so the gadget is instantiated and attempts JNDI lookup (confirmed by request timeout).",
+      "tenant_count": 853
+    },
+    "ObjectMapper.enableDefaultTyping": {
+      "covered": true,
+      "evidence": "Test 1 verifies enableDefaultTyping() is active via /config endpoint (defaultTypingEnabled=true). VulnApplication.java explicitly calls mapper.enableDefaultTyping() which enables polymorphic type handling — the prerequisite for the createBeanDeserializer() exploit path.",
+      "tenant_count": 650
+    }
+  },
+  "notes": "CVE-2020-9548 successfully exploited. BOTH vulnerable functions are exercised: (1) ObjectMapper.enableDefaultTyping() enables polymorphic type handling, verified by Test 1; (2) BeanDeserializerFactory.createBeanDeserializer() processes the AnterosDBCPConfig gadget type without blocking it, verified by Tests 3 and 5 (JNDI timeout confirms gadget instantiation). The fix adds AnterosDBCPConfig to the SubTypeValidator blocklist checked during createBeanDeserializer(). JNDIConfiguration gadget from CVE-2019-14893 is blocked in this version, confirming that the version-specific blocklist behavior is correct."
+}

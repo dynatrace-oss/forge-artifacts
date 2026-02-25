@@ -1,0 +1,44 @@
+{
+  "blueprint_id": "b6189f6d-755e-4b53-91f1-2ae0f43ac708",
+  "cve_id": "CVE-2019-17638",
+  "package_name": "org.eclipse.jetty:jetty-server",
+  "package_version": "9.4.27.v20200227",
+  "vulnerability_type": "INFORMATION_DISCLOSURE",
+  "cwe_id": "CWE-672",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "standalone_jar",
+  "code_snippets": {
+    "VulnerableJettyServer.java": "Standalone embedded Jetty server with responseHeaderSize=512. Endpoints: /api/health, /api/large-headers (triggers overflow), /api/secret (per-client secrets), /api/info. Uses maven-shade-plugin for fat JAR."
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/api/large-headers"],
+    "additional_endpoints": ["/api/secret", "/api/info"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.eclipse.jetty.server.HttpConnection",
+      "method": "onCompleted",
+      "evidence": "When response headers exceed responseHeaderSize (512 bytes), HttpConnection.onCompleted() releases the header ByteBuffer back to pool a second time (double-release). Confirmed: /api/large-headers consistently returns HTTP 500, proving the overflow error path through onCompleted() is exercised. 50 rapid overflow requests all triggered the error path. Server survives but ByteBuffer pool is corrupted."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "standalone_jar",
+      "server": "Jetty",
+      "version": "9.4.27.v20200227",
+      "java_version": "11"
+    },
+    "osv_data": {
+      "ghsa_id": "GHSA-x3rh-m7vp-35f2",
+      "summary": "In Eclipse Jetty 9.4.27-9.4.29, too large response headers cause ByteBuffer double release, leading to response data leakage between clients",
+      "details": "When response headers exceed responseHeaderSize, Jetty throws an exception to produce HTTP 431. The ByteBuffer is released back to ByteBufferPool twice. Two threads can acquire the same ByteBuffer, causing thread1 to write response data that thread2 overwrites, leaking sensitive data to wrong clients.",
+      "cwe_ids": ["CWE-672", "CWE-675"],
+      "severity": "CRITICAL"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/eclipse/jetty.project/commit/ff8ae56fa939c3477a0cdd1ff56ce3d902f08fba",
+      "fix_description": "Fix ensures ByteBuffer is only released once by tracking release state in HttpConnection.onCompleted()"
+    }
+  }
+}

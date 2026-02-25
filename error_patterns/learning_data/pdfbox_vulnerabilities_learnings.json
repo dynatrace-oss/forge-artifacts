@@ -1,0 +1,42 @@
+{
+  "learnings": [
+    {
+      "learning_id": "pdfbox-api-compat-20260209",
+      "category": "build_error",
+      "title": "PDFBox 2.0.x COSDictionary API differences",
+      "description": "PDFBox 2.0.11 COSDictionary does not have getCOSArray() method. Use getDictionaryObject() and cast instead, or work with COSArray directly.",
+      "problem": "Compilation error: cannot find symbol getCOSArray(COSName) in COSDictionary",
+      "solution": "Use COSArray directly via new COSArray() or cast from getDictionaryObject(). For testing toFloatArray, create COSArray with mixed types using array.add().",
+      "code_example": "COSArray array = new COSArray();\narray.add(new COSFloat(0f));\narray.add(new COSString(\"not_a_number\"));\nfloat[] result = array.toFloatArray(); // ClassCastException on 2.0.11",
+      "severity": "medium",
+      "applicable_versions": ["2.0.0-2.0.11"],
+      "related_cves": ["CVE-2018-11797"],
+      "tags": ["pdfbox", "api", "compilation"]
+    },
+    {
+      "learning_id": "pdfbox-crafted-pdf-20260209",
+      "category": "exploit_technique",
+      "title": "Crafting malformed PDFs for COSArray exploitation",
+      "description": "Minimal PDFs can be crafted in Python by directly writing PDF syntax with invalid COS objects in arrays like MediaBox. Multiple COS types trigger the bug: COSString '(text)', COSName '/Name', COSBoolean 'true/false', null.",
+      "problem": "Need to trigger COSArray.toFloatArray() ClassCastException via crafted PDF",
+      "solution": "Create minimal PDF with MediaBox array containing non-numeric elements. PDFBox parses MediaBox [0 0 (crash) 792] and calls toFloatArray() which does blind cast. Stack trace: COSArray.toFloatArray -> PDRectangle.<init> -> PDPage.getMediaBox.",
+      "code_example": "MediaBox [0 0 (crash) 792]  # COSString where COSNumber expected\nMediaBox [0 null 612 792]   # null element\nMediaBox [0 0 /Width 792]   # COSName object\nMediaBox [0 0 true 792]     # COSBoolean object",
+      "severity": "high",
+      "applicable_versions": ["1.8.0-1.8.15", "2.0.0-2.0.11"],
+      "related_cves": ["CVE-2018-11797"],
+      "tags": ["pdfbox", "dos", "crafted-pdf", "cosarray"]
+    },
+    {
+      "learning_id": "pdfbox-spring-boot-20260209",
+      "category": "runtime_error",
+      "title": "PDFBox with Spring Boot multipart upload",
+      "description": "PDFBox PDF parsing works well with Spring Boot multipart file upload. Use @RequestParam(\"file\") MultipartFile for PDF upload, then PDDocument.load(new ByteArrayInputStream(file.getBytes())) for parsing.",
+      "problem": "Need to accept and process PDF uploads in Spring Boot",
+      "solution": "Use MultipartFile parameter with PDDocument.load(ByteArrayInputStream). Works with Spring Boot 2.3.x default multipart config (no additional config needed).",
+      "severity": "low",
+      "applicable_versions": ["2.0.0+"],
+      "related_cves": ["CVE-2018-11797"],
+      "tags": ["pdfbox", "spring-boot", "multipart"]
+    }
+  ]
+}

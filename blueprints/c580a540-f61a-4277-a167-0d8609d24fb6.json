@@ -1,0 +1,125 @@
+{
+  "blueprint_id": "c580a540-f61a-4277-a167-0d8609d24fb6",
+  "name": "Tomcat Security Constraint Bypass via PreResources/PostResources (CVE-2025-49125)",
+  "description": "Authentication Bypass Using Alternate Path vulnerability in Apache Tomcat. When using PreResources or PostResources mounted other than at the root of the web application, resources can be accessed via unexpected paths that bypass security constraints. Affects path validation in Tomcat's resource handling for non-root mounted resources.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.105",
+  "cve_ids": [
+    "CVE-2025-49125"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "authentication-bypass",
+    "path-traversal",
+    "security-constraint",
+    "preresources",
+    "postresources",
+    "cwe-288",
+    "application-level",
+    "2025"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "servlet-container",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Authentication Bypass Using Alternate Path",
+      "cwe_ids": [
+        "CWE-288"
+      ],
+      "related_cves": [],
+      "requires_preresources": true,
+      "requires_non_root_mount": true
+    },
+    "osv_data": {
+      "id": "GHSA-wc4r-xq3c-5cf3",
+      "summary": "Apache Tomcat Security Constraint Bypass for PreResources/PostResources",
+      "details": "When using PreResources or PostResources mounted other than at the root of the web application, it was possible to access those resources via an unexpected path. That path was likely not to be protected by the same security constraints as the expected path, allowing those security constraints to be bypassed.",
+      "aliases": [
+        "CVE-2025-49125"
+      ],
+      "database_specific": {
+        "severity": "MODERATE",
+        "cwe_ids": [
+          "CWE-288"
+        ],
+        "nvd_published_at": "2025-06-16T00:00:00Z",
+        "cvss_score": 6.3
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0.M1"
+                },
+                {
+                  "fixed": "9.0.106"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-49125",
+        "https://tomcat.apache.org/security-9.html",
+        "https://www.openwall.com/lists/oss-security/2025/06/16/2",
+        "https://github.com/advisories/GHSA-wc4r-xq3c-5cf3"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "servlet-container",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.WebResourceRoot;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.catalina.webresources.DirResourceSet;\nimport org.apache.catalina.webresources.StandardRoot;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-security-bypass\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Path adminDir = tempDir.resolve(\"admin-resources\");\n        Path secretDir = adminDir.resolve(\"secret\");\n        \n        Files.createDirectories(webappDir);\n        Files.createDirectories(secretDir);\n\n        // Create public content\n        Path publicFile = webappDir.resolve(\"public.txt\");\n        Files.writeString(publicFile, \"This is public content\\n\");\n\n        // Create admin/secret content that should be protected\n        Path secretFile = secretDir.resolve(\"admin-config.txt\");\n        Files.writeString(secretFile, \"SECRET: Admin password is admin123\\nAPI Key: sk-secret-key-12345\\n\");\n        \n        Path credFile = adminDir.resolve(\"credentials.txt\");\n        Files.writeString(credFile, \"Database Password: db_pass_2025\\n\");\n\n        System.out.println(\"[*] Starting vulnerable Tomcat server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Admin resources: \" + adminDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create context\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // VULNERABILITY: Mount admin resources as PreResources at non-root path\n        // This creates alternate access paths that bypass security constraints\n        WebResourceRoot resources = new StandardRoot(ctx);\n        \n        // Mount admin directory as PreResources at /admin path (non-root)\n        // This is the vulnerable configuration - mounted at non-root\n        resources.addPreResources(\n            new DirResourceSet(resources, \"/admin\", adminDir.toString(), \"/\")\n        );\n        \n        ctx.setResources(resources);\n\n        // Add security constraint for /admin/* path\n        // This constraint can be bypassed due to alternate path access\n        org.apache.tomcat.util.descriptor.web.SecurityConstraint securityConstraint = \n            new org.apache.tomcat.util.descriptor.web.SecurityConstraint();\n        securityConstraint.setDisplayName(\"Admin Area Security\");\n        securityConstraint.addAuthRole(\"admin\");\n        \n        org.apache.tomcat.util.descriptor.web.SecurityCollection collection = \n            new org.apache.tomcat.util.descriptor.web.SecurityCollection();\n        collection.addPattern(\"/admin/*\");\n        collection.addPattern(\"/admin/secret/*\");\n        securityConstraint.addCollection(collection);\n        \n        ctx.addConstraint(securityConstraint);\n\n        // Add login config\n        org.apache.tomcat.util.descriptor.web.LoginConfig loginConfig = \n            new org.apache.tomcat.util.descriptor.web.LoginConfig();\n        loginConfig.setAuthMethod(\"BASIC\");\n        loginConfig.setRealmName(\"Admin Realm\");\n        ctx.setLoginConfig(loginConfig);\n\n        // Add servlets\n        Wrapper defaultServlet = ctx.createWrapper();\n        defaultServlet.setName(\"default\");\n        defaultServlet.setServletClass(\"org.apache.catalina.servlets.DefaultServlet\");\n        defaultServlet.addInitParameter(\"listings\", \"true\");\n        defaultServlet.addInitParameter(\"readonly\", \"true\");\n        defaultServlet.setLoadOnStartup(1);\n        ctx.addChild(defaultServlet);\n        ctx.addServletMappingDecoded(\"/\", \"default\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.getConnector();\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/public.txt (accessible)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/admin/credentials.txt (should be protected)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/admin/secret/admin-config.txt (should be protected)\");\n        System.out.println(\"[VULN] PreResources mounted at non-root /admin - alternate path bypass possible\");\n        System.out.println(\"[VULN] Try accessing admin resources via alternate paths to bypass security\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2025-49125\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-288\\\",\");\n        out.println(\"  \\\"description\\\": \\\"Security Constraint Bypass for PreResources/PostResources\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Default servlet - directory listing"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/public.txt",
+      "method": "GET",
+      "description": "Public accessible file"
+    },
+    {
+      "path": "/admin/credentials.txt",
+      "method": "GET",
+      "description": "Protected admin resource (should require authentication)"
+    },
+    {
+      "path": "/admin/secret/admin-config.txt",
+      "method": "GET",
+      "description": "Protected secret resource (should require authentication)"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 6.3,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

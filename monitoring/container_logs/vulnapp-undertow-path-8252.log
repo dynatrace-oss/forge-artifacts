@@ -1,0 +1,50 @@
+    - http://localhost:8080/api/health
+    - http://localhost:8080/files/public.txt
+    - http://localhost:8080/vulnerable?file=public.txt
+[INFO] Try path traversal: /vulnerable?file=../secret/secret.txt
+[REQUEST] Requested file: ../secret/secret.txt
+[DEBUG] Resolved path: /tmp/secret/secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: false
+[VULN] PATH TRAVERSAL DETECTED!
+[VULN] Accessed file outside web root: /tmp/secret/secret.txt
+[REQUEST] Requested file: ../secret/config.properties
+[DEBUG] Resolved path: /tmp/secret/config.properties
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: false
+[VULN] PATH TRAVERSAL DETECTED!
+[VULN] Accessed file outside web root: /tmp/secret/config.properties
+[REQUEST] Requested file: ..%2Fsecret%2Fsecret.txt
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/..%2Fsecret%2Fsecret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ..%2Fsecret%2Fconfig.properties
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/..%2Fsecret%2Fconfig.properties
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ..\secret\secret.txt
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/..\secret\secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ./../secret/secret.txt
+[DEBUG] Resolved path: /tmp/secret/secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: false
+[VULN] PATH TRAVERSAL DETECTED!
+[VULN] Accessed file outside web root: /tmp/secret/secret.txt
+[REQUEST] Requested file: public.txt/../secret/secret.txt
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/secret/secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ....//secret/secret.txt
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/..../secret/secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ..%252Fsecret%252Fsecret.txt
+[DEBUG] Resolved path: /tmp/undertow_vuln_12053442403283563333/..%252Fsecret%252Fsecret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: true
+[REQUEST] Requested file: ../../../../../../../secret/secret.txt
+[DEBUG] Resolved path: /secret/secret.txt
+[DEBUG] Web root: /tmp/undertow_vuln_12053442403283563333
+[DEBUG] Starts with web root: false

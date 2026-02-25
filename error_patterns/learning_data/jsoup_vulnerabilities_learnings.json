@@ -1,0 +1,41 @@
+{
+  "learnings": [
+    {
+      "learning_id": "jsoup-unclosed-tag-xss-20260209",
+      "category": "exploit_failure",
+      "title": "jsoup XSS via unclosed tag parser bypass pattern",
+      "description": "jsoup < 1.8.3 drops unclosed HTML tags at EOF because TokeniserState$37.read() doesn't call emitTagPending(). This means tags with dangerous event handlers bypass both parse-based validation and Cleaner sanitization.",
+      "problem": "Need to demonstrate XSS bypass via jsoup parser vulnerability",
+      "solution": "Submit HTML with unclosed tags (no closing '>') that contain event handlers. Example: '<img src=x onerror=alert(1) x=' — jsoup drops the tag, validation sees no danger, but browsers render it.",
+      "code_example": "// Closed tag: detected by jsoup (SAFE)\n// '<img src=x onerror=\"alert(1)\">' → jsoup finds [onerror] → validation fails\n\n// Unclosed tag: bypasses jsoup (VULNERABLE)\n// '<img src=x onerror=\"alert(1)\" x=' → jsoup drops tag → validation passes → browser executes",
+      "severity": "high",
+      "applicable_versions": ["[1.6.0, 1.8.3)"],
+      "related_cves": ["CVE-2015-6748"],
+      "tags": ["jsoup", "xss", "parser-bypass", "unclosed-tag", "safhtml"]
+    },
+    {
+      "learning_id": "jsoup-whitelist-api-20260209",
+      "category": "api_migration",
+      "title": "jsoup Whitelist vs Safelist API naming",
+      "description": "jsoup < 1.15.x uses org.jsoup.safety.Whitelist. Later versions renamed to Safelist. Use Whitelist for testing older vulnerable versions.",
+      "problem": "Safelist class not found in jsoup 1.8.2",
+      "solution": "Use org.jsoup.safety.Whitelist for jsoup versions before the rename. Methods are the same: Whitelist.basicWithImages(), Whitelist.basic(), etc.",
+      "severity": "low",
+      "applicable_versions": ["< 1.15.x"],
+      "related_cves": ["CVE-2015-6748"],
+      "tags": ["jsoup", "api-migration", "whitelist", "safelist"]
+    },
+    {
+      "learning_id": "jsoup-multiple-payload-types-20260209",
+      "category": "exploit_failure",
+      "title": "Multiple HTML tags bypass jsoup unclosed tag vulnerability",
+      "description": "The unclosed tag bypass works with ANY HTML tag, not just img. All 5 tested tags (img, body, svg, input, div) with various event handlers (onerror, onload, onfocus, onmouseover) successfully bypassed validation.",
+      "problem": "Need comprehensive proof of vulnerability across tag types",
+      "solution": "Test multiple tag/handler combinations: <img onerror=>, <body onload=>, <svg onload=>, <input onfocus=>, <div onmouseover=>. All bypass when unclosed.",
+      "severity": "medium",
+      "applicable_versions": ["[1.6.0, 1.8.3)"],
+      "related_cves": ["CVE-2015-6748"],
+      "tags": ["jsoup", "xss", "payload-variants", "comprehensive-test"]
+    }
+  ]
+}

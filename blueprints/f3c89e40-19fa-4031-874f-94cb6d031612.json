@@ -1,0 +1,42 @@
+{
+  "blueprint_id": "f3c89e40-19fa-4031-874f-94cb6d031612",
+  "cve_id": "CVE-2012-0881",
+  "package_name": "xerces:xercesImpl",
+  "package_version": "2.11.0",
+  "vulnerability_type": "DENIAL_OF_SERVICE",
+  "cwe_id": "CWE-400",
+  "classification": "FRAMEWORK_INTERNAL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnerableXercesHashApp.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.http.MediaType;\nimport org.springframework.web.bind.annotation.*;\n\nimport org.apache.xerces.parsers.SAXParser;\nimport org.xml.sax.*;\nimport org.xml.sax.helpers.DefaultHandler;\n\nimport java.io.*;\nimport java.util.*;\n\n@SpringBootApplication\n@RestController\npublic class VulnerableXercesHashApp {\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> result = new LinkedHashMap<>();\n        result.put(\"status\", \"healthy\");\n        result.put(\"vulnerability\", \"CVE-2012-0881\");\n        result.put(\"package\", \"xerces:xercesImpl 2.11.0\");\n        result.put(\"class\", \"org.apache.xerces.util.XMLAttributesImpl\");\n        result.put(\"function\", \"addAttribute\");\n        result.put(\"java_version\", System.getProperty(\"java.version\"));\n        return result;\n    }\n\n    @PostMapping(value = \"/api/parse\", consumes = {MediaType.APPLICATION_XML_VALUE, MediaType.TEXT_XML_VALUE, MediaType.TEXT_PLAIN_VALUE})\n    public Map<String, Object> parseXml(@RequestBody String xml) {\n        Map<String, Object> result = new LinkedHashMap<>();\n        int[] elementCount = {0};\n        int[] attrCount = {0};\n        long startTime = System.nanoTime();\n        try {\n            SAXParser parser = new SAXParser();\n            parser.setFeature(\"http://xml.org/sax/features/namespaces\", true);\n            parser.setContentHandler(new DefaultHandler() {\n                @Override\n                public void startElement(String uri, String localName, String qName, Attributes attrs) {\n                    elementCount[0]++;\n                    attrCount[0] += attrs.getLength();\n                }\n            });\n            parser.parse(new InputSource(new StringReader(xml)));\n            result.put(\"parsed\", true);\n        } catch (Exception e) {\n            result.put(\"parsed\", false);\n            result.put(\"exception\", e.getClass().getName());\n        }\n        long elapsed = (System.nanoTime() - startTime) / 1_000_000;\n        result.put(\"parse_time_ms\", elapsed);\n        result.put(\"element_count\", elementCount[0]);\n        result.put(\"attribute_count\", attrCount[0]);\n        return result;\n    }\n\n    public static void main(String[] args) {\n        SpringApplication.run(VulnerableXercesHashApp.class, args);\n    }\n}"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/api/parse", "/api/parse/jdk"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.apache.xerces.util.XMLAttributesImpl",
+      "method": "addAttribute",
+      "evidence": "Attribute collision test: 1024 colliding attributes parsed in 19ms vs 0ms for random (deterministic hash). Element collision test: 4096 colliding elements 58.3x slower than random names."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.7.18"
+    },
+    "osv_data": {
+      "id": "GHSA-vmqm-g3vh-847m",
+      "summary": "Denial of service in Apache Xerces2 via hash table collisions",
+      "details": "Apache Xerces2 Java Parser before 2.12.0 allows remote attackers to cause a denial of service (CPU consumption) via a crafted message to an XML service, which triggers hash table collisions.",
+      "severity": "HIGH",
+      "cwe_ids": ["CWE-400"],
+      "affected_versions": "all versions before 2.12.0"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/xerces2-j/commit/992b5d9c24102ad20330d36c0a71162753a37449",
+      "fix_description": "Adds collision-resistant hashing with random prime multipliers and automatic rebalancing when collision threshold (40) exceeded. Affects SymbolTable, SymbolHash, XMLAttributesImpl, DTDGrammar.QNameHashtable, and SoftReferenceSymbolTable."
+    }
+  }
+}

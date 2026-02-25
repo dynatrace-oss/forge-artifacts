@@ -1,0 +1,53 @@
+{
+  "validation_id": "val-333b1f53-001",
+  "blueprint_id": "333b1f53-6f32-476e-b9ac-fc9b124d1f75",
+  "cve_id": "CVE-2024-38820",
+  "ghsa_id": "GHSA-4gc7-5j7h-4qph",
+  "container_name": "vulnapp-spring-web-333b1f53",
+  "container_port": 8239,
+  "exploit_script": "CVE-2024-38820_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "Application started with Turkish locale (tr_TR)",
+    "DataBinder configured with disallowedFields: isAdmin, role",
+    "Baseline field protection confirmed - normal 'isAdmin' blocked",
+    "Turkish İ (U+0130) bypass successful",
+    "isAdmin field set to true using 'İsAdmin' parameter",
+    "Container logs confirm: Admin field was set! Field disallow pattern bypassed!",
+    "exploitation_confirmed flag returned in response",
+    "Exploit script exit code: 0 (success)"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "EXPLOITATION SUCCESSFUL! isAdmin field set to: True. CVE-2024-38820 confirmed: Field protection bypassed using Turkish İ character.",
+  "container_logs_snippet": "[VULN] DataBinder case-insensitive field bypass. DataBinder configured with disallowed fields: isAdmin, role. Admin field was set! Field disallow pattern bypassed!",
+  "test_duration_seconds": 120,
+  "timestamp": "2025-11-08T15:50:00Z",
+  "validation_method": "automated",
+  "notes": "CVE-2024-38820 successfully exploited. Turkish locale String.toLowerCase() behavior allows bypassing DataBinder field protection. Using İ (Turkish dotted capital I, U+0130) in field name 'İsAdmin' bypasses the disallowed pattern 'isAdmin' because in Turkish locale, İ.toLowerCase() = i (not matching the protection pattern). Container running with tr_TR locale demonstrates the vulnerability perfectly. Full exploitation achieved.",
+  "vulnerability_details": {
+    "package": "org.springframework:spring-web",
+    "version": "6.1.10",
+    "classification": "APPLICATION_LEVEL",
+    "vulnerability_type": "DataBinder Field Protection Bypass",
+    "cwe": "CWE-178",
+    "cvss_score": 5.3,
+    "severity": "MEDIUM"
+  },
+  "test_metadata": {
+    "endpoints_tested": [
+      "/api/health - Accessible",
+      "/vulnerable - Confirmed vulnerability info",
+      "/update-user (POST) - Baseline protection confirmed",
+      "/update-user (POST with İsAdmin) - Bypass successful"
+    ],
+    "container_healthy": true,
+    "spring_boot_version": "3.2.5",
+    "spring_framework_version": "6.1.10",
+    "java_version": "17",
+    "locale": "tr_TR",
+    "bypass_technique": "Turkish İ (U+0130) character",
+    "disallowed_fields": ["isAdmin", "role"]
+  }
+}

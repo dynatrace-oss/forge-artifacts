@@ -1,0 +1,48 @@
+# CVE-2014-3596: Apache Axis SSL Hostname Verification Bypass
+# Use Java 8 to avoid JPMS module access issues with sun.security.x509
+FROM maven:3.8-openjdk-8 AS build
+WORKDIR /app
+
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+
+COPY src ./src
+RUN mkdir -p /app/src/main/resources && \
+    mvn clean package -DskipTests && \
+    JAR_SIZE=$(stat -c%s /app/target/axis-hostname-bypass.jar 2>/dev/null || stat -f%z /app/target/axis-hostname-bypass.jar) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then echo "ERROR: JAR too small"; exit 1; fi
+
+FROM eclipse-temurin:8-jre
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/target/axis-hostname-bypass.jar /app/app.jar
+
+# Pre-generate keystores with wrong CN for testing
+RUN keytool -genkeypair -alias wrongcn -keyalg RSA -keysize 2048 \
+    -dname "CN=wrong-hostname.example.com, OU=Evil Corp, O=Attacker" \
+    -keystore /app/wrong-cn.jks -storepass changeit -keypass changeit \
+    -validity 365 2>/dev/null && \
+    keytool -genkeypair -alias attackercn -keyalg RSA -keysize 2048 \
+    -dname "CN=attacker-controlled.evil.com, O=Evil Corp" \
+    -keystore /app/attacker-cn.jks -storepass changeit -keypass changeit \
+    -validity 365 2>/dev/null && \
+    # Export certs to create trust stores
+    keytool -exportcert -alias wrongcn -keystore /app/wrong-cn.jks \
+    -storepass changeit -file /app/wrongcn.cer 2>/dev/null && \
+    keytool -importcert -alias wrongcn -keystore /app/trust-wrong.jks \
+    -storepass changeit -file /app/wrongcn.cer -noprompt 2>/dev/null && \
+    keytool -exportcert -alias attackercn -keystore /app/attacker-cn.jks \
+    -storepass changeit -file /app/attackercn.cer 2>/dev/null && \
+    keytool -importcert -alias attackercn -keystore /app/trust-attacker.jks \
+    -storepass changeit -file /app/attackercn.cer -noprompt 2>/dev/null
+
+ENV JAVA_OPTS="-Xmx512m -Xms256m"
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+  CMD wget -q -O /dev/null http://localhost:8080/api/health || exit 1
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

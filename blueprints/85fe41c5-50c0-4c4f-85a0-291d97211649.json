@@ -1,0 +1,85 @@
+{
+  "blueprint_id": "85fe41c5-50c0-4c4f-85a0-291d97211649",
+  "name": "Vert.x FastThreadLocal Memory Leak (CVE-2024-1023)",
+  "description": "Memory leak vulnerability in Eclipse Vert.x due to improper use of Netty FastThreadLocal data structures. When the HTTP client establishes connections to different hosts, FastThreadLocal instances are created as instance fields rather than static fields, causing unbounded array growth in all threads. Each new FastThreadLocal increments a global static index, forcing all thread-local storage arrays to resize continuously, leading to memory exhaustion.",
+  "package_name": "io.vertx:vertx-core",
+  "package_version": "4.5.0",
+  "cve_ids": ["CVE-2024-1023", "GHSA-5667-3wch-7q7w"],
+  "author": "FORGE",
+  "created_at": "2025-11-10T16:00:00",
+  "updated_at": "2025-11-10T16:00:00",
+  "tags": ["memory-leak", "dos", "http-client", "fastthreadlocal", "vertx"],
+  "metadata": {
+    "osv_data": {
+      "id": "GHSA-5667-3wch-7q7w",
+      "aliases": ["CVE-2024-1023"],
+      "summary": "Eclipse Vert.x memory leak",
+      "details": "A vulnerability in the Eclipse Vert.x toolkit results in a memory leak due to using Netty FastThreadLocal data structures. Specifically, when the Vert.x HTTP client establishes connections to different hosts, triggering the memory leak. The leak can be accelerated with intimate runtime knowledge, allowing an attacker to exploit this vulnerability. For instance, a server accepting arbitrary internet addresses could serve as an attack vector by connecting to these addresses, thereby accelerating the memory leak.",
+      "affected_versions": ["4.4.5 to 4.4.6", "4.5.0 to 4.5.1"],
+      "fixed_versions": ["4.4.7", "4.5.2"],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-1023",
+        "https://github.com/eclipse-vertx/vert.x/issues/5078",
+        "https://github.com/eclipse-vertx/vert.x/pull/5080",
+        "https://github.com/eclipse-vertx/vert.x/pull/5082"
+      ],
+      "database_specific": {
+        "github_reviewed": true,
+        "severity": "MODERATE",
+        "cwe_ids": ["CWE-119", "CWE-200"]
+      }
+    },
+    "vulnerability_type": "Memory Leak / Denial of Service",
+    "cwe": "CWE-119, CWE-200",
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "vertx",
+      "requires_http_client": true,
+      "requires_multiple_hosts": true
+    },
+    "exploitation_technique": "Trigger HTTP client connections to multiple different hosts to accelerate FastThreadLocal instance creation and memory array growth",
+    "vulnerable_component": "CombinerExecutor FastThreadLocal instance fields in connection pooling",
+    "root_cause": "FastThreadLocal instances created as instance fields instead of static fields, causing unbounded InternalThreadLocalMap array growth across all threads"
+  },
+  "code_snippets": {
+    "VulnerableVertxHttpClient.java": "package com.vuln;\n\nimport io.vertx.core.AbstractVerticle;\nimport io.vertx.core.Vertx;\nimport io.vertx.core.http.HttpClient;\nimport io.vertx.core.http.HttpClientOptions;\nimport io.vertx.core.http.HttpMethod;\nimport io.vertx.ext.web.Router;\nimport io.vertx.ext.web.RoutingContext;\nimport java.util.concurrent.atomic.AtomicInteger;\n\npublic class VulnerableVertxHttpClient extends AbstractVerticle {\n\n    private HttpClient httpClient;\n    private AtomicInteger requestCount = new AtomicInteger(0);\n\n    public static void main(String[] args) {\n        Vertx vertx = Vertx.vertx();\n        vertx.deployVerticle(new VulnerableVertxHttpClient());\n    }\n\n    @Override\n    public void start() {\n        // Create HTTP client - VULNERABLE to FastThreadLocal leak\n        HttpClientOptions clientOptions = new HttpClientOptions()\n            .setConnectTimeout(5000)\n            .setIdleTimeout(30)\n            .setMaxPoolSize(10);\n\n        httpClient = vertx.createHttpClient(clientOptions);\n\n        // Create HTTP server to accept requests\n        Router router = Router.router(vertx);\n\n        router.get(\"/\").handler(this::handleHealth);\n        router.get(\"/health\").handler(this::handleHealth);\n        router.get(\"/vulnerable\").handler(this::handleVulnerableEndpoint);\n        router.get(\"/memory-stats\").handler(this::handleMemoryStats);\n        router.get(\"/request-count\").handler(this::handleRequestCount);\n\n        vertx.createHttpServer()\n            .requestHandler(router)\n            .listen(8080, result -> {\n                if (result.succeeded()) {\n                    System.out.println(\"Vert.x HTTP Client server started on port 8080\");\n                    System.out.println(\"CVE-2024-1023: FastThreadLocal memory leak\");\n                    System.out.println(\"Vulnerable version: 4.5.0\");\n                } else {\n                    System.err.println(\"Failed to start server: \" + result.cause());\n                }\n            });\n    }\n\n    private void handleHealth(RoutingContext ctx) {\n        ctx.response()\n            .putHeader(\"content-type\", \"text/plain\")\n            .end(\"Vert.x HTTP Client Running (CVE-2024-1023)\");\n    }\n\n    private void handleVulnerableEndpoint(RoutingContext ctx) {\n        // Get target host from query parameter\n        String targetHost = ctx.request().getParam(\"host\");\n\n        if (targetHost == null || targetHost.isEmpty()) {\n            ctx.response()\n                .setStatusCode(400)\n                .putHeader(\"content-type\", \"application/json\")\n                .end(\"{\\\"error\\\":\\\"Missing 'host' parameter\\\"}\");\n            return;\n        }\n\n        // Trigger FastThreadLocal leak by making HTTP client request\n        // Each connection to a different host creates new FastThreadLocal instances\n        requestCount.incrementAndGet();\n\n        httpClient\n            .request(HttpMethod.GET, 80, targetHost, \"/\")\n            .compose(request -> {\n                request.setTimeout(5000);\n                return request.send();\n            })\n            .compose(response -> response.body())\n            .onSuccess(body -> {\n                ctx.response()\n                    .putHeader(\"content-type\", \"application/json\")\n                    .end(String.format(\n                        \"{\\\"status\\\":\\\"success\\\",\\\"host\\\":\\\"%s\\\",\\\"request_count\\\":%d,\\\"message\\\":\\\"HTTP client request completed\\\"}\",\n                        targetHost,\n                        requestCount.get()\n                    ));\n            })\n            .onFailure(err -> {\n                ctx.response()\n                    .putHeader(\"content-type\", \"application/json\")\n                    .end(String.format(\n                        \"{\\\"status\\\":\\\"failed\\\",\\\"host\\\":\\\"%s\\\",\\\"request_count\\\":%d,\\\"error\\\":\\\"%s\\\"}\",\n                        targetHost,\n                        requestCount.get(),\n                        err.getMessage()\n                    ));\n            });\n    }\n\n    private void handleMemoryStats(RoutingContext ctx) {\n        Runtime runtime = Runtime.getRuntime();\n        long totalMemory = runtime.totalMemory();\n        long freeMemory = runtime.freeMemory();\n        long usedMemory = totalMemory - freeMemory;\n        long maxMemory = runtime.maxMemory();\n\n        ctx.response()\n            .putHeader(\"content-type\", \"application/json\")\n            .end(String.format(\n                \"{\\\"used_mb\\\":%d,\\\"total_mb\\\":%d,\\\"max_mb\\\":%d,\\\"free_mb\\\":%d}\",\n                usedMemory / (1024 * 1024),\n                totalMemory / (1024 * 1024),\n                maxMemory / (1024 * 1024),\n                freeMemory / (1024 * 1024)\n            ));\n    }\n\n    private void handleRequestCount(RoutingContext ctx) {\n        ctx.response()\n            .putHeader(\"content-type\", \"application/json\")\n            .end(String.format(\n                \"{\\\"request_count\\\":%d}\",\n                requestCount.get()\n            ));\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "expected_response": "200 OK"
+    },
+    {
+      "path": "/health",
+      "method": "GET",
+      "description": "Health status endpoint",
+      "expected_response": "200 OK"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "query_params": ["host"],
+      "description": "Vulnerable endpoint that triggers HTTP client connections to specified hosts",
+      "expected_response": "200 OK with JSON containing request status"
+    },
+    {
+      "path": "/memory-stats",
+      "method": "GET",
+      "description": "Memory statistics endpoint",
+      "expected_response": "200 OK with JSON containing memory metrics"
+    },
+    {
+      "path": "/request-count",
+      "method": "GET",
+      "description": "Request counter endpoint",
+      "expected_response": "200 OK with JSON containing request count"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

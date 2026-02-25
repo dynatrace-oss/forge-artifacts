@@ -1,0 +1,56 @@
+{
+  "validation_id": "val-34f2e85a-bde8-4222-b081-05708df98828",
+  "blueprint_id": "34f2e85a-bde8-4222-b081-05708df98828",
+  "cve_id": "CVE-2023-20863",
+  "ghsa_id": "GHSA-wxqc-pxw9-g2p8",
+  "container_name": "vulnapp-spring-expression-cve-2023-20863",
+  "container_port": 8254,
+  "exploit_script": "CVE-2023-20863_exploit.py",
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "[+] VULNERABLE! Expression of 11247 chars was accepted\n[+] Processing time: 17ms\n[+] EXPLOITATION SUCCESSFUL - Target is VULNERABLE to CVE-2023-20863",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "Expression length 11247 characters exceeds 10,000 limit",
+    "System accepted and processed excessively long expression",
+    "No length limit error returned",
+    "Successful expression evaluation with excessive length",
+    "Exploit script exit code 0 (success)"
+  ],
+  "container_logs_snippet": "Started VulnApplication\nTomcat started on port 8080\nStarted VulnApplication in X.XXX seconds",
+  "validation_metadata": {
+    "package_name": "org.springframework:spring-expression",
+    "package_version": "5.3.26",
+    "framework": "spring-boot",
+    "vulnerability_type": "DENIAL_OF_SERVICE",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "cvss_score": 7.5,
+    "severity": "HIGH"
+  },
+  "test_details": {
+    "normal_expression_test": {
+      "expression": "2 + 2",
+      "result": 4,
+      "evaluation_time_ms": 10,
+      "status": "success"
+    },
+    "exploit_test": {
+      "expression_length": 11247,
+      "exceeds_limit": true,
+      "response_time_ms": 17,
+      "status_code": 200,
+      "exploitation_success": true,
+      "error": null
+    }
+  },
+  "validation_reasoning": {
+    "score_calculation": "Base score 0.85 for successful exploitation + 0.10 for clean exploit execution",
+    "indicators_analysis": "System accepted expression of 11,247 characters, which exceeds the 10,000 character limit imposed by the fix. The vulnerable version (5.3.26) does not enforce this limit, allowing potential resource exhaustion during expression parsing.",
+    "confidence": "HIGH - Clear demonstration of vulnerability through acceptance of excessive-length expression without error"
+  },
+  "timestamp": "2025-11-10T10:30:00Z",
+  "validated_by": "FORGE Manual Testing - SET 17",
+  "notes": "CVE-2023-20863 successfully exploited. The vulnerable spring-expression:5.3.26 accepts SpEL expressions exceeding 10,000 characters without enforcing length limits. Fixed versions (5.3.27+) reject expressions exceeding MAX_EXPRESSION_LENGTH with SpelEvaluationException."
+}

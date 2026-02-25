@@ -1,0 +1,100 @@
+	at org.xnio.conduits.ConduitStreamSinkChannel.flush(ConduitStreamSinkChannel.java:162)
+	at io.undertow.channels.DetachableStreamSinkChannel.flush(DetachableStreamSinkChannel.java:119)
+	at io.undertow.server.HttpServerExchange.closeAndFlushResponse(HttpServerExchange.java:1806)
+	at io.undertow.server.HttpServerExchange.endExchange(HttpServerExchange.java:1776)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:418)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEventWithNoRunningRequest(HttpReadListener.java:265)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:136)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:59)
+	at org.xnio.ChannelListeners.invokeChannelListener(ChannelListeners.java:92)
+	at org.xnio.conduits.ReadReadyHandler$ChannelListenerHandler.readReady(ReadReadyHandler.java:66)
+	at org.xnio.nio.NioSocketConduit.handleReady(NioSocketConduit.java:89)
+	at org.xnio.nio.WorkerThread.run(WorkerThread.java:591)
+
+[REMOTING] Request to remoting endpoint
+[REMOTING] Upgrade header: jboss-remoting
+[REMOTING] Path: /wildfly-services/
+[VULN] Remoting protocol upgrade detected - potential leak point
+Nov 08, 2025 5:40:00 PM io.undertow.server.protocol.http.HttpReadListener exchangeComplete
+ERROR: UT005090: Unexpected failure
+java.lang.NullPointerException
+	at io.undertow.server.protocol.http.HttpReadListener.exchangeComplete(HttpReadListener.java:399)
+	at io.undertow.server.protocol.http.HttpServerConnection.exchangeComplete(HttpServerConnection.java:244)
+	at io.undertow.server.HttpServerExchange.invokeExchangeCompleteListeners(HttpServerExchange.java:1354)
+	at io.undertow.server.HttpServerExchange.terminateResponse(HttpServerExchange.java:1639)
+	at io.undertow.server.Connectors.terminateResponse(Connectors.java:182)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:199)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:197)
+	at io.undertow.conduits.HeadStreamSinkConduit.exitFlush(HeadStreamSinkConduit.java:192)
+	at io.undertow.conduits.HeadStreamSinkConduit.flush(HeadStreamSinkConduit.java:133)
+	at org.xnio.conduits.ConduitStreamSinkChannel.flush(ConduitStreamSinkChannel.java:162)
+	at io.undertow.channels.DetachableStreamSinkChannel.flush(DetachableStreamSinkChannel.java:119)
+	at io.undertow.server.HttpServerExchange.closeAndFlushResponse(HttpServerExchange.java:1806)
+	at io.undertow.server.HttpServerExchange.endExchange(HttpServerExchange.java:1776)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:418)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEventWithNoRunningRequest(HttpReadListener.java:265)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:136)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:59)
+	at org.xnio.ChannelListeners.invokeChannelListener(ChannelListeners.java:92)
+	at org.xnio.conduits.ReadReadyHandler$ChannelListenerHandler.readReady(ReadReadyHandler.java:66)
+	at org.xnio.nio.NioSocketConduit.handleReady(NioSocketConduit.java:89)
+	at org.xnio.nio.WorkerThread.run(WorkerThread.java:591)
+
+[REMOTING] Request to remoting endpoint
+[REMOTING] Upgrade header: jboss-remoting
+[REMOTING] Path: /wildfly-services/
+[VULN] Remoting protocol upgrade detected - potential leak point
+Nov 08, 2025 5:40:00 PM io.undertow.server.protocol.http.HttpReadListener exchangeComplete
+ERROR: UT005090: Unexpected failure
+java.lang.NullPointerException
+	at io.undertow.server.protocol.http.HttpReadListener.exchangeComplete(HttpReadListener.java:399)
+	at io.undertow.server.protocol.http.HttpServerConnection.exchangeComplete(HttpServerConnection.java:244)
+	at io.undertow.server.HttpServerExchange.invokeExchangeCompleteListeners(HttpServerExchange.java:1354)
+	at io.undertow.server.HttpServerExchange.terminateResponse(HttpServerExchange.java:1639)
+	at io.undertow.server.Connectors.terminateResponse(Connectors.java:182)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:199)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:197)
+	at io.undertow.conduits.HeadStreamSinkConduit.exitFlush(HeadStreamSinkConduit.java:192)
+	at io.undertow.conduits.HeadStreamSinkConduit.flush(HeadStreamSinkConduit.java:133)
+	at org.xnio.conduits.ConduitStreamSinkChannel.flush(ConduitStreamSinkChannel.java:162)
+	at io.undertow.channels.DetachableStreamSinkChannel.flush(DetachableStreamSinkChannel.java:119)
+	at io.undertow.server.HttpServerExchange.closeAndFlushResponse(HttpServerExchange.java:1806)
+	at io.undertow.server.HttpServerExchange.endExchange(HttpServerExchange.java:1776)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:418)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEventWithNoRunningRequest(HttpReadListener.java:265)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:136)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:59)
+	at org.xnio.ChannelListeners.invokeChannelListener(ChannelListeners.java:92)
+	at org.xnio.conduits.ReadReadyHandler$ChannelListenerHandler.readReady(ReadReadyHandler.java:66)
+	at org.xnio.nio.NioSocketConduit.handleReady(NioSocketConduit.java:89)
+	at org.xnio.nio.WorkerThread.run(WorkerThread.java:591)
+
+[REMOTING] Request to remoting endpoint
+[REMOTING] Upgrade header: jboss-remoting
+[REMOTING] Path: /wildfly-services/
+[VULN] Remoting protocol upgrade detected - potential leak point
+Nov 08, 2025 5:40:00 PM io.undertow.server.protocol.http.HttpReadListener exchangeComplete
+ERROR: UT005090: Unexpected failure
+java.lang.NullPointerException
+	at io.undertow.server.protocol.http.HttpReadListener.exchangeComplete(HttpReadListener.java:399)
+	at io.undertow.server.protocol.http.HttpServerConnection.exchangeComplete(HttpServerConnection.java:244)
+	at io.undertow.server.HttpServerExchange.invokeExchangeCompleteListeners(HttpServerExchange.java:1354)
+	at io.undertow.server.HttpServerExchange.terminateResponse(HttpServerExchange.java:1639)
+	at io.undertow.server.Connectors.terminateResponse(Connectors.java:182)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:199)
+	at io.undertow.server.protocol.http.HttpTransferEncoding$3.handleEvent(HttpTransferEncoding.java:197)
+	at io.undertow.conduits.HeadStreamSinkConduit.exitFlush(HeadStreamSinkConduit.java:192)
+	at io.undertow.conduits.HeadStreamSinkConduit.flush(HeadStreamSinkConduit.java:133)
+	at org.xnio.conduits.ConduitStreamSinkChannel.flush(ConduitStreamSinkChannel.java:162)
+	at io.undertow.channels.DetachableStreamSinkChannel.flush(DetachableStreamSinkChannel.java:119)
+	at io.undertow.server.HttpServerExchange.closeAndFlushResponse(HttpServerExchange.java:1806)
+	at io.undertow.server.HttpServerExchange.endExchange(HttpServerExchange.java:1776)
+	at io.undertow.server.Connectors.executeRootHandler(Connectors.java:418)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEventWithNoRunningRequest(HttpReadListener.java:265)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:136)
+	at io.undertow.server.protocol.http.HttpReadListener.handleEvent(HttpReadListener.java:59)
+	at org.xnio.ChannelListeners.invokeChannelListener(ChannelListeners.java:92)
+	at org.xnio.conduits.ReadReadyHandler$ChannelListenerHandler.readReady(ReadReadyHandler.java:66)
+	at org.xnio.nio.NioSocketConduit.handleReady(NioSocketConduit.java:89)
+	at org.xnio.nio.WorkerThread.run(WorkerThread.java:591)
+

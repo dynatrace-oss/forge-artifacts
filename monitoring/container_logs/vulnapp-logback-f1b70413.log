@@ -1,0 +1,47 @@
+=== FORGE Vulnerability Research Framework ===
+CVE IDs: CVE-2023-6481
+Package: ch.qos.logback:logback-core 1.4.13
+Vulnerability: Logback Receiver Serialization DoS
+Application Type: Spring Boot Web Application
+HTTP Endpoints: Accessible on port 8080
+Receiver Port: 4560 (listens for serialized log events)
+WARNING: This container demonstrates vulnerabilities!
+=========================================
+
+📦 Starting Spring Boot application...
+
+Picked up JAVA_TOOL_OPTIONS: -Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true
+[*] Starting Logback Receiver DoS Vulnerable Application
+[*] CVE-2023-6481 - Serialization Vulnerability
+[*] Logback version: 1.4.13 (VULNERABLE)
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.1.0)
+
+2025-11-10 09:09:08 - Starting VulnApplication v1.0-SNAPSHOT using Java 17.0.16 with PID 1 (/app/app.jar started by vulnapp in /app)
+2025-11-10 09:09:08 - Running with Spring Boot v3.1.0, Spring v6.0.9
+2025-11-10 09:09:08 - No active profile set, falling back to 1 default profile: "default"
+2025-11-10 09:09:08 - Tomcat initialized with port(s): 8080 (http)
+2025-11-10 09:09:08 - Starting service [Tomcat]
+2025-11-10 09:09:08 - Starting Servlet engine: [Apache Tomcat/10.1.8]
+2025-11-10 09:09:08 - Initializing Spring embedded WebApplicationContext
+2025-11-10 09:09:08 - Root WebApplicationContext: initialization completed in 428 ms
+[*] Starting Logback ServerSocketReceiver on port 4560
+[VULN] Receiver accepts serialized log events without validation
+[VULN] Poisoned serialized data will cause DoS (memory exhaustion)
+[*] Logback receiver started successfully
+[*] Listening on port 4560 for log events
+[VULN] Send poisoned serialized objects to trigger DoS
+2025-11-10 09:09:08 - Exposing 2 endpoint(s) beneath base path '/actuator'
+2025-11-10 09:09:08 - Tomcat started on port(s): 8080 (http) with context path ''
+2025-11-10 09:09:08 - Started VulnApplication in 0.798 seconds (process running for 0.951)
+2025-11-10 09:09:23 - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-11-10 09:09:23 - Initializing Servlet 'dispatcherServlet'
+2025-11-10 09:09:23 - Completed initialization in 1 ms
+2025-11-10 09:09:44 - Vulnerable endpoint accessed - receiver is listening on port 4560
+2025-11-10 09:09:45 - client 10.88.0.1:34158: connected

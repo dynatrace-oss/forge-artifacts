@@ -1,0 +1,110 @@
+{
+  "blueprint_id": "5415796e-38a4-451d-b7c5-b316b686f14a",
+  "name": "Tomcat Embed Core HTTP/2 Request/Response Mix-up (CVE-2024-52317)",
+  "description": "Incorrect object re-cycling and re-use vulnerability in Apache Tomcat HTTP/2 implementation. Incorrect recycling of HTTP/2 request and response objects could lead to request and/or response mix-up between users, potentially exposing sensitive data or causing authorization bypasses.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.93",
+  "cve_ids": [
+    "CVE-2024-52317"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "http2",
+    "object-recycling",
+    "information-disclosure",
+    "cwe-326",
+    "protocol-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http2-server",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "HTTP/2 Object Re-use/Recycling",
+      "cwe_ids": [
+        "CWE-326"
+      ],
+      "requires_http2": true,
+      "affects_concurrent_requests": true
+    },
+    "osv_data": {
+      "id": "GHSA-qvf5-hvjx-wm27",
+      "summary": "Apache Tomcat Request and/or response mix-up",
+      "details": "Incorrect object re-cycling and re-use vulnerability in Apache Tomcat. Incorrect recycling of the request and response used by HTTP/2 requests could lead to request and/or response mix-up between users. This issue affects Apache Tomcat: from 11.0.0-M23 through 11.0.0-M26, from 10.1.27 through 10.1.30, from 9.0.92 through 9.0.95. Users are recommended to upgrade to version 11.0.0, 10.1.31 or 9.0.96, which fixes the issue.",
+      "aliases": [
+        "BIT-tomcat-2024-52317",
+        "CVE-2024-52317"
+      ],
+      "database_specific": {
+        "severity": "MODERATE",
+        "cwe_ids": [
+          "CWE-326"
+        ],
+        "nvd_published_at": "2024-11-18T12:15:18Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.92"
+                },
+                {
+                  "fixed": "9.0.96"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-52317",
+        "https://lists.apache.org/thread/ty376mrxy1mmxtw3ogo53nc9l3co3dfs"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http2-server",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.connector.Connector;\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.coyote.http2.Http2Protocol;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-http2-vuln-test\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create temporary directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Files.createDirectories(webappDir);\n\n        System.out.println(\"[*] Starting vulnerable Tomcat HTTP/2 server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n        System.out.println(\"[*] Tomcat version: 9.0.93 (Vulnerable to CVE-2024-52317)\");\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create HTTP/2 connector\n        Connector connector = new Connector(\"org.apache.coyote.http11.Http11NioProtocol\");\n        connector.setPort(PORT);\n        \n        // VULNERABILITY: Enable HTTP/2 support\n        // The vulnerability is in HTTP/2 request/response object recycling\n        connector.addUpgradeProtocol(new Http2Protocol());\n        \n        tomcat.setConnector(connector);\n        tomcat.getService().addConnector(connector);\n\n        // Create context\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // Add vulnerable servlet that handles user data\n        Wrapper vulnServlet = ctx.createWrapper();\n        vulnServlet.setName(\"vulnerable\");\n        vulnServlet.setServletClass(VulnerableServlet.class.getName());\n        vulnServlet.setLoadOnStartup(1);\n        ctx.addChild(vulnServlet);\n        ctx.addServletMappingDecoded(\"/vulnerable\", \"vulnerable\");\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully with HTTP/2 support\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/vulnerable (POST with user data)\");\n        System.out.println(\"[VULN] HTTP/2 object recycling vulnerability - request/response mix-up possible\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "VulnerableServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\nimport java.util.Enumeration;\n\npublic class VulnerableServlet extends HttpServlet {\n    \n    @Override\n    protected void doPost(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        \n        // Read user data from request\n        String username = req.getParameter(\"username\");\n        String sessionId = req.getParameter(\"session_id\");\n        String sensitiveData = req.getParameter(\"data\");\n        \n        // Simulate processing that might trigger object recycling\n        try {\n            Thread.sleep(10); // Small delay to increase chance of concurrent request processing\n        } catch (InterruptedException e) {\n            Thread.currentThread().interrupt();\n        }\n        \n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"processed\\\",\");\n        out.println(\"  \\\"username\\\": \\\"\" + (username != null ? username : \"unknown\") + \"\\\",\");\n        out.println(\"  \\\"session_id\\\": \\\"\" + (sessionId != null ? sessionId : \"none\") + \"\\\",\");\n        out.println(\"  \\\"data\\\": \\\"\" + (sensitiveData != null ? sensitiveData : \"none\") + \"\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-52317\\\"\");\n        out.println(\"}\");\n    }\n    \n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"text/html\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"<html><body>\");\n        out.println(\"<h1>Vulnerable Endpoint (CVE-2024-52317)</h1>\");\n        out.println(\"<p>POST user data to this endpoint using HTTP/2</p>\");\n        out.println(\"<p>Protocol: \" + req.getProtocol() + \"</p>\");\n        out.println(\"</body></html>\");\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core HTTP/2\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2024-52317\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-326\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\",\");\n        out.println(\"  \\\"protocol\\\": \\\"\" + req.getProtocol() + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Vulnerable endpoint that processes user data via HTTP/2"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Information about vulnerable endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

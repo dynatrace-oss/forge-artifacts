@@ -1,0 +1,62 @@
+# Containerfile for Undertow FormAuthenticationMechanism DoS (CVE-2023-1973)
+# Standalone Undertow server with maven-shade-plugin
+
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Build executable JAR with maven-shade-plugin
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR too small - build may have failed!"; \
+        exit 1; \
+    fi && \
+    echo "✅ JAR build successful"
+
+# Runtime stage
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+
+# Install wget for health checks
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy JAR from build stage
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+# Resource limits for DoS testing
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof"
+
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE: CVE-2023-1973 (GHSA-97cq-f4jm-mv8h)"\n\
+echo "Package: io.undertow:undertow-core 2.3.0.Final"\n\
+echo "Type: FormAuthenticationMechanism DoS"\n\
+echo "Port: 8080"\n\
+echo "========================================="\n\
+echo\n\
+echo "Starting vulnerable Undertow server..."\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

@@ -1,0 +1,118 @@
+{
+  "blueprint_id": "5ebf6aeb-f39a-443c-8379-ef2cf03b7f3b",
+  "name": "Undertow Cookie Parsing Vulnerability (CVE-2023-4639)",
+  "description": "Undertow incorrectly parses cookies with certain value-delimiting characters in incoming requests. This allows an attacker to construct a cookie value to exfiltrate HttpOnly cookie values or spoof arbitrary additional cookie values, leading to unauthorized data access or modification (request smuggling via cookie manipulation).",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.2.29.Final",
+  "cve_ids": [
+    "CVE-2023-4639"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-07T00:00:00",
+  "updated_at": "2025-11-07T00:00:00",
+  "tags": [
+    "undertow",
+    "undertow-core",
+    "cookie-parsing",
+    "request-smuggling",
+    "httponly-bypass",
+    "cwe-444",
+    "application-level",
+    "http-header-injection"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http-server",
+      "framework_name": "Undertow HTTP Server",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Cookie Parsing / Request Smuggling",
+      "cwe_ids": [
+        "CWE-444"
+      ],
+      "attack_pattern": "Cookie manipulation with special delimiters",
+      "requires_http_server": true,
+      "httponly_bypass": true
+    },
+    "osv_data": {
+      "id": "GHSA-3jrv-jgp8-45v3",
+      "summary": "Undertow incorrectly parses cookies",
+      "details": "A flaw was found in Undertow, which incorrectly parses cookies with certain value-delimiting characters in incoming requests. This issue could allow an attacker to construct a cookie value to exfiltrate HttpOnly cookie values or spoof arbitrary additional cookie values, leading to unauthorized data access or modification. The main threat from this flaw impacts data confidentiality and integrity.",
+      "aliases": [
+        "CVE-2023-4639"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-444"
+        ],
+        "nvd_published_at": "2024-11-17T11:15:05Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "io.undertow:undertow-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "2.2.30.Final"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-4639",
+        "https://github.com/undertow-io/undertow/commit/1f93a979d2ac264798e5779b5b7172dfafe0066f",
+        "https://access.redhat.com/security/cve/CVE-2023-4639",
+        "https://bugzilla.redhat.com/show_bug.cgi?id=2166022"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http-server",
+      "requires_application_code": true,
+      "cookie_handling": true
+    }
+  },
+  "code_snippets": {
+    "CookieVulnerableServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.Cookie;\nimport io.undertow.server.handlers.CookieImpl;\nimport io.undertow.util.Headers;\nimport java.nio.charset.StandardCharsets;\nimport java.util.Map;\n\n/**\n * Vulnerable HTTP server demonstrating CVE-2023-4639\n * Cookie parsing vulnerability allowing HttpOnly bypass and cookie spoofing\n */\npublic class CookieVulnerableServer {\n    private static final int PORT = 8080;\n    private static final String HOST = \"0.0.0.0\";\n\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Undertow HTTP server on \" + HOST + \":\" + PORT);\n        System.out.println(\"[*] Undertow version: \" + getUndertowVersion());\n        System.out.println(\"[VULN] CVE-2023-4639: Cookie parsing vulnerability\");\n        System.out.println(\"[VULN] Improper handling of cookie value delimiters\");\n        System.out.println(\"[VULN] Allows HttpOnly cookie exfiltration and spoofing\");\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(PORT, HOST)\n                .setHandler(new CookieHandler())\n                .build();\n\n        server.start();\n\n        System.out.println(\"[*] HTTP server started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/ (health)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/vulnerable (cookie parser)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/set-cookie (set HttpOnly cookie)\");\n        System.out.println(\"[INFO] Send malformed cookies to exploit parsing vulnerability\");\n    }\n\n    private static String getUndertowVersion() {\n        try {\n            Package pkg = Undertow.class.getPackage();\n            String version = pkg.getImplementationVersion();\n            return version != null ? version : \"Unknown\";\n        } catch (Exception e) {\n            return \"Unknown\";\n        }\n    }\n\n    static class CookieHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            String path = exchange.getRequestPath();\n            \n            if (path.equals(\"/\") || path.equals(\"/api/health\")) {\n                handleHealth(exchange);\n            } else if (path.equals(\"/set-cookie\")) {\n                handleSetCookie(exchange);\n            } else if (path.equals(\"/vulnerable\")) {\n                handleVulnerable(exchange);\n            } else {\n                exchange.setStatusCode(404);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                exchange.getResponseSender().send(\"Not Found\");\n            }\n        }\n\n        private void handleHealth(HttpServerExchange exchange) {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n            String response = \"{\\n\" +\n                \"  \\\"status\\\": \\\"healthy\\\",\\n\" +\n                \"  \\\"service\\\": \\\"Undertow HTTP Server\\\",\\n\" +\n                \"  \\\"vulnerability\\\": \\\"CVE-2023-4639\\\",\\n\" +\n                \"  \\\"cwe\\\": \\\"CWE-444\\\"\\n\" +\n                \"}\";\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n\n        private void handleSetCookie(HttpServerExchange exchange) {\n            // Set HttpOnly cookie that should be protected\n            Cookie secureCookie = new CookieImpl(\"session\", \"SECRET_SESSION_ID_12345\");\n            secureCookie.setHttpOnly(true);\n            secureCookie.setSecure(false); // Allow HTTP for testing\n            secureCookie.setPath(\"/\");\n            exchange.setResponseCookie(secureCookie);\n\n            // Set another cookie for testing\n            Cookie userCookie = new CookieImpl(\"user\", \"normal_user\");\n            userCookie.setPath(\"/\");\n            exchange.setResponseCookie(userCookie);\n\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            exchange.getResponseSender().send(\"Cookies set: session (HttpOnly), user\", StandardCharsets.UTF_8);\n        }\n\n        private void handleVulnerable(HttpServerExchange exchange) {\n            // VULNERABILITY: Parse cookies from request\n            // In vulnerable versions, malformed cookie values with special delimiters\n            // can bypass HttpOnly protection or inject additional cookies\n            \n            Map<String, Cookie> cookies = exchange.getRequestCookies();\n            StringBuilder response = new StringBuilder();\n            response.append(\"Parsed Cookies:\\n\\n\");\n\n            if (cookies.isEmpty()) {\n                response.append(\"No cookies found in request.\\n\");\n                response.append(\"\\nTo test vulnerability:\\n\");\n                response.append(\"1. Visit /set-cookie to set HttpOnly cookie\\n\");\n                response.append(\"2. Send crafted Cookie header with special delimiters\\n\");\n                response.append(\"3. Example: Cookie: user=admin; session=hijacked\\n\");\n                response.append(\"4. In vulnerable versions, delimiter handling allows spoofing\\n\");\n            } else {\n                for (Map.Entry<String, Cookie> entry : cookies.entrySet()) {\n                    Cookie cookie = entry.getValue();\n                    response.append(String.format(\"  %s = %s\\n\", cookie.getName(), cookie.getValue()));\n                }\n                \n                // Check if session cookie was received (should be HttpOnly)\n                if (cookies.containsKey(\"session\")) {\n                    response.append(\"\\n[VULN] Session cookie parsed from request!\\n\");\n                    response.append(\"[VULN] HttpOnly protection may have been bypassed\\n\");\n                }\n            }\n\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            exchange.getResponseSender().send(response.toString(), StandardCharsets.UTF_8);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint with vulnerability info"
+    },
+    {
+      "path": "/set-cookie",
+      "method": "GET",
+      "description": "Sets HttpOnly session cookie for testing"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Cookie parsing endpoint vulnerable to delimiter attacks",
+      "consumes": "Cookies in request header"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.4,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

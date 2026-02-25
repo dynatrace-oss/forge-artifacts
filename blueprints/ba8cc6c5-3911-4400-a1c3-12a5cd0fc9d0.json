@@ -1,0 +1,77 @@
+{
+  "blueprint_id": "ba8cc6c5-3911-4400-a1c3-12a5cd0fc9d0",
+  "name": "Apache Axis SSL/TLS Hostname Verification Bypass",
+  "description": "SSL/TLS hostname verification bypass in Apache Axis 1.4. The JSSESocketFactory.create() method establishes SSL connections without verifying that the server certificate's CN/SAN matches the target hostname. This enables Man-in-the-Middle attacks where any valid certificate is accepted. CVE-2014-3596 is the incomplete fix for CVE-2012-5784 - distribution patches added a getCN() function with naive string parsing that can be bypassed. No fixed version was ever released to Maven Central (Axis 1.x is EOL).",
+  "package_name": "axis:axis",
+  "package_version": "1.4",
+  "cve_ids": ["CVE-2014-3596"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T19:00:00",
+  "tags": ["ssl-bypass", "hostname-verification", "mitm", "axis", "cwe-297"],
+  "metadata": {
+    "ghsa_id": "GHSA-r53v-vm87-f72c",
+    "cwe_ids": ["CWE-297"],
+    "vulnerability_type": "SSL/TLS Hostname Verification Bypass (MITM)",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2014-3596",
+      "summary": "Apache Axis does not verify that the server hostname matches the domain name in the SSL certificate CN/SAN field",
+      "details": "The getCN function in Apache Axis 1.4 and earlier does not properly verify that the server hostname matches a domain name in the subject's Common Name (CN) or subjectAltName field of the X.509 certificate, which allows man-in-the-middle attackers to spoof SSL servers via a certificate with a subject that specifies a common name in a field that is not the CN field. Incomplete fix for CVE-2012-5784.",
+      "published": "2014-08-27T00:00:00Z",
+      "modified": "2026-02-07T00:00:00Z",
+      "affected_versions": "<=1.4",
+      "fixed_versions": "none (EOL)",
+      "aliases": ["GHSA-r53v-vm87-f72c"]
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/axis-axis1-java/commit/af9c7ce8a5b0",
+      "fix_details": "Added proper hostname verification using javax.naming.ldap.LdapName for correct X.500 DN parsing. Added verifyHostName(), getCNs(), getDNSSubjectAlts() methods. Fix was committed 2019-09-09 but never released to Maven Central."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.axis.components.net.JSSESocketFactory",
+        "function": "create",
+        "role": "Creates SSL socket and completes handshake but does not verify that server certificate CN/SAN matches target hostname"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting Apache Axis Hostname Bypass Demo\");\n        System.out.println(\"[VULN] Package: axis:axis:1.4\");\n        System.out.println(\"[VULN] CVE-2014-3596: SSL hostname verification bypass\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "See container source"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Health check"
+    },
+    {
+      "path": "/vulnerable/axis-call",
+      "method": "POST",
+      "consumes": ["application/json"],
+      "produces": ["application/json"],
+      "description": "Makes HTTPS call via Axis JSSESocketFactory to demonstrate hostname bypass"
+    },
+    {
+      "path": "/vulnerable/test-hostname-verification",
+      "method": "GET",
+      "produces": ["application/json"],
+      "description": "Automated test: creates local HTTPS server with wrong CN, connects via Axis"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 4.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "MEDIUM"
+}

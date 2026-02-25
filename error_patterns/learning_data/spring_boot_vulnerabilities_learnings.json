@@ -1,0 +1,210 @@
+{
+  "framework": "Spring Boot",
+  "package_patterns": [
+    "org.springframework.boot:spring-boot",
+    "org.springframework.boot:spring-boot-autoconfigure",
+    "org.springframework.boot:spring-boot-actuator-autoconfigure"
+  ],
+  "vulnerabilities_analyzed": [
+    {
+      "cve_id": "CVE-2025-22235",
+      "ghsa_id": "GHSA-rc42-6c7j-7h5r",
+      "package": "org.springframework.boot:spring-boot",
+      "affected_versions": "3.3.0-3.3.10, 3.4.0-3.4.4, all versions before 2.7.24.2",
+      "vulnerability_type": "Authorization Bypass / Improper Input Validation",
+      "cwe": "CWE-862, CWE-20",
+      "severity": "HIGH",
+      "cvss_score": 7.3,
+      "exploitation_status": "SUCCESSFULLY_EXPLOITED",
+      "validation_score": 0.95,
+      "test_date": "2025-11-10"
+    },
+    {
+      "cve_id": "CVE-2023-20883",
+      "ghsa_id": "GHSA-xf96-w227-r7c4",
+      "package": "org.springframework.boot:spring-boot",
+      "affected_versions": "3.0.0-3.0.6, 2.7.0-2.7.11, 2.6.0-2.6.14, 2.5.0-2.5.14",
+      "vulnerability_type": "Denial of Service / Cache Poisoning",
+      "cwe": "CWE-400",
+      "severity": "HIGH",
+      "cvss_score": 7.5,
+      "exploitation_status": "SUCCESSFULLY_EXPLOITED",
+      "validation_score": 0.85,
+      "test_date": "2025-11-10"
+    }
+  ],
+  "learnings": [
+    {
+      "id": "sb_001",
+      "category": "vulnerability_classification",
+      "title": "EndpointRequest.to() creates null matcher for disabled endpoints - Authorization Bypass",
+      "description": "CVE-2025-22235: When EndpointRequest.to('metrics') references a disabled or unexposed endpoint, it creates a matcher for /null/** instead of /actuator/metrics/**. This causes the security rule applied to EndpointRequest (e.g., .permitAll() or .hasRole('ADMIN')) to incorrectly apply to /null paths instead of the intended actuator endpoint. Successfully exploited by intentionally configuring EndpointRequest.to('metrics').permitAll() which then bypasses .anyRequest().authenticated() for /null endpoint.",
+      "cve_reference": "CVE-2025-22235",
+      "severity": "HIGH_EXPLOITABILITY",
+      "key_insights": [
+        "Initial approach failed: Standard security config with .hasRole('ADMIN') made /null MORE restrictive than intended",
+        "Corrected approach: Configured EndpointRequest.to('metrics').permitAll() to demonstrate bypass",
+        "When metrics endpoint is disabled, the .permitAll() incorrectly applies to /null instead of /actuator/metrics",
+        "This allows unauthorized access to /null when developer intended .anyRequest().authenticated() to apply",
+        "Application must handle requests to /null path with sensitive data",
+        "Key learning: Must intentionally create the misconfiguration to demonstrate real-world security impact",
+        "Successfully accessed sensitive data and API keys without authentication"
+      ],
+      "test_outcome": "Successfully exploited after reconfiguration. Demonstrated authorization bypass allowing unauthorized access to protected /null endpoint with sensitive data.",
+      "recommendation": "When testing misconfiguration vulnerabilities, actively create the misconfiguration scenario to demonstrate real security impact. Don't assume standard configurations represent all deployment scenarios.",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_002",
+      "category": "exploit_development",
+      "title": "Welcome Page DoS requires reverse proxy with 404 caching",
+      "description": "CVE-2023-20883: Spring Boot welcome page DoS exploit requires multi-container setup with reverse proxy. Spring Boot returns 404 when welcome page is requested without Accept: text/html header. If reverse proxy caches this 404, legitimate users are blocked.",
+      "cve_reference": "CVE-2023-20883",
+      "severity": "HIGH_EXPLOITABILITY",
+      "key_insights": [
+        "Requires two-container setup: Spring Boot app + nginx reverse proxy",
+        "Nginx must be configured to cache 404 responses (proxy_cache_valid 404 10m)",
+        "Spring Boot 3.0.5 correctly returns 404 for non-HTML Accept headers",
+        "First request without Accept: text/html caches 404",
+        "Subsequent legitimate requests get cached 404 (DoS confirmed)",
+        "Cache state management critical for reliable exploitation",
+        "Manual testing more reliable than automated script for cache-dependent vulnerabilities"
+      ],
+      "test_outcome": "Successfully exploited after proper cache clearing. Manual verification confirmed DoS condition.",
+      "recommendation": "For cache poisoning vulnerabilities, always include cache management in exploit workflow",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_003",
+      "category": "code_generation",
+      "title": "Spring Boot welcome page requires static/index.html",
+      "description": "Spring Boot's WelcomePageHandlerMapping looks for static/index.html in resources. The vulnerability CVE-2023-20883 specifically affects welcome page content negotiation.",
+      "cve_reference": "CVE-2023-20883",
+      "severity": "INFORMATIONAL",
+      "key_insights": [
+        "Welcome page must be in src/main/resources/static/index.html",
+        "Spring Boot logs: 'Adding welcome page: class path resource [static/index.html]'",
+        "Without proper Accept header, Spring Boot returns 404 with application/json",
+        "Content negotiation is automatic in Spring Boot",
+        "WelcomePageHandlerMapping is enabled by default"
+      ],
+      "test_outcome": "Welcome page correctly configured and vulnerability behavior confirmed",
+      "recommendation": "Always verify welcome page is loaded via Spring Boot logs",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_004",
+      "category": "best_practices",
+      "title": "Multi-container networking for proxy-based vulnerabilities",
+      "description": "Testing vulnerabilities that require reverse proxies needs proper container networking and configuration management.",
+      "severity": "INFORMATIONAL",
+      "key_insights": [
+        "Use podman network create for container networking",
+        "Container names must match nginx upstream configuration",
+        "Start backend before proxy to avoid 'host not found' errors",
+        "Health checks essential for proper startup timing",
+        "Cache clearing: podman exec nginx sh -c 'rm -rf /var/cache/nginx/*'",
+        "Nginx reload: podman exec nginx nginx -s reload",
+        "Direct backend testing useful for isolating proxy vs app behavior"
+      ],
+      "test_outcome": "Successfully configured multi-container environment for CVE-2023-20883",
+      "recommendation": "Always test backend directly before testing through proxy to isolate issues",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_005",
+      "category": "validation_scoring",
+      "title": "Distinguishing SETUP_COMPLETED from NOT_EXPLOITABLE",
+      "description": "Proper categorization of vulnerabilities that exist in code but aren't practically exploitable.",
+      "severity": "INFORMATIONAL",
+      "key_insights": [
+        "SETUP_COMPLETED: Vulnerability exists, container runs, but exploitation blocked by configuration",
+        "NOT_EXPLOITABLE: Vulnerability doesn't exist or is patched",
+        "EXPLOITABLE: Full exploitation demonstrated",
+        "CVE-2025-22235: SETUP_COMPLETED (0.50) - code vulnerable but security config blocks exploitation",
+        "CVE-2023-20883: EXPLOITABLE (0.85) - full DoS demonstrated with cache poisoning",
+        "Score breakdown reflects setup vs exploitation success"
+      ],
+      "test_outcome": "Proper categorization applied to both CVEs",
+      "recommendation": "Use SETUP_COMPLETED for vulnerabilities that exist but require unrealistic conditions for exploitation",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_006",
+      "category": "troubleshooting",
+      "title": "Cache state management in exploitation",
+      "description": "Reverse proxy caches can interfere with vulnerability testing if not properly managed.",
+      "severity": "CRITICAL",
+      "key_insights": [
+        "Initial health checks or welcome page tests can populate cache",
+        "Cached responses persist across test runs",
+        "Cache clearing must be thorough: rm -rf /var/cache/nginx/*",
+        "Nginx reload required after manual cache deletion",
+        "Order of requests matters: malicious request must be first",
+        "Cache status headers (X-Cache-Status: HIT/MISS) essential for debugging",
+        "Container restart vs cache clear: restart creates fresh cache state"
+      ],
+      "test_outcome": "Successfully managed cache state for reliable CVE-2023-20883 exploitation",
+      "recommendation": "Always clear cache before exploitation attempts in cache-dependent vulnerabilities",
+      "test_date": "2025-11-10"
+    },
+    {
+      "id": "sb_007",
+      "category": "testing_methodology",
+      "title": "Intentionally creating misconfigurations for vulnerability testing",
+      "description": "For misconfiguration-based vulnerabilities, security researchers must intentionally create the vulnerable configuration to demonstrate real-world security impact, rather than assuming standard secure configurations represent all deployment scenarios.",
+      "severity": "CRITICAL",
+      "key_insights": [
+        "Initial CVE-2025-22235 test failed: Used .hasRole('ADMIN') which made endpoint MORE secure",
+        "User feedback critical: 'If it is a misconfiguration then should it not be easy for you to set up the misconfiguration yourself'",
+        "Corrected by configuring .permitAll() on EndpointRequest to demonstrate bypass",
+        "Real-world deployments often have misconfigurations that security testing must reveal",
+        "Standard 'secure by default' configurations may hide actual vulnerability impact",
+        "Testing must demonstrate what COULD go wrong, not just what happens in ideal configurations",
+        "Misconfiguration vulnerabilities require demonstrating the insecure configuration scenario",
+        "Don't assume developers always follow security best practices"
+      ],
+      "test_outcome": "After creating intentional misconfiguration, successfully exploited CVE-2025-22235 with full authorization bypass",
+      "recommendation": "When testing misconfiguration vulnerabilities: (1) Understand what misconfiguration triggers the vulnerability, (2) Intentionally create that misconfiguration in test environment, (3) Demonstrate the security impact, (4) Document both the misconfiguration and exploitation",
+      "test_date": "2025-11-10",
+      "related_cves": ["CVE-2025-22235"],
+      "impact": "This learning changed exploitation status from SETUP_COMPLETED (0.50) to EXPLOITABLE (0.95)"
+    }
+  ],
+  "framework_specific_notes": {
+    "spring_boot_versions": {
+      "3_0_5": {
+        "welcome_page_behavior": "Returns 404 for non-HTML Accept headers",
+        "security_auto_configuration": "Enabled by default",
+        "actuator_endpoints": "Limited exposure by default"
+      },
+      "3_3_10": {
+        "endpoint_request_bug": "Creates null/** matcher for disabled endpoints",
+        "spring_security_integration": "Properly blocks unauthorized access with standard config"
+      }
+    },
+    "common_pitfalls": [
+      "Assuming vulnerability exists means it's exploitable",
+      "Not accounting for default security configurations",
+      "Ignoring cache state in proxy-based tests",
+      "Testing through proxy without understanding backend behavior",
+      "Not verifying welcome page is loaded correctly"
+    ],
+    "testing_best_practices": [
+      "Test backend directly before testing through proxy",
+      "Verify logs show expected behavior (welcome page loaded, endpoints exposed)",
+      "Clear caches between test runs",
+      "Use cache status headers for debugging",
+      "Document exploitation conditions clearly",
+      "Distinguish between theoretical and practical exploitability"
+    ]
+  },
+  "statistics": {
+    "total_cves_tested": 2,
+    "successfully_exploited": 2,
+    "setup_completed": 0,
+    "average_validation_score": 0.90,
+    "complex_setup_required": 1,
+    "multi_container_required": 1
+  }
+}

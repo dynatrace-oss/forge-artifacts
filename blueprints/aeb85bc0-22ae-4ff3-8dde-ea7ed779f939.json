@@ -1,0 +1,54 @@
+{
+  "blueprint_id": "aeb85bc0-22ae-4ff3-8dde-ea7ed779f939",
+  "cve_id": "CVE-2016-3674",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.8",
+  "vulnerability_type": "XML_EXTERNAL_ENTITY",
+  "cwe_id": "CWE-611",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "Spring Boot entry point for XStream XXE demo",
+    "VulnerableController.java": "Controller with 3 endpoints exercising DomDriver, Dom4JDriver, and JDomDriver. Each creates XStream with the specific driver and calls fromXML() on untrusted XML input."
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": ["/vulnerable/dom", "/vulnerable/dom4j", "/vulnerable/jdom"]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "com.thoughtworks.xstream.io.xml.DomDriver",
+      "method": "<init>",
+      "evidence": "Constructor sets disallow-doctype-decl to false, explicitly allowing DOCTYPE declarations. XXE payload with external entity resolves to file contents. Fix in 1.4.9 changes to true."
+    },
+    {
+      "class": "com.thoughtworks.xstream.io.xml.Dom4JDriver",
+      "method": "createReader",
+      "evidence": "createReader() uses new SAXReader() without XXE protection. External entities in XML are resolved by the unprotected parser. Fix in 1.4.9 adds createReader() helper with XXE features disabled."
+    },
+    {
+      "class": "com.thoughtworks.xstream.io.xml.JDomDriver",
+      "method": "createReader",
+      "evidence": "createReader() uses new SAXBuilder() without XXE protection. External entities resolved during parsing. Fix in 1.4.9 adds createBuilder() helper with XXE features disabled."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "summary": "XStream XXE via multiple XML drivers",
+      "details": "Multiple XML external entity (XXE) vulnerabilities in the (1) Dom4JDriver, (2) DomDriver, (3) JDomDriver, (4) JDom2Driver, (5) SjsxpDriver, (6) StandardStaxDriver, and (7) WstxDriver drivers in XStream before 1.4.9 allow remote attackers to read arbitrary files via a crafted XML document.",
+      "aliases": ["GHSA-rgh3-987h-wpmw"],
+      "severity": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/x-stream/xstream/commit/5b5cd6d8137f645c5d57b648afb1a305967aa7f4",
+        "https://github.com/x-stream/xstream/commit/696ec886a23dae880cf12e34e1fe09c5df8fe946"
+      ],
+      "fix_description": "Fix XXE vulnerability for all XML drivers. DomDriver: changed disallow-doctype-decl from false to true. Dom4JDriver: createReader() now uses properly configured SAXReader with disallow-doctype-decl=true, external-general-entities=false, external-parameter-entities=false. JDomDriver: createReader() now uses createBuilder() with DTD feature disabled."
+    }
+  }
+}

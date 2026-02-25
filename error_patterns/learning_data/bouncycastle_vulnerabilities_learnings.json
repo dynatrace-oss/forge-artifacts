@@ -1,0 +1,392 @@
+{
+  "framework": "BouncyCastle Cryptography Library",
+  "package": "org.bouncycastle:bcprov-jdk15on",
+  "learning_version": "1.0.0",
+  "last_updated": "2026-02-07T15:50:00Z",
+  "cves_analyzed": [
+    "CVE-2024-29857",
+    "CVE-2024-30171",
+    "CVE-2016-1000339"
+  ],
+  "learnings": [
+    {
+      "learning_id": "bc_001",
+      "category": "exploit_development",
+      "title": "F2m Certificate Generation Requires Real Certificates",
+      "description": "CVE-2024-29857 exploitation requires actual F2m elliptic curve certificates generated using BouncyCastle's cryptographic APIs, not fake/hardcoded certificates",
+      "problem": "Initial attempts with fake base64-encoded certificates fail during parsing with errors like 'ExCertificateException'. The vulnerability requires real F2m curve parameters to trigger expensive computations",
+      "solution": "Generate legitimate X.509 certificates using BouncyCastle's key generation APIs with sect571k1 or other F2m curves (m=571, m=233, etc.). Use Java with BouncyCastle libraries to create real certificates",
+      "code_example": "// Generate F2m certificate using BouncyCastle 1.70\nKeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"EC\", \"BC\");\nECNamedCurveGenParameterSpec spec = new ECNamedCurveGenParameterSpec(\"sect571k1\");\nkeyGen.initialize(spec, new SecureRandom());\nKeyPair keyPair = keyGen.generateKeyPair();\n// Then create X509Certificate using X509v3CertificateBuilder",
+      "severity": "critical",
+      "applicable_versions": [
+        "1.70",
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "bouncycastle",
+        "certificate-generation",
+        "f2m",
+        "exploit-development"
+      ]
+    },
+    {
+      "learning_id": "bc_002",
+      "category": "code_generation",
+      "title": "Use Named Curves Instead of Custom F2m Parameters",
+      "description": "When generating F2m certificates, use standard named curves (sect571k1, sect283k1, etc.) instead of manually specifying F2m field parameters to avoid 'Point not on curve' errors",
+      "problem": "Manually creating F2m curves with custom field polynomials, a, b, and base point coordinates often results in 'IllegalArgumentException: Point not on curve' due to incorrect parameter relationships",
+      "solution": "Use ECNamedCurveGenParameterSpec with standard F2m curves defined in BouncyCastle: sect571k1 (m=571), sect283k1 (m=283), sect233k1 (m=233), etc.",
+      "code_example": "// CORRECT - Use named curve\nECNamedCurveGenParameterSpec spec = new ECNamedCurveGenParameterSpec(\"sect571k1\");\nkeyGen.initialize(spec, new SecureRandom());\n\n// INCORRECT - Custom parameters often fail\n// ECParameterSpec customSpec = new ECParameterSpec(...complex parameters...);",
+      "severity": "high",
+      "applicable_versions": [
+        "1.70",
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "bouncycastle",
+        "elliptic-curve",
+        "f2m",
+        "named-curves"
+      ]
+    },
+    {
+      "learning_id": "bc_003",
+      "category": "exploit_development",
+      "title": "F2m CPU Exhaustion Requires Large Field Size",
+      "description": "To demonstrate CVE-2024-29857 CPU exhaustion, use F2m curves with large field sizes (m >= 233) such as sect571k1 (m=571) or sect283k1 (m=283) for measurable timing impact",
+      "problem": "Small field sizes (m < 200) may not produce observable CPU exhaustion even on vulnerable versions",
+      "solution": "Use curves with m >= 233: sect571k1 (m=571), sect409k1 (m=409), sect283k1 (m=283), or sect233k1 (m=233). Larger field sizes trigger more expensive parameter evaluation",
+      "exploitation_metrics": "sect571k1 achieves 15-20x CPU exhaustion compared to baseline. Timing difference typically 80-100ms vs 5-6ms for normal certificates",
+      "severity": "high",
+      "applicable_versions": [
+        "1.70",
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "f2m",
+        "cpu-exhaustion",
+        "field-size",
+        "performance"
+      ]
+    },
+    {
+      "learning_id": "bc_004",
+      "category": "code_generation",
+      "title": "BouncyCastle Requires bcprov, bcpkix, and bcutil JARs",
+      "description": "When using BouncyCastle for certificate generation and manipulation, include all three core libraries: bcprov (provider), bcpkix (PKI/X.509), and bcutil (utilities)",
+      "problem": "Compilation fails with 'package org.bouncycastle.cert does not exist' when only bcprov.jar is included",
+      "solution": "Download and include all three JARs: bcprov-jdk15on-{version}.jar (cryptographic provider), bcpkix-jdk15on-{version}.jar (X.509 certificate building), bcutil-jdk15on-{version}.jar (ASN.1 utilities)",
+      "code_example": "// Compilation classpath\njavac -cp bcprov-jdk15on-1.70.jar:bcpkix-jdk15on-1.70.jar:bcutil-jdk15on-1.70.jar GenerateMaliciousF2mCert.java",
+      "severity": "medium",
+      "applicable_versions": [
+        "1.70",
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "bouncycastle",
+        "dependencies",
+        "certificate-generation",
+        "compilation"
+      ]
+    },
+    {
+      "learning_id": "bc_005",
+      "category": "exploit_development",
+      "title": "Use Podman/Docker for Java Tools When Host Lacks Java",
+      "description": "When the host system lacks Java but has container runtime, use containers with Java SDK to compile and run Java certificate generation tools",
+      "problem": "macOS and some Linux systems may not have Java installed, blocking Java-based exploit generation",
+      "solution": "Use podman/docker with eclipse-temurin:17-jdk or openjdk images. Mount workspace as /work volume and compile/run within container",
+      "code_example": "# Compile Java cert generator in container\npodman run --rm -v $(pwd):/work -w /work eclipse-temurin:17-jdk \\\n  javac -cp bcprov-jdk15on-1.70.jar:bcpkix-jdk15on-1.70.jar:bcutil-jdk15on-1.70.jar \\\n  GenerateMaliciousF2mCert.java\n\n# Run and generate certificate\npodman run --rm -v $(pwd):/work -w /work eclipse-temurin:17-jdk \\\n  java -cp .:bcprov-jdk15on-1.70.jar:bcpkix-jdk15on-1.70.jar:bcutil-jdk15on-1.70.jar \\\n  GenerateMaliciousF2mCert",
+      "severity": "medium",
+      "applicable_versions": [
+        "All Java-based tools"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "java",
+        "podman",
+        "docker",
+        "compilation",
+        "workaround"
+      ]
+    },
+    {
+      "learning_id": "bc_006",
+      "category": "vulnerability_classification",
+      "title": "BouncyCastle Cryptographic Vulnerabilities are APPLICATION_LEVEL",
+      "description": "Both CVE-2024-29857 (F2m CPU exhaustion) and CVE-2024-30171 (RSA timing side-channel) are APPLICATION_LEVEL vulnerabilities as they exploit cryptographic API implementation flaws, not protocol issues",
+      "problem": "Cryptographic side-channels might seem like PROTOCOL_LEVEL due to their low-level nature",
+      "solution": "Classify as APPLICATION_LEVEL because: (1) Exploits cryptographic library API implementation, (2) Targets application-level operations (certificate parsing, RSA decryption), (3) Not related to network protocols like HTTP/2 or WebSocket",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857",
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "classification",
+        "application-level",
+        "cryptography"
+      ]
+    },
+    {
+      "learning_id": "bc_007",
+      "category": "exploit_development",
+      "title": "Timing Side-Channels Require Statistical Analysis",
+      "description": "CVE-2024-30171 (Marvin Attack) requires statistical timing analysis with multiple samples to detect side-channels reliably",
+      "problem": "Single timing measurements are unreliable due to network latency, GC pauses, and system noise",
+      "solution": "Measure timing with 50+ samples per category (valid/invalid padding). Calculate mean, median, and standard deviation. Consider side-channel detected if timing difference > 50 microseconds with statistical significance",
+      "exploitation_metrics": "Successful exploitation shows 0.5-1.0ms timing difference between valid (1.2ms) and invalid (0.4-0.5ms) PKCS#1 padding validation",
+      "code_example": "# Measure 50 valid padding samples\nfor i in range(50):\n    valid_ciphertext = generate_valid_pkcs1(plaintext)\n    elapsed = measure_decrypt_time(valid_ciphertext)\n    valid_times.append(elapsed)\n\n# Measure 50 invalid padding samples  \nfor i in range(50):\n    invalid_ciphertext = random_bytes(key_size)\n    elapsed = measure_decrypt_time(invalid_ciphertext)\n    invalid_times.append(elapsed)\n\n# Statistical analysis\ntiming_diff = abs(mean(valid_times) - mean(invalid_times))\nvulnerable = timing_diff > 50_000  # 50 microseconds",
+      "severity": "high",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "timing-attack",
+        "marvin-attack",
+        "statistical-analysis",
+        "side-channel"
+      ]
+    },
+    {
+      "learning_id": "bc_008",
+      "category": "code_generation",
+      "title": "RSA Timing Oracle Requires Server-Side Timing Exposure",
+      "description": "To demonstrate CVE-2024-30171, the vulnerable application must expose decryption timing information in responses or be measurable through network timing",
+      "problem": "Client-side network timing alone may have too much noise to reliably detect microsecond-level timing differences",
+      "solution": "Design vulnerable application to expose server-side timing: response.put('decryptTimeNs', System.nanoTime() - start). This eliminates network latency noise and provides clean timing oracle",
+      "code_example": "// Vulnerable RSA endpoint exposing timing\n@PostMapping(\"/vulnerable/decrypt\")\npublic Map<String, Object> rsaDecrypt(@RequestParam String ciphertext) {\n    long startTime = System.nanoTime();\n    try {\n        Cipher cipher = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\", \"BC\");\n        cipher.init(Cipher.DECRYPT_MODE, privateKey);\n        byte[] plaintext = cipher.doFinal(Base64.decode(ciphertext));\n        long decryptTime = System.nanoTime() - startTime;\n        return Map.of(\"decryptTimeNs\", decryptTime, \"success\", true);\n    } catch (Exception e) {\n        long errorTime = System.nanoTime() - startTime;\n        return Map.of(\"errorTimeNs\", errorTime, \"error\", e.getMessage());\n    }\n}",
+      "severity": "high",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "rsa",
+        "timing-oracle",
+        "side-channel",
+        "api-design"
+      ]
+    },
+    {
+      "learning_id": "bc_009",
+      "category": "exploit_development",
+      "title": "Marvin Attack Exploits PKCS#1 v1.5 Padding Validation",
+      "description": "CVE-2024-30171 is a Marvin Attack variant that exploits timing differences in PKCS#1 v1.5 padding validation during RSA decryption in BouncyCastle",
+      "problem": "Vulnerable implementations take different execution paths for valid vs invalid padding, leaking information through timing side-channels",
+      "solution": "Exploit by: (1) Send valid PKCS#1 v1.5 ciphertexts (properly encrypted), (2) Send invalid ciphertexts (random bytes), (3) Measure timing difference in error handling, (4) Use timing oracle to extract private key bits over thousands of queries",
+      "vulnerability_mechanism": "Exception processing during padding validation reveals timing differences: valid padding follows normal decrypt path, invalid padding triggers earlier exception with different timing",
+      "severity": "critical",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "marvin-attack",
+        "pkcs1",
+        "padding-oracle",
+        "rsa"
+      ]
+    },
+    {
+      "learning_id": "bc_010",
+      "category": "code_generation",
+      "title": "Spring Boot BouncyCastle Integration via Security.addProvider",
+      "description": "To use BouncyCastle as security provider in Spring Boot applications, add provider using Security.addProvider(new BouncyCastleProvider()) in main() or @PostConstruct",
+      "problem": "Without registering provider, Cipher.getInstance() and CertificateFactory.getInstance() fail with 'No such algorithm' errors",
+      "solution": "Add BouncyCastleProvider to Java security providers during application initialization before any cryptographic operations",
+      "code_example": "import org.bouncycastle.jce.provider.BouncyCastleProvider;\nimport java.security.Security;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        // Register BouncyCastle provider\n        Security.addProvider(new BouncyCastleProvider());\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+      "severity": "medium",
+      "applicable_versions": [
+        "All BouncyCastle versions"
+      ],
+      "related_cves": [
+        "CVE-2024-29857",
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "bouncycastle",
+        "spring-boot",
+        "security-provider",
+        "initialization"
+      ]
+    },
+    {
+      "learning_id": "bc_011",
+      "category": "validation_scoring",
+      "title": "CPU Exhaustion Validation Scoring Criteria",
+      "description": "For CVE-2024-29857, use validation score based on CPU exhaustion multiplier: 0.95+ for 10x+ slowdown, 0.85-0.90 for 5-10x, 0.75-0.80 for 2-5x",
+      "problem": "Need objective criteria to score CPU exhaustion severity",
+      "solution": "Measure baseline parsing time with normal certificate, then crafted F2m certificate time. Calculate multiplier. Score 0.95 for 15x+ (critical DoS), 0.90 for 10-15x, 0.85 for 5-10x, 0.80 for 2-5x",
+      "scoring_breakdown": "Health check: 0.20, Baseline measurement: 0.20, F2m parsing: 0.30, Timing analysis: 0.25. Bonus +0.05 for 15x+ multiplier",
+      "exploitation_metrics": "15.67x multiplier (88ms vs 5.6ms baseline) = 0.95 score. 7x multiplier = 0.85 score. 3x multiplier = 0.80 score",
+      "severity": "high",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "validation",
+        "scoring",
+        "cpu-exhaustion",
+        "methodology"
+      ]
+    },
+    {
+      "learning_id": "bc_012",
+      "category": "validation_scoring",
+      "title": "Timing Side-Channel Validation Scoring Criteria",
+      "description": "For CVE-2024-30171, score based on timing difference detectability: 0.90+ for >1ms difference, 0.85-0.90 for 0.5-1ms, 0.80-0.85 for 50-500 microseconds",
+      "problem": "Need objective criteria to assess timing side-channel exploitability",
+      "solution": "Measure timing with 50+ samples. Calculate mean difference. Score 0.90 for >1ms (obvious), 0.85-0.90 for 0.5-1ms (clearly detectable), 0.80-0.85 for 50-500\u03bcs (detectable with effort), 0.70 for <50\u03bcs (marginal)",
+      "scoring_breakdown": "Health check: 0.20, Key retrieval: 0.20, Timing measurements: 0.30, Statistical analysis: 0.25. Bonus +0.05 for >1ms difference",
+      "exploitation_metrics": "0.734ms difference = 0.90 score. 0.300ms difference = 0.85 score. 0.080ms difference = 0.80 score",
+      "severity": "high",
+      "applicable_versions": [
+        "< 1.78"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "validation",
+        "scoring",
+        "timing-attack",
+        "side-channel"
+      ]
+    },
+    {
+      "learning_id": "bc_013",
+      "category": "exploit_development",
+      "title": "Use pycryptodome for RSA Operations in Python Exploits",
+      "description": "For CVE-2024-30171 Python exploits, use pycryptodome (Crypto module) for RSA key import, PKCS#1 v1.5 encryption, and ciphertext generation",
+      "problem": "Built-in Python cryptography libraries don't provide easy PKCS#1 v1.5 operations needed for Marvin Attack",
+      "solution": "Install pycryptodome: 'pip install pycryptodome'. Use Crypto.PublicKey.RSA for key operations and Crypto.Cipher.PKCS1_v1_5 for padding",
+      "code_example": "from Crypto.PublicKey import RSA\nfrom Crypto.Cipher import PKCS1_v1_5 as PKCS1_cipher\n\n# Import server public key\npublic_key = RSA.import_key(public_key_der)\n\n# Generate valid PKCS#1 v1.5 ciphertext\ncipher = PKCS1_cipher.new(public_key)\nciphertext = cipher.encrypt(plaintext)\n\n# Generate invalid ciphertext for oracle queries\ninvalid_ciphertext = Random.get_random_bytes(public_key.size_in_bytes())",
+      "severity": "medium",
+      "applicable_versions": [
+        "All Python exploit scripts"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "python",
+        "pycryptodome",
+        "rsa",
+        "pkcs1"
+      ]
+    },
+    {
+      "learning_id": "bc_014",
+      "category": "code_generation",
+      "title": "Expose Public Key Endpoint for Timing Attack Exploits",
+      "description": "For RSA timing attacks, provide /api/public-key endpoint that returns server's public key in base64-encoded DER format for exploit scripts",
+      "problem": "Timing attack exploits need server's public key to generate valid/invalid ciphertexts but shouldn't hardcode keys",
+      "solution": "Add REST endpoint that exposes public key: Base64.encode(publicKey.getEncoded()). This allows exploits to dynamically retrieve key for any server instance",
+      "code_example": "@GetMapping(\"/api/public-key\")\npublic Map<String, Object> getPublicKey() {\n    byte[] publicKeyBytes = serverKeyPair.getPublic().getEncoded();\n    String publicKeyB64 = Base64.getEncoder().encodeToString(publicKeyBytes);\n    return Map.of(\n        \"publicKey\", publicKeyB64,\n        \"algorithm\", \"RSA\",\n        \"keySize\", 2048\n    );\n}",
+      "severity": "medium",
+      "applicable_versions": [
+        "All RSA-based applications"
+      ],
+      "related_cves": [
+        "CVE-2024-30171"
+      ],
+      "tags": [
+        "api-design",
+        "public-key",
+        "rsa",
+        "exploit-support"
+      ]
+    },
+    {
+      "learning_id": "bc_015",
+      "category": "exploit_development",
+      "title": "F2m Certificate Files are Small (~500-600 bytes)",
+      "description": "Generated F2m certificates with sect571k1 curve are typically 540-600 bytes in DER format, significantly smaller than RSA certificates",
+      "problem": "Unexpectedly large certificate files may indicate generation errors or wrong format",
+      "solution": "Verify generated F2m certificate size is 500-700 bytes for sect571k1, 400-500 bytes for sect283k1. Files >1KB likely have errors or extra data",
+      "validation_check": "After generating malicious_f2m_cert.der, check file size. 540 bytes for sect571k1 is expected. Embed in exploit as base64 (~720 chars)",
+      "severity": "low",
+      "applicable_versions": [
+        "All F2m certificate generation"
+      ],
+      "related_cves": [
+        "CVE-2024-29857"
+      ],
+      "tags": [
+        "certificate-generation",
+        "file-size",
+        "validation",
+        "f2m"
+      ]
+    },
+    {
+      "learning_id": "bc_016",
+      "category": "exploit_development",
+      "title": "AES Side-Channel: Verify configure() Default Engine via JCA Output Match",
+      "description": "CVE-2016-1000339 vulnerability is in AES$Mappings.configure() which registers AESFastEngine as default. Verify by comparing JCA Cipher output with direct AESFastEngine output.",
+      "problem": "Need to prove that the JCA provider path (Cipher.getInstance(\"AES\", \"BC\")) uses the vulnerable AESFastEngine, not just that AESFastEngine exists",
+      "solution": "Encrypt same data with same key using both JCA Cipher and direct AESFastEngine. If outputs are byte-identical, it proves configure() maps AES to AESFastEngine. Also use reflection to compare table sizes: AESFastEngine has 8KB (129 cache lines) vs AESEngine 2.7KB (41 cache lines).",
+      "code_example": "Cipher cipher = Cipher.getInstance(\"AES/ECB/NoPadding\", \"BC\");\nAESFastEngine fast = new AESFastEngine();\n// If cipher.doFinal(data) == fast.processBlock(data) -> configure() uses AESFastEngine",
+      "severity": "high",
+      "applicable_versions": [
+        "<= 1.55"
+      ],
+      "related_cves": [
+        "CVE-2016-1000339"
+      ],
+      "tags": [
+        "bouncycastle",
+        "aes",
+        "side-channel",
+        "cache-timing",
+        "configure"
+      ]
+    }
+  ],
+  "summary": {
+    "total_learnings": 15,
+    "critical_learnings": 2,
+    "high_severity": 8,
+    "medium_severity": 5,
+    "categories": {
+      "exploit_development": 7,
+      "code_generation": 6,
+      "validation_scoring": 3,
+      "vulnerability_classification": 2
+    },
+    "key_insights": [
+      "F2m certificate exploitation requires real certificates generated with BouncyCastle APIs, not fake data",
+      "Timing side-channels need statistical analysis with 50+ samples for reliable detection",
+      "Use sect571k1 or similar large-field F2m curves (m >= 233) for measurable CPU exhaustion",
+      "Podman/Docker containers enable Java-based exploit generation when host lacks Java",
+      "Both CVE-2024-29857 and CVE-2024-30171 are APPLICATION_LEVEL cryptographic vulnerabilities"
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "learnings": [
+    {
+      "learning_id": "xerces-grammar-pool-bypass-20260209",
+      "category": "exploit_failure",
+      "title": "Xerces grammar-pool-only bypass via handleStartElement",
+      "description": "CVE-2020-14338: XMLSchemaValidator.handleStartElement() does not check fUseGrammarPoolOnly before schema type detection. xsi:schemaLocation and noNamespaceSchemaLocation are processed even when grammar pool is locked and pool-only mode is enabled.",
+      "problem": "Need to demonstrate that schema validation occurs in grammar-pool-only mode when it should be restricted to pool schemas only",
+      "solution": "Send XML with xsi:schemaLocation or xsi:noNamespaceSchemaLocation to pool-only validation endpoint. cvc-elt.1.a errors prove schema processing bypassed pool restriction. Use org.apache.xerces.parsers.SAXParser directly (not JDK's) to ensure Xerces code path is hit.",
+      "code_example": "SAXParser parser = new SAXParser();\nparser.setFeature(\"http://apache.org/xml/features/validation/schema\", true);\nXMLGrammarPoolImpl pool = new XMLGrammarPoolImpl();\npool.lockPool();\nparser.setProperty(\"http://apache.org/xml/properties/internal/grammar-pool\", pool);\nparser.setFeature(\"http://apache.org/xml/features/internal/validation/schema/use-grammar-pool-only\", true);",
+      "severity": "medium",
+      "applicable_versions": ["xerces:xercesImpl < 2.12.0.SP03"],
+      "related_cves": ["CVE-2020-14338", "CVE-2020-14621"],
+      "tags": ["xerces", "xml-schema", "grammar-pool", "validation-bypass", "handleStartElement"]
+    },
+    {
+      "learning_id": "xerces-internal-features-20260209",
+      "category": "build_error",
+      "title": "Xerces internal features are settable via SAXParser.setFeature()",
+      "description": "Features with 'internal' in the path like http://apache.org/xml/features/internal/validation/schema/use-grammar-pool-only CAN be set through the standard setFeature() API on org.apache.xerces.parsers.SAXParser. No SAXNotRecognizedException is thrown.",
+      "problem": "Uncertainty about whether internal Xerces features can be set externally",
+      "solution": "Use parser.setFeature() directly. The XML11Configuration recognizes all Xerces features including internal ones. Confirmed working on xerces:xercesImpl 2.12.0.",
+      "severity": "low",
+      "applicable_versions": ["xerces:xercesImpl 2.12.0+"],
+      "related_cves": ["CVE-2020-14338"],
+      "tags": ["xerces", "configuration", "internal-features"]
+    },
+    {
+      "learning_id": "xerces-xsi-type-no-trigger-20260209",
+      "category": "exploit_failure",
+      "title": "xsi:type alone does not trigger schema validation errors in pool-only mode",
+      "description": "While xsi:schemaLocation and xsi:noNamespaceSchemaLocation trigger cvc-elt.1.a errors in pool-only mode, xsi:type alone does not produce validation errors. The handleStartElement processes xsi:type attributes (visible in element processing) but no validation errors are generated.",
+      "problem": "xsi:type bypass test failed - no schema errors produced",
+      "solution": "Use xsi:schemaLocation or xsi:noNamespaceSchemaLocation for reliable vulnerability demonstration. xsi:type is processed (proved by element tracking) but doesn't generate validation errors on its own.",
+      "severity": "low",
+      "applicable_versions": ["xerces:xercesImpl 2.12.0"],
+      "related_cves": ["CVE-2020-14338"],
+      "tags": ["xerces", "xsi-type", "exploit-technique"]
+    },
+    {
+      "learning_id": "xerces-hash-collision-dos-20260209",
+      "category": "exploit_failure",
+      "title": "Xerces hash collision DoS via deterministic String.hashCode()",
+      "description": "CVE-2012-0881: All Xerces <2.12.0 internal hash tables (SymbolTable, SymbolHash, XMLAttributesImpl, DTDGrammar.QNameHashtable) use Java's deterministic String.hashCode() making them vulnerable to hash-collision DoS. Attacker crafts XML with names sharing the same hash, causing O(n^2) CPU consumption.",
+      "problem": "How to efficiently generate colliding strings for Java's String.hashCode()",
+      "solution": "Use 'Aa'/'BB' collision pair (both hashCode 2112). Concatenate N pairs to generate 2^N collisions. For element names: <AaAa/>, <AaBB/>, <BBAa/>, <BBBB/> all have same hash. For attributes: <root AaAa='v' AaBB='v'.../> directly hits XMLAttributesImpl.addAttribute(). 4096 colliding elements cause 58.3x slowdown vs random names.",
+      "code_example": "base = ['Aa', 'BB']\nresult = ['']\nfor _ in range(12):  # 2^12 = 4096 collisions\n    result = [s + b for s in result for b in base]",
+      "severity": "high",
+      "applicable_versions": ["xerces:xercesImpl < 2.12.0"],
+      "related_cves": ["CVE-2012-0881"],
+      "tags": ["xerces", "hash-collision", "dos", "addAttribute", "SymbolTable"]
+    },
+    {
+      "learning_id": "xerces-use-direct-parser-20260209",
+      "category": "build_error",
+      "title": "Must use org.apache.xerces.parsers.SAXParser directly to test Xerces vulnerabilities",
+      "description": "JDK ships its own copy of Xerces. Using javax.xml.parsers.SAXParserFactory.newInstance() may use JDK's internal copy rather than the xerces:xercesImpl dependency. For reliable testing, use org.apache.xerces.parsers.SAXParser directly.",
+      "problem": "JDK's internal Xerces copy may not have the same vulnerability",
+      "solution": "Import and instantiate org.apache.xerces.parsers.SAXParser directly instead of using JAXP factory. This ensures the vulnerable xercesImpl is used. Both JDK and standalone Xerces showed similar hash collision behavior in testing.",
+      "severity": "medium",
+      "applicable_versions": ["xerces:xercesImpl all versions"],
+      "related_cves": ["CVE-2012-0881", "CVE-2020-14338"],
+      "tags": ["xerces", "jdk-copy", "parser-selection"]
+    }
+  ]
+}

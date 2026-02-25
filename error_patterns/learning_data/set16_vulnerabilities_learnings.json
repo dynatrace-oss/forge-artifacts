@@ -1,0 +1,154 @@
+{
+  "learning_source": "SET 16 Manual Testing",
+  "test_date": "2025-11-10",
+  "cves_tested": [
+    "CVE-2024-1459",
+    "CVE-2024-24549"
+  ],
+  "learnings": [
+    {
+      "id": "ut_016",
+      "category": "code_generation",
+      "subcategory": "undertow_headers",
+      "title": "Undertow HeaderMap requires HttpString not String",
+      "problem": "Compilation error when using response.getResponseHeaders().put(String, String)",
+      "solution": "Use HttpString.tryFromString() for custom header names: exchange.getResponseHeaders().put(HttpString.tryFromString(\"X-Custom-Header\"), value)",
+      "code_example": "exchange.getResponseHeaders().put(io.undertow.util.HttpString.tryFromString(\"X-File-Path\"), path);",
+      "applies_to": ["io.undertow:undertow-core"],
+      "severity": "high",
+      "frequency": "common"
+    },
+    {
+      "id": "ut_017",
+      "category": "vulnerability_classification",
+      "subcategory": "path_traversal",
+      "title": "Path Traversal is APPLICATION_LEVEL not PROTOCOL_LEVEL",
+      "problem": "Path traversal vulnerabilities exploit application-level path handling, not protocol features",
+      "solution": "Classify path traversal as APPLICATION_LEVEL. Use PROTOCOL_LEVEL only for HTTP/2, WebSocket, or protocol-specific issues",
+      "rationale": "Path traversal exploits application logic (file access, path normalization), accessible via standard HTTP/1.1",
+      "applies_to": ["path-traversal", "directory-traversal"],
+      "severity": "medium",
+      "frequency": "common"
+    },
+    {
+      "id": "ut_018",
+      "category": "exploit_development",
+      "subcategory": "path_traversal",
+      "title": "Path Traversal Payloads - URL Encoding Variations",
+      "problem": "Simple ../ may not work if path normalization happens before or after URL decoding",
+      "solution": "Test multiple payload variations: ../, ./../, %2e%2e%2f (URL encoded), ..%2F (mixed), ..\\\\, deep traversal (../../../)",
+      "successful_payloads": [
+        "../secret/secret.txt",
+        "./../secret/secret.txt"
+      ],
+      "failed_payloads": [
+        "..%2Fsecret%2Fsecret.txt",
+        "..\\\\secret\\\\secret.txt",
+        "../../../../../../../secret/secret.txt"
+      ],
+      "applies_to": ["path-traversal", "cwe-24"],
+      "severity": "high",
+      "frequency": "always"
+    },
+    {
+      "id": "tc_016",
+      "category": "code_generation",
+      "subcategory": "tomcat_lifecycle",
+      "title": "Tomcat Connector Double Registration Error",
+      "problem": "InvalidTransition error when both tomcat.setConnector() and tomcat.getService().addConnector() are called",
+      "solution": "Use only tomcat.setConnector(connector) for embedded Tomcat. Do NOT call addConnector() separately",
+      "code_example": "tomcat.setConnector(connector); // Only this, not getService().addConnector()",
+      "error_message": "LifecycleException: An invalid Lifecycle transition was attempted ([before_init]) for component [Connector] in state [INITIALIZED]",
+      "applies_to": ["org.apache.tomcat.embed:tomcat-embed-core"],
+      "severity": "high",
+      "frequency": "common"
+    },
+    {
+      "id": "tc_017",
+      "category": "vulnerability_classification",
+      "subcategory": "http2_protocol",
+      "title": "HTTP/2 Vulnerabilities are PROTOCOL_LEVEL",
+      "problem": "HTTP/2 vulnerabilities require protocol-specific clients and cannot be fully exploited via HTTP/1.1",
+      "solution": "Classify as PROTOCOL_LEVEL. Create SETUP_COMPLETED validations documenting vulnerable configuration. Note HTTP/2 tools needed for full exploitation",
+      "validation_approach": "Test HTTP/1.1 to confirm header processing, document HTTP/2 upgrade available (h2c), explain full exploit requires nghttp2/h2load",
+      "applies_to": ["http2", "h2", "h2c"],
+      "severity": "high",
+      "frequency": "always"
+    },
+    {
+      "id": "tc_018",
+      "category": "exploit_development",
+      "subcategory": "http2_testing",
+      "title": "HTTP/2 Exploitation Requires Specialized Tools",
+      "problem": "Standard Python requests library uses HTTP/1.1, cannot exploit HTTP/2 protocol vulnerabilities",
+      "solution": "Document that full exploitation requires: nghttp2 (nghttp, h2load), curl --http2, h2spec, or custom HTTP/2 frame generators",
+      "http1_limitation": "HTTP/1.1 enforces header limits properly, preventing exploitation via HTTP/1.1",
+      "exploit_technique": "Send HTTP/2 frames exceeding maxHeaderCount or maxHeaderSize to trigger delayed stream reset",
+      "tools": ["nghttp2", "h2load", "curl --http2-prior-knowledge", "h2spec"],
+      "applies_to": ["http2-vulnerabilities", "protocol-level-dos"],
+      "severity": "high",
+      "frequency": "always"
+    },
+    {
+      "id": "bp_016",
+      "category": "best_practices",
+      "subcategory": "validation_scoring",
+      "title": "SETUP_COMPLETED vs EXPLOITABLE for Protocol Vulnerabilities",
+      "problem": "Protocol-level vulnerabilities may not be fully exploitable without specialized tools",
+      "solution": "Use EXPLOITABLE (0.95+) for confirmed exploitation. Use SETUP_COMPLETED (0.7) when vulnerable config confirmed but full exploit requires protocol tools",
+      "scoring_guidance": {
+        "EXPLOITABLE": "Actual exploitation demonstrated with evidence",
+        "SETUP_COMPLETED": "Vulnerable version + configuration confirmed, protocol tools needed for full exploit",
+        "PARTIALLY_VALIDATABLE": "Vulnerable setup but exploitation unclear or limited"
+      },
+      "applies_to": ["protocol-level", "http2", "websocket"],
+      "severity": "medium",
+      "frequency": "common"
+    },
+    {
+      "id": "bp_017",
+      "category": "best_practices",
+      "subcategory": "file_structure",
+      "title": "Path Traversal Test File Structure",
+      "problem": "Need realistic test environment with files inside and outside web root",
+      "solution": "Create webroot in temp dir, create secret dir as sibling (not child), place sensitive files with obvious content (SECRET, passwords)",
+      "file_structure": {
+        "webroot": "/tmp/undertow_vuln_*/public.txt",
+        "secret_dir": "/tmp/secret/secret.txt, config.properties",
+        "content": "Use caps/obvious markers: 'THIS IS A SECRET FILE', 'db.password=...'"
+      },
+      "applies_to": ["path-traversal", "file-access"],
+      "severity": "medium",
+      "frequency": "always"
+    },
+    {
+      "id": "bp_018",
+      "category": "best_practices",
+      "subcategory": "exploit_design",
+      "title": "Exit Codes for Exploit Success/Failure",
+      "problem": "Validation scoring depends on exploit exit codes",
+      "solution": "Always use exit(0) for successful exploitation, exit(1) for failure. Document in exploit what constitutes success",
+      "success_criteria": {
+        "path_traversal": "Files accessed outside webroot with sensitive content",
+        "dos": "Resource exhaustion or service degradation demonstrated",
+        "protocol": "Vulnerable configuration confirmed OR protocol-level exploitation demonstrated"
+      },
+      "applies_to": ["all-exploits"],
+      "severity": "high",
+      "frequency": "always"
+    }
+  ],
+  "summary": {
+    "total_learnings": 9,
+    "cves_analyzed": 2,
+    "exploitable": 1,
+    "setup_completed": 1,
+    "key_insights": [
+      "Undertow HeaderMap API requires HttpString objects",
+      "Tomcat connector must not be double-registered",
+      "HTTP/2 vulnerabilities require protocol-specific tools for full exploitation",
+      "Path traversal requires testing multiple encoding variations",
+      "SETUP_COMPLETED appropriate for protocol vulnerabilities without specialized tools"
+    ]
+  }
+}

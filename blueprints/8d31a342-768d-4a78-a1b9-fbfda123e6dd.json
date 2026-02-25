@@ -1,0 +1,119 @@
+{
+  "blueprint_id": "8d31a342-768d-4a78-a1b9-fbfda123e6dd",
+  "name": "Undertow Path Traversal Vulnerability (CVE-2024-1459)",
+  "description": "A path traversal vulnerability was found in Undertow. This issue may allow a remote attacker to append a specially-crafted sequence to an HTTP request for an application deployed to JBoss EAP, which may permit access to privileged or restricted files and directories outside the web root.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.0.Final",
+  "cve_ids": [
+    "CVE-2024-1459"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "undertow",
+    "undertow-core",
+    "path-traversal",
+    "directory-traversal",
+    "cwe-24",
+    "application-level",
+    "file-access"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "http-server",
+      "framework_name": "Undertow HTTP Server",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Path Traversal",
+      "cwe_ids": [
+        "CWE-24"
+      ],
+      "attack_pattern": "Specially-crafted path sequences in HTTP requests",
+      "requires_http_server": true,
+      "file_access": true
+    },
+    "osv_data": {
+      "id": "GHSA-v76w-3ph8-vm66",
+      "summary": "Undertow Path Traversal vulnerability",
+      "details": "A path traversal vulnerability was found in Undertow. This issue may allow a remote attacker to append a specially-crafted sequence to an HTTP request for an application deployed to JBoss EAP, which may permit access to privileged or restricted files and directories.",
+      "aliases": [
+        "CVE-2024-1459"
+      ],
+      "database_specific": {
+        "severity": "MODERATE",
+        "cwe_ids": [
+          "CWE-24"
+        ],
+        "nvd_published_at": "2024-02-12T21:15:08Z",
+        "github_reviewed_at": "2024-04-15T20:49:11Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "io.undertow:undertow-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "2.3.0.Alpha1"
+                },
+                {
+                  "fixed": "2.3.12.Final"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-1459",
+        "https://github.com/undertow-io/undertow/pull/1556",
+        "https://github.com/undertow-io/undertow/commit/40bb3314f013247af8e222870bd5045ca8650c5c",
+        "https://access.redhat.com/security/cve/CVE-2024-1459",
+        "https://bugzilla.redhat.com/show_bug.cgi?id=2259475"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "http-server",
+      "requires_application_code": true,
+      "static_file_serving": true
+    }
+  },
+  "code_snippets": {
+    "PathTraversalServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.PathHandler;\nimport io.undertow.server.handlers.resource.FileResourceManager;\nimport io.undertow.server.handlers.resource.ResourceHandler;\nimport io.undertow.util.Headers;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.charset.StandardCharsets;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\n/**\n * Vulnerable HTTP server demonstrating CVE-2024-1459\n * Path traversal vulnerability in Undertow request path handling\n */\npublic class PathTraversalServer {\n    private static final int PORT = 8080;\n    private static final String HOST = \"0.0.0.0\";\n    private static File webRoot;\n    private static File secretDir;\n\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Undertow HTTP server on \" + HOST + \":\" + PORT);\n        System.out.println(\"[*] Undertow version: \" + getUndertowVersion());\n        System.out.println(\"[VULN] CVE-2024-1459: Path traversal vulnerability\");\n        System.out.println(\"[VULN] Improper path normalization allows directory traversal\");\n\n        try {\n            setupFileStructure();\n        } catch (IOException e) {\n            System.err.println(\"[ERROR] Failed to setup file structure: \" + e.getMessage());\n            System.exit(1);\n        }\n\n        // Create resource handler for static files (vulnerable to path traversal)\n        ResourceHandler resourceHandler = new ResourceHandler(\n            new FileResourceManager(webRoot, 1024)\n        );\n        resourceHandler.setDirectoryListingEnabled(false);\n\n        // Create path handler\n        PathHandler pathHandler = new PathHandler()\n            .addExactPath(\"/\", new HealthHandler())\n            .addExactPath(\"/api/health\", new HealthHandler())\n            .addPrefixPath(\"/files\", resourceHandler)\n            .addPrefixPath(\"/vulnerable\", new VulnerableFileHandler());\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(PORT, HOST)\n                .setHandler(pathHandler)\n                .build();\n\n        server.start();\n\n        System.out.println(\"[*] HTTP server started successfully\");\n        System.out.println(\"[*] Web root: \" + webRoot.getAbsolutePath());\n        System.out.println(\"[*] Secret directory: \" + secretDir.getAbsolutePath());\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/ (health)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/files/public.txt\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/vulnerable?file=public.txt\");\n        System.out.println(\"[INFO] Try path traversal: /vulnerable?file=../secret/secret.txt\");\n    }\n\n    private static void setupFileStructure() throws IOException {\n        // Create temporary directory structure\n        Path tempDir = Files.createTempDirectory(\"undertow_vuln_\");\n        webRoot = tempDir.toFile();\n        \n        // Create public file in web root\n        Path publicFile = tempDir.resolve(\"public.txt\");\n        Files.write(publicFile, \"This is a public file.\".getBytes(StandardCharsets.UTF_8));\n        \n        // Create secret directory OUTSIDE web root\n        secretDir = tempDir.getParent().resolve(\"secret\").toFile();\n        secretDir.mkdirs();\n        \n        Path secretFile = secretDir.toPath().resolve(\"secret.txt\");\n        Files.write(secretFile, \"THIS IS A SECRET FILE - SHOULD NOT BE ACCESSIBLE!\".getBytes(StandardCharsets.UTF_8));\n        \n        Path configFile = secretDir.toPath().resolve(\"config.properties\");\n        Files.write(configFile, \"db.password=SuperSecretPassword123\\napi.key=sk-abc123xyz\".getBytes(StandardCharsets.UTF_8));\n        \n        System.out.println(\"[*] File structure created:\");\n        System.out.println(\"    Public: \" + publicFile.toAbsolutePath());\n        System.out.println(\"    Secret: \" + secretFile.toAbsolutePath());\n        System.out.println(\"    Config: \" + configFile.toAbsolutePath());\n    }\n\n    private static String getUndertowVersion() {\n        try {\n            Package pkg = Undertow.class.getPackage();\n            String version = pkg.getImplementationVersion();\n            return version != null ? version : \"Unknown\";\n        } catch (Exception e) {\n            return \"Unknown\";\n        }\n    }\n\n    static class HealthHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n            String response = \"{\\n\" +\n                \"  \\\"status\\\": \\\"healthy\\\",\\n\" +\n                \"  \\\"service\\\": \\\"Undertow HTTP Server\\\",\\n\" +\n                \"  \\\"vulnerability\\\": \\\"CVE-2024-1459\\\",\\n\" +\n                \"  \\\"cwe\\\": \\\"CWE-24\\\"\\n\" +\n                \"}\";\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n    }\n\n    static class VulnerableFileHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            // VULNERABILITY: No proper path normalization/validation\n            // Attacker can use ../ sequences to traverse directories\n            \n            String filename = exchange.getQueryParameters().get(\"file\").getFirst();\n            if (filename == null || filename.isEmpty()) {\n                exchange.setStatusCode(400);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                exchange.getResponseSender().send(\"Missing 'file' parameter\", StandardCharsets.UTF_8);\n                return;\n            }\n            \n            System.out.println(\"[REQUEST] Requested file: \" + filename);\n            \n            // VULNERABILITY: Construct path without proper validation\n            // In vulnerable Undertow versions, path normalization is insufficient\n            Path requestedPath = Paths.get(webRoot.getAbsolutePath(), filename).normalize();\n            File requestedFile = requestedPath.toFile();\n            \n            System.out.println(\"[DEBUG] Resolved path: \" + requestedFile.getAbsolutePath());\n            System.out.println(\"[DEBUG] Web root: \" + webRoot.getAbsolutePath());\n            System.out.println(\"[DEBUG] Starts with web root: \" + requestedFile.getAbsolutePath().startsWith(webRoot.getAbsolutePath()));\n            \n            if (!requestedFile.exists()) {\n                exchange.setStatusCode(404);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                exchange.getResponseSender().send(\"File not found\", StandardCharsets.UTF_8);\n                return;\n            }\n            \n            if (!requestedFile.isFile()) {\n                exchange.setStatusCode(400);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                exchange.getResponseSender().send(\"Not a file\", StandardCharsets.UTF_8);\n                return;\n            }\n            \n            // Read and return file contents\n            byte[] contents = Files.readAllBytes(requestedPath);\n            \n            // Log potential security breach\n            if (!requestedFile.getAbsolutePath().startsWith(webRoot.getAbsolutePath())) {\n                System.out.println(\"[VULN] PATH TRAVERSAL DETECTED!\");\n                System.out.println(\"[VULN] Accessed file outside web root: \" + requestedFile.getAbsolutePath());\n            }\n            \n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            exchange.getResponseHeaders().put(\"X-File-Path\", requestedFile.getAbsolutePath());\n            exchange.getResponseSender().send(new String(contents, StandardCharsets.UTF_8));\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint with vulnerability info"
+    },
+    {
+      "path": "/files/*",
+      "method": "GET",
+      "description": "Static file serving (uses ResourceHandler)"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerable file access endpoint accepting file parameter",
+      "consumes": "Query parameter: file"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

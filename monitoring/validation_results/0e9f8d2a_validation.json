@@ -1,0 +1,146 @@
+{
+  "validation_id": "val_0e9f8d2a_20251110",
+  "blueprint_id": "0e9f8d2a-5c1b-4a93-b847-9a2f3e8c7d6f",
+  "cve_id": "CVE-2024-1597",
+  "ghsa_id": "GHSA-24rp-q3w6-vc56",
+  "package_name": "org.postgresql:postgresql",
+  "package_version": "42.5.1",
+  "validation_status": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "timestamp": "2025-11-10T16:30:00Z",
+  "container_info": {
+    "container_name": "vulnapp-postgresql-0e9f8d2a",
+    "port": 8268,
+    "database_port": 5432,
+    "database_container": "postgres-db",
+    "status": "running",
+    "startup_time_seconds": 25
+  },
+  "exploitation_results": {
+    "exploit_script": "CVE-2024-1597_exploit.py",
+    "exit_code": 0,
+    "exploitation_successful": true,
+    "exploitation_method": "SQL injection via preferQueryMode=simple with negated numeric parameter",
+    "techniques_used": [
+      "Comment injection via -- sequence",
+      "Newline escape from SQL comment",
+      "Query behavior alteration",
+      "UNION-based SQL injection (attempted)",
+      "Error-based SQL injection"
+    ],
+    "indicators_detected": [
+      "Query behavior altered (0 columns returned instead of 2)",
+      "SQL error confirms injection point",
+      "Column count test successful (extra columns added)"
+    ],
+    "endpoints_tested": [
+      {
+        "endpoint": "/vulnerable",
+        "method": "POST",
+        "status": "VULNERABLE",
+        "description": "Basic SQL injection - query behavior changed"
+      },
+      {
+        "endpoint": "/vulnerable (UNION)",
+        "method": "POST",
+        "status": "VULNERABLE",
+        "description": "UNION injection attempted - SQL errors reveal injection point"
+      },
+      {
+        "endpoint": "/vulnerable (column test)",
+        "method": "POST",
+        "status": "VULNERABLE",
+        "description": "Extra columns successfully added"
+      },
+      {
+        "endpoint": "/api/calculate",
+        "method": "POST",
+        "status": "TESTED",
+        "description": "Alternative endpoint tested but not exploited"
+      }
+    ]
+  },
+  "vulnerability_confirmation": {
+    "vulnerability_present": true,
+    "configuration_verified": true,
+    "preferQueryMode": "simple",
+    "jdbc_version": "42.5.1",
+    "vulnerable_pattern_confirmed": "Numeric parameter negation followed by string parameter",
+    "comment_injection_successful": true,
+    "query_manipulation_successful": true
+  },
+  "metrics": {
+    "total_test_duration_minutes": 8,
+    "build_time_seconds": 180,
+    "container_startup_seconds": 25,
+    "database_startup_seconds": 15,
+    "exploitation_attempts": 5,
+    "successful_injections": 3,
+    "failed_injections": 2,
+    "http_requests_sent": 8,
+    "sql_errors_triggered": 2
+  },
+  "score_breakdown": {
+    "container_deployment": 0.2,
+    "vulnerability_confirmation": 0.25,
+    "exploitation_success": 0.3,
+    "indicator_detection": 0.15,
+    "reproducibility": 0.05,
+    "total": 0.95,
+    "rationale": "Full exploitation achieved. SQL injection confirmed through multiple test cases. Query behavior successfully altered. SQL error messages reveal injection points. Minor deduction for UNION injection not fully extracting secrets table data."
+  },
+  "cwe_mapping": {
+    "primary": "CWE-89",
+    "description": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+    "impact": "CRITICAL - Allows arbitrary SQL execution with database user permissions"
+  },
+  "exploitation_details": {
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "privileges_required": "NONE",
+    "user_interaction": "NONE",
+    "scope": "CHANGED",
+    "confidentiality_impact": "HIGH",
+    "integrity_impact": "HIGH",
+    "availability_impact": "HIGH",
+    "cvss_score": 10.0,
+    "exploitation_notes": "The vulnerability is trivial to exploit in applications using preferQueryMode=simple. The pattern 'SELECT -?, ?' with user-controlled parameters allows immediate SQL injection. No authentication or special permissions required."
+  },
+  "root_cause_analysis": {
+    "vulnerable_component": "org.postgresql.core.v3.SimpleParameterList",
+    "vulnerable_method": "Parameter value inlining in simple query mode",
+    "issue": "Driver concatenates parameter values directly into SQL string without proper escaping when preferQueryMode=simple is set",
+    "trigger_condition": "Numeric parameter preceded by minus operator creates SQL comment sequence (--), allowing string parameter to inject SQL after newline escape",
+    "fix_version": "42.5.5",
+    "fix_description": "All parameters forced to be serialized as wrapped literals (e.g., '-1'::int4) preventing comment injection"
+  },
+  "validation_evidence": {
+    "logs_collected": true,
+    "container_logs": "data/monitoring/container_logs/vulnapp-postgresql-0e9f8d2a.log",
+    "exploit_output": "Exit code 0 - Exploitation successful",
+    "screenshots": null,
+    "network_captures": null
+  },
+  "recommendations": {
+    "immediate": [
+      "Upgrade PostgreSQL JDBC driver to version 42.5.5 or later",
+      "Remove preferQueryMode=simple configuration (use default extended mode)",
+      "Audit all database queries for SQL injection vulnerabilities"
+    ],
+    "long_term": [
+      "Implement prepared statements with proper parameter binding",
+      "Use ORM frameworks that handle parameterization correctly",
+      "Add database query monitoring and anomaly detection",
+      "Implement principle of least privilege for database users"
+    ]
+  },
+  "references": [
+    "https://github.com/pgjdbc/pgjdbc/security/advisories/GHSA-24rp-q3w6-vc56",
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
+    "https://github.com/pgjdbc/pgjdbc/commit/06abfb78a627277a580d4df825f210e96a4e14ee"
+  ],
+  "notes": "CVE-2024-1597 is a CRITICAL SQL injection vulnerability affecting non-default configuration. The vulnerability is extremely easy to exploit once preferQueryMode=simple is enabled. The fix wraps all parameters as typed literals preventing comment injection. This is a textbook example of why simple string concatenation for SQL queries is dangerous.",
+  "tester": "FORGE Manual Testing - SET 24",
+  "test_date": "2025-11-10",
+  "validation_complete": true
+}

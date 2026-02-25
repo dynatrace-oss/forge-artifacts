@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CVE-2023-20883 Demo - Welcome Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #d32f2f;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .info {
+            background-color: #e3f2fd;
+            border: 1px solid #2196f3;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        code {
+            background-color: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CVE-2023-20883 Demonstration</h1>
+        <h2>Spring Boot Welcome Page DoS Vulnerability</h2>
+
+        <div class="warning">
+            <strong>Warning:</strong> This is a vulnerable application demonstrating CVE-2023-20883.
+            <br>Spring Boot version: <code>3.0.5</code>
+        </div>
+
+        <div class="info">
+            <h3>Vulnerability Details:</h3>
+            <ul>
+                <li><strong>CVE ID:</strong> CVE-2023-20883</li>
+                <li><strong>GHSA ID:</strong> GHSA-xf96-w227-r7c4</li>
+                <li><strong>CWE:</strong> CWE-400 (Uncontrolled Resource Consumption)</li>
+                <li><strong>CVSS Score:</strong> 7.5 (High)</li>
+                <li><strong>Attack Vector:</strong> Network</li>
+            </ul>
+
+            <h3>How It Works:</h3>
+            <ol>
+                <li>Attacker sends request to <code>/</code> without <code>Accept: text/html</code> header</li>
+                <li>Spring Boot returns 404 (no content type match for welcome page)</li>
+                <li>Reverse proxy caches the 404 response</li>
+                <li>Legitimate users get cached 404 and cannot access the site</li>
+            </ol>
+
+            <h3>Test Endpoints:</h3>
+            <ul>
+                <li><code>GET /</code> - Welcome page (vulnerable)</li>
+                <li><code>GET /api/health</code> - Health check</li>
+                <li><code>GET /vulnerable</code> - Vulnerability information</li>
+            </ul>
+        </div>
+
+        <p><strong>Status:</strong> Application is running and vulnerable to CVE-2023-20883</p>
+        <p><em>This page is only visible when accessed with Accept: text/html header</em></p>
+    </div>
+</body>
+</html>

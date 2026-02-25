@@ -1,0 +1,132 @@
+{
+  "blueprint_id": "956d6301-6f9d-4e49-ab70-60bc54512211",
+  "name": "Undertow Remoting Protocol Connection Leak (CVE-2024-1635)",
+  "description": "PROTOCOL_LEVEL denial of service vulnerability in Undertow's wildfly-http-client remoting protocol. When a remoting connection closes during the connection opening procedure, the WriteTimeoutStreamSinkConduit fails to receive notification, causing timeout tasks to leak through XNIO WorkerThread dependency tree. This leads to memory and file handle exhaustion through accumulated connections.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.2.30.Final",
+  "cve_ids": [
+    "CVE-2024-1635"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "undertow",
+    "undertow-core",
+    "remoting-protocol",
+    "protocol-level",
+    "memory-leak",
+    "resource-exhaustion",
+    "denial-of-service",
+    "cwe-400",
+    "wildfly-http-client",
+    "ghsa-w6qf-42m7-vh68"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "remoting-protocol-server",
+      "framework_name": "Undertow Remoting Server",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "PROTOCOL_LEVEL",
+      "vulnerability_type": "Connection Leak / Resource Exhaustion",
+      "cwe_ids": [
+        "CWE-400"
+      ],
+      "attack_pattern": "Repeated Connection Open/Close During Upgrade",
+      "requires_remoting": true,
+      "requires_protocol_server": true
+    },
+    "osv_data": {
+      "id": "GHSA-w6qf-42m7-vh68",
+      "summary": "Undertow Uncontrolled Resource Consumption in Remoting Protocol",
+      "details": "A denial-of-service vulnerability in Undertow's wildfly-http-client protocol allows attackers to exhaust server memory and file handles by repeatedly opening and closing connections. The vulnerability exists in the WriteTimeoutStreamSinkConduit component during HTTP upgrade to remoting. When a remoting connection closes during the connection opening procedure, the Undertow conduit fails to receive notification. This causes timeout tasks to leak through the XNIO WorkerThread dependency tree, accumulating connections and eventually exhausting system resources.",
+      "aliases": [
+        "CVE-2024-1635"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cwe_ids": [
+          "CWE-400"
+        ],
+        "cvss_score": 8.7,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "nvd_published_at": "2024-02-20T14:15:36Z"
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "io.undertow:undertow-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "2.3.0.Final"
+                },
+                {
+                  "fixed": "2.3.12.Final"
+                }
+              ]
+            },
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "2.2.31.Final"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-1635",
+        "https://github.com/undertow-io/undertow/commit/3cdb104e225f34547ce9fd6eb8799eb68e040f19",
+        "https://github.com/undertow-io/undertow/commit/7d388c5aae9b82afb63f24e3b6a2044838dfb4de",
+        "https://access.redhat.com/security/cve/CVE-2024-1635"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "remoting-protocol-server",
+      "requires_application_code": false,
+      "protocol_level_exploitation": true
+    }
+  },
+  "code_snippets": {
+    "RemotingVulnerableServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.UndertowOptions;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.PathHandler;\nimport io.undertow.util.Headers;\nimport org.xnio.Options;\nimport java.nio.charset.StandardCharsets;\n\n/**\n * Vulnerable Undertow server demonstrating CVE-2024-1635\n * Remoting protocol connection leak through WriteTimeoutStreamSinkConduit\n */\npublic class RemotingVulnerableServer {\n    private static final int PORT = 8080;\n    private static final String HOST = \"0.0.0.0\";\n\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Undertow server with remoting protocol support\");\n        System.out.println(\"[*] Port: \" + PORT);\n        System.out.println(\"[*] Undertow version: \" + getUndertowVersion());\n        System.out.println(\"[VULN] CVE-2024-1635: Remoting protocol connection leak\");\n        System.out.println(\"[VULN] WriteTimeoutStreamSinkConduit fails to close during HTTP upgrade\");\n\n        PathHandler pathHandler = new PathHandler()\n            .addExactPath(\"/\", new HealthHandler())\n            .addExactPath(\"/api/health\", new HealthHandler())\n            .addExactPath(\"/vulnerable\", new VulnerableHandler())\n            // Remoting protocol endpoint - supports HTTP upgrade to wildfly-http-client\n            // This is where the vulnerability manifests\n            .addPrefixPath(\"/wildfly-services\", new RemotingHandler());\n\n        Undertow server = Undertow.builder()\n                .addHttpListener(PORT, HOST)\n                // Enable HTTP upgrade for remoting protocol\n                .setServerOption(UndertowOptions.ENABLE_HTTP2, false)\n                // VULNERABILITY: In versions < 2.2.31.Final, when connections close\n                // during upgrade to remoting protocol, WriteTimeoutStreamSinkConduit\n                // doesn't receive close notification, causing timeout task leaks\n                .setServerOption(UndertowOptions.ALWAYS_SET_DATE, true)\n                .setServerOption(Options.WORKER_IO_THREADS, 4)\n                .setServerOption(Options.WORKER_TASK_CORE_THREADS, 8)\n                .setHandler(pathHandler)\n                .build();\n\n        server.start();\n\n        System.out.println(\"[*] Server started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/ (health)\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/vulnerable\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/wildfly-services/* (remoting endpoint)\");\n        System.out.println(\"[INFO] Repeatedly open/close remoting connections to trigger leak\");\n        System.out.println(\"[INFO] Use HTTP Upgrade header to switch to wildfly-http-client protocol\");\n    }\n\n    private static String getUndertowVersion() {\n        try {\n            Package pkg = Undertow.class.getPackage();\n            String version = pkg.getImplementationVersion();\n            return version != null ? version : \"Unknown\";\n        } catch (Exception e) {\n            return \"Unknown\";\n        }\n    }\n\n    static class HealthHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n            String response = String.format(\n                \"{\\n\" +\n                \"  \\\"status\\\": \\\"healthy\\\",\\n\" +\n                \"  \\\"service\\\": \\\"Undertow Remoting Server\\\",\\n\" +\n                \"  \\\"vulnerability\\\": \\\"CVE-2024-1635\\\",\\n\" +\n                \"  \\\"cwe\\\": \\\"CWE-400\\\",\\n\" +\n                \"  \\\"protocol\\\": \\\"%s\\\",\\n\" +\n                \"  \\\"remoting_enabled\\\": true\\n\" +\n                \"}\",\n                exchange.getProtocol().toString()\n            );\n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n    }\n\n    static class VulnerableHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            exchange.setStatusCode(200);\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            \n            String response = \n                \"Vulnerable Remoting Protocol Endpoint\\n\" +\n                \"\\n\" +\n                \"VULNERABILITY: CVE-2024-1635\\n\" +\n                \"Component: WriteTimeoutStreamSinkConduit\\n\" +\n                \"Mechanism: Connection leak during HTTP upgrade to remoting\\n\" +\n                \"\\n\" +\n                \"In Undertow < 2.2.31.Final, when a wildfly-http-client remoting\\n\" +\n                \"connection closes during the connection opening procedure (HTTP upgrade),\\n\" +\n                \"the WriteTimeoutStreamSinkConduit fails to receive close notification.\\n\" +\n                \"\\n\" +\n                \"This causes timeout tasks to leak through the XNIO WorkerThread\\n\" +\n                \"dependency tree, accumulating over time and exhausting:\\n\" +\n                \"  - Memory\\n\" +\n                \"  - File handles\\n\" +\n                \"  - Thread pool resources\\n\" +\n                \"\\n\" +\n                \"To exploit: Repeatedly establish HTTP connections and attempt\\n\" +\n                \"HTTP upgrade to wildfly-http-client protocol, then close the\\n\" +\n                \"connection mid-upgrade.\";\n            \n            exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n        }\n    }\n\n    static class RemotingHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) throws Exception {\n            // VULNERABILITY: This endpoint handles HTTP upgrade to remoting protocol\n            // In vulnerable versions, if connection closes during upgrade,\n            // WriteTimeoutStreamSinkConduit leaks timeout tasks\n            \n            String upgradeHeader = exchange.getRequestHeaders().getFirst(\"Upgrade\");\n            \n            System.out.println(\"[REMOTING] Request to remoting endpoint\");\n            System.out.println(\"[REMOTING] Upgrade header: \" + upgradeHeader);\n            System.out.println(\"[REMOTING] Path: \" + exchange.getRequestPath());\n            \n            if (upgradeHeader != null && upgradeHeader.contains(\"jboss-remoting\")) {\n                // This would normally trigger the HTTP upgrade to remoting protocol\n                // where the vulnerability occurs\n                System.out.println(\"[VULN] Remoting protocol upgrade detected - potential leak point\");\n                \n                exchange.setStatusCode(101); // Switching Protocols\n                exchange.getResponseHeaders().put(Headers.UPGRADE, \"jboss-remoting\");\n                exchange.getResponseHeaders().put(Headers.CONNECTION, \"Upgrade\");\n            } else {\n                // Normal HTTP response\n                exchange.setStatusCode(200);\n                exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n                String response = \"Remoting endpoint - send 'Upgrade: jboss-remoting' header to trigger protocol upgrade\";\n                exchange.getResponseSender().send(response, StandardCharsets.UTF_8);\n            }\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerability information endpoint"
+    },
+    {
+      "path": "/wildfly-services/*",
+      "method": "GET",
+      "description": "Remoting protocol endpoint (HTTP upgrade)"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 8.7,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

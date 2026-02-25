@@ -1,0 +1,47 @@
+{
+  "blueprint_id": "948865d1-a8c7-456a-9077-5ef59cb83e2f",
+  "cve_id": "CVE-2017-7656",
+  "validation_timestamp": "2026-02-09T11:05:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "test_results": {
+    "total_tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "tests": [
+      {"name": "HTTP/0.9 request accepted", "result": "PASS", "details": "GET / HTTP/0.9 accepted, raw body response without HTTP headers (159 bytes)"},
+      {"name": "HTTP/0.9 with headers", "result": "PASS", "details": "HTTP/0.9 with Host and X-Custom headers accepted - protocol violation"},
+      {"name": "HTTP/1.1 baseline", "result": "PASS", "details": "HTTP/1.1 returns proper status line and headers (325 bytes)"},
+      {"name": "HTTP/0.9 no status line", "result": "PASS", "details": "HTTP/0.9 response has no status line - enables response injection via proxy"},
+      {"name": "HTTP/0.9 Range header", "result": "PASS", "details": "Range: bytes=0-50 accepted with HTTP/0.9 - cache poisoning attack vector"},
+      {"name": "Version string variants", "result": "PASS", "details": "HTTP/0.9 ACCEPTED, HTTP/1.0 ACCEPTED, HTTP/2.0 ACCEPTED (426), HTTP/3.0 REJECTED (400)"},
+      {"name": "Smuggling simulation", "result": "PASS", "details": "Headerless response enables proxy confusion - raw body interpreted as HTTP response framing"}
+    ]
+  },
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_confirmed": true,
+    "impact": "HTTP request smuggling / cache poisoning via HTTP/0.9 response splitting",
+    "attack_vector": "Send HTTP/0.9 request line to Jetty behind proxy; Jetty responds with raw body (no headers), proxy interprets body as HTTP response enabling cache poisoning",
+    "key_evidence": [
+      "HTTP/0.9 request returns raw body without status line or headers",
+      "HTTP/0.9 processes request headers despite protocol not supporting them",
+      "Protocol field shows HTTP/0.9 - confirms quickStart() parsed the version",
+      "Range header works with HTTP/0.9 - enables precise content extraction for cache poisoning",
+      "HTTP/3.0 rejected with 400 but HTTP/0.9 accepted - version filtering inconsistent"
+    ]
+  },
+  "vulnerable_functions_coverage": {
+    "org.eclipse.jetty.http.HttpParser.quickStart": {
+      "covered": true,
+      "evidence": "Protocol: HTTP/0.9 in response confirms quickStart() parsed HTTP/0.9 version string without rejecting it. Fixed version rejects with 400 Bad Request for non-1.0/1.1 versions.",
+      "test_ids": [1, 2, 4, 5, 6, 7]
+    }
+  },
+  "container_info": {
+    "container_name": "vulnapp-cve-2017-7656",
+    "port": 8299,
+    "image": "vulnapp-cve-2017-7656:latest",
+    "jetty_version": "9.4.10.v20180503"
+  }
+}

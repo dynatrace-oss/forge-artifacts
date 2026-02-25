@@ -1,0 +1,52 @@
+{
+  "blueprint_id": "e4d7c2ff-8ade-44c7-bcbd-84321ef88a49",
+  "cve_id": "CVE-2020-10705",
+  "validation_timestamp": "2026-02-09T11:05:00",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "test_results": {
+    "total_tests": 7,
+    "passed": 7,
+    "failed": 0,
+    "tests": [
+      {"name": "Continue handling active", "result": "PASS", "details": "Server responded 200 without waiting for body - HttpContinueReadHandler active, buffer allocated"},
+      {"name": "Buffer leak via close-without-body", "result": "PASS", "details": "50/50 requests with Expect:100-continue accepted, closed without body - each leaks pooled buffer"},
+      {"name": "Memory growth measurement", "result": "PASS", "details": "16.14MB growth from 2000 leak requests (5.56MB->21.70MB, 4.3%->17.0% heap usage)"},
+      {"name": "Normal vs continue comparison", "result": "PASS", "details": "5.0x more memory growth from continue requests (15MB) vs normal POST (3MB) - confirms buffer leak"},
+      {"name": "HttpContinueReadHandler verification", "result": "PASS", "details": "Server responded without sending 100 Continue - vulnerable path where buffer allocated but not freed"},
+      {"name": "Connection wrap path", "result": "PASS", "details": "100/100 connections successful - each triggers HttpServerConnection$2.wrap() allocating pooled buffer"},
+      {"name": "Sustained buffer leak", "result": "PASS", "details": "24.98MB overall growth over 5 rounds (5.70MB->30.68MB), 5152 continue requests processed"}
+    ]
+  },
+  "vulnerability_analysis": {
+    "vulnerability_triggered": true,
+    "exploitation_confirmed": true,
+    "impact": "Denial of Service via memory exhaustion from pooled buffer leak",
+    "attack_vector": "Send POST requests with Expect: 100-continue header and large Content-Length, close connection without sending body. Each request leaks a pooled buffer that is never freed.",
+    "key_evidence": [
+      "16.14MB heap growth from 2000 continue requests",
+      "5.0x more memory growth from continue vs normal requests",
+      "Sustained growth: 5.70MB to 30.68MB over 5152 requests",
+      "HttpContinueReadHandler processes Expect header but buffer not freed on exchange completion",
+      "Server responds 200 without reading body - triggers the no-cleanup path"
+    ]
+  },
+  "vulnerable_functions_coverage": {
+    "io.undertow.server.handlers.HttpContinueReadHandler.handleRequest": {
+      "covered": true,
+      "evidence": "Tests 1, 5 confirm HttpContinueReadHandler is active in handler chain. Server processes Expect:100-continue and responds without sending 100 Continue first - this is the path where no ResponseCommitListener exists to clean up (fix adds one).",
+      "test_ids": [1, 5]
+    },
+    "io.undertow.server.protocol.http.HttpServerConnection$2.wrap": {
+      "covered": true,
+      "evidence": "Test 6 confirms 100/100 connections successfully processed. Each connection creates HttpResponseConduit via wrap() which allocates pooled buffer for potential 100 Continue response. Tests 3,4,7 prove this buffer is never freed (sustained memory growth, 5x ratio vs normal requests).",
+      "test_ids": [3, 4, 6, 7]
+    }
+  },
+  "container_info": {
+    "container_name": "vulnapp-cve-2020-10705",
+    "port": 8300,
+    "image": "vulnapp-cve-2020-10705:latest",
+    "undertow_version": "2.1.0.Final"
+  }
+}

@@ -1,0 +1,50 @@
+[1/2] STEP 1/6: FROM maven:3.9-eclipse-temurin-11 AS build
+[1/2] STEP 2/6: WORKDIR /app
+--> Using cache c41fdbbf1e4be213563619c916559d4726de4a8e985c1dd085b037c50f3164e9
+--> c41fdbbf1e4b
+[1/2] STEP 3/6: COPY pom.xml .
+--> Using cache 43dd5c01084f447b81218245359e02dc4c3b2f77f14c04deff87e265b5a4cb96
+--> 43dd5c01084f
+[1/2] STEP 4/6: RUN mvn dependency:go-offline -B || true
+--> Using cache a8b79c088d200133af3913c0f9c12f7cf728d3dd45516c41de7aea79af832376
+--> a8b79c088d20
+[1/2] STEP 5/6: COPY src ./src
+--> Using cache 1022b9b0207071b1c5e4e7ffc7f58918230e8f6eac2efcda16bf50dc9e4cfdc6
+--> 1022b9b02070
+[1/2] STEP 6/6: RUN mvn clean package -DskipTests &&     echo "=== Build Verification ===" &&     echo "JAR files created:" &&     ls -lh /app/target/*.jar &&     JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) &&     echo "JAR size: $JAR_SIZE bytes" &&     if [ "$JAR_SIZE" -lt 1000000 ]; then         echo "ERROR: JAR is too small ($JAR_SIZE bytes) - maven-shade-plugin likely failed!" &&         exit 1;     fi &&     echo "✅ JAR verification passed - fat JAR created successfully"
+--> Using cache 1170c24bd5e8fb47465e2ad06283c1e78a122017659ed2d2628661a4f69018e1
+--> 1170c24bd5e8
+[2/2] STEP 1/13: FROM eclipse-temurin:11-jre
+[2/2] STEP 2/13: WORKDIR /app
+--> Using cache e24eb2a2a67548a638a7a73cc3fe6e3cc37d5223746864573dceda10da32df54
+--> e24eb2a2a675
+[2/2] STEP 3/13: RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+--> Using cache f03769669227eb4a6179be43590c25a85213215507f13f5eeba337d3423e1ac6
+--> f03769669227
+[2/2] STEP 4/13: RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp &&     mkdir -p /app/resources &&     chown -R vulnapp:vulnapp /app
+--> Using cache a69560f0aca5399191b56c01001fe9bb113aa59cd05261be45680b9fccea5036
+--> a69560f0aca5
+[2/2] STEP 5/13: COPY --from=build --chown=vulnapp:vulnapp /app/target/kafka-clients-configprovider-demo-1.0-SNAPSHOT.jar /app/app.jar
+--> b3fc0b19ea04
+[2/2] STEP 6/13: RUN mkdir -p /app/resources &&     echo "SECRET_API_KEY=sk_test_1234567890abcdef" > /app/resources/secrets.txt &&     echo "DATABASE_PASSWORD=SuperSecretPassword123!" >> /app/resources/secrets.txt &&     chown -R vulnapp:vulnapp /app/resources
+--> 2e8ed3b36e69
+[2/2] STEP 7/13: ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+--> 610ec186183c
+[2/2] STEP 8/13: ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+--> 451927be37b8
+[2/2] STEP 9/13: USER vulnapp
+--> 9d5142cb6c56
+[2/2] STEP 10/13: RUN echo '#!/bin/sh\necho "=== FORGE Vulnerability Research Framework ==="\necho "CVE ID: CVE-2024-31141 (GHSA-2x2g-32r7-p4x8)"\necho "Package: org.apache.kafka:kafka-clients 3.5.2"\necho "Application Type: Kafka Client with HTTP Server"\necho "HTTP Endpoints: Accessible on port 8080"\necho "WARNING: This container demonstrates ConfigProvider privilege escalation!"\necho "========================================="\necho\necho "🔍 Container Startup Diagnostics:"\necho "Java version:"\njava -version 2>&1\necho\necho "JAR file info:"\nls -lh /app/app.jar 2>&1\necho\necho "JVM Options: $JAVA_OPTS"\necho\necho "📦 Starting Kafka ConfigProvider vulnerable application on port 8080..."\necho "Test files available in /app/resources/secrets.txt for exploitation"\necho\necho "⚠️  If container exits immediately, check logs above for errors"\necho\nexec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh &&     chmod +x /app/entrypoint.sh
+--> a510d489c4bc
+[2/2] STEP 11/13: HEALTHCHECK --interval=30s --timeout=3s --start-period=30s     CMD wget -q -O /dev/null http://localhost:8080/ && echo "OK" || exit 1
+time="2025-11-10T14:09:43+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 0c94a99d4535
+[2/2] STEP 12/13: EXPOSE 8080
+time="2025-11-10T14:09:43+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> d58cd15c1311
+[2/2] STEP 13/13: ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]
+[2/2] COMMIT vulnapp-kafka-configprovider:latest
+time="2025-11-10T14:09:43+01:00" level=warning msg="HEALTHCHECK is not supported for OCI image format and will be ignored. Must use `docker` format"
+--> 6e7756344985
+Successfully tagged localhost/vulnapp-kafka-configprovider:latest
+6e77563449857127fde7bc139eac87861ba9defd254e4169d6ec002076b2d0bf

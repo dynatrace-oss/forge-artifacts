@@ -1,0 +1,60 @@
+{
+  "blueprint_id": "5681820a-4d6d-4b73-b765-97eab9e4707b",
+  "cve_id": "CVE-2020-26217",
+  "ghsa_id": "GHSA-mw36-7c6c-q4q2",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.13",
+  "vulnerability_type": "Remote Code Execution (Deserialization)",
+  "cwe": ["CWE-502", "CWE-78"],
+  "cvss_score": 8.8,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+  "severity": "HIGH",
+  "classification": "APPLICATION_LEVEL",
+  "description": "XStream before version 1.4.14 is vulnerable to Remote Code Execution. The vulnerability may allow a remote attacker to run arbitrary shell commands only by manipulating the processed input stream. Only users who rely on blocklists are affected.",
+  "vulnerable_functions": [
+    {
+      "class": "com.thoughtworks.xstream.XStream",
+      "function": "fromXML",
+      "role": "Entry point for deserialization - processes malicious XML containing gadget chain classes that are not blocked by the default blacklist",
+      "fix_description": "In setupSecurity(), add javax.imageio.ImageIO$ContainsFilter to the default deny list to block the gadget chain"
+    }
+  ],
+  "fix_commit": "https://github.com/x-stream/xstream/commit/0fec095d534126931c99fd38e9c6d41f5c685c1a",
+  "fix_description": "Add javax.imageio.ImageIO$ContainsFilter to the default deny list in XStream.setupSecurity(). This class holds a Method reference and invokes it via FilterIterator, enabling arbitrary method execution (e.g., ProcessBuilder.start()).",
+  "metadata": {
+    "framework_info": {
+      "framework": "spring-boot",
+      "framework_version": "2.3.12.RELEASE",
+      "java_version": "8",
+      "build_tool": "spring-boot-maven-plugin"
+    },
+    "osv_data": {
+      "id": "CVE-2020-26217",
+      "aliases": ["BIT-activemq-2020-26217", "GHSA-mw36-7c6c-q4q2"],
+      "affected_versions": "[0, 1.4.14)",
+      "fixed_versions": ["1.4.14"]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "Spring Boot application entry point",
+    "VulnerableController.java": "REST controller with /vulnerable/xstream POST endpoint calling XStream.fromXML(), /api/check-rce for RCE verification, /api/health for monitoring"
+  },
+  "endpoint_metadata": [
+    {"path": "/api/health", "method": "GET", "description": "Health check endpoint"},
+    {"path": "/vulnerable/xstream", "method": "POST", "content_type": "application/xml", "description": "XStream deserialization endpoint using fromXML()"},
+    {"path": "/api/check-rce", "method": "GET", "description": "Checks for RCE marker file /tmp/pwned"}
+  ],
+  "exploit_approach": "Send malicious XML to /vulnerable/xstream containing NativeString gadget chain: NativeString.hashCode() -> Base64Data.toString() -> SequenceInputStream -> MultiUIDefaultsEnumerator -> FilterIterator -> ImageIO$ContainsFilter -> ProcessBuilder.start(). ProcessBuilder executes arbitrary shell commands (touch /tmp/pwned, echo content).",
+  "gadget_chain": "NativeString -> Base64Data -> SequenceInputStream -> MultiUIDefaultsEnumerator -> FilterIterator -> ImageIO$ContainsFilter -> ProcessBuilder.start()",
+  "java_version_requirements": "Java 8 required: NativeString (Nashorn, removed Java 15), Base64Data/XMLDataSource (JAXB, removed Java 11)",
+  "validation_context": {
+    "description": "RCE via XStream deserialization using ImageIO$ContainsFilter gadget chain",
+    "analysis_guidance": [
+      "Successful deserialization of benign XML confirms fromXML() endpoint works",
+      "No ForbiddenClassException means ImageIO$ContainsFilter bypasses setupSecurity() blacklist",
+      "Marker file creation (/tmp/pwned) confirms ProcessBuilder.start() executed",
+      "Deserialization may throw ClassCastException AFTER the gadget chain executes - this is expected"
+    ],
+    "key_question": "Does fromXML() process the malicious XML without blocking ImageIO$ContainsFilter, allowing ProcessBuilder.start() to execute?"
+  }
+}

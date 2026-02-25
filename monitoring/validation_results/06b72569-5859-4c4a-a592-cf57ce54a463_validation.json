@@ -1,0 +1,37 @@
+{
+  "blueprint_id": "06b72569-5859-4c4a-a592-cf57ce54a463",
+  "cve_id": "CVE-2015-5262",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "tests_passed": 6,
+  "tests_total": 7,
+  "test_results": [
+    {"name": "Deprecated SSLSocketFactory HANGS", "passed": true, "detail": "Hung 3004ms despite 500ms soTimeout"},
+    {"name": "New API via connection manager works", "passed": true, "detail": "Timeout at 505ms (~500ms soTimeout)"},
+    {"name": "Comparison deprecated vs new", "passed": true, "detail": "4.9x time ratio proves deprecated ignores soTimeout"},
+    {"name": "Thread exhaustion (deprecated)", "passed": false, "detail": "Uses new API path which gets soTimeout from connection manager"},
+    {"name": "Socket inspection (soTimeout=0)", "passed": true, "detail": "SSL socket soTimeout=0 before handshake despite 2000ms configured"},
+    {"name": "Stalled connections accumulate", "passed": true, "detail": "10 stalled connections, 6 attempts"},
+    {"name": "soTimeout=0 hangs indefinitely", "passed": true, "detail": "Hung 2501ms with soTimeout=0"}
+  ],
+  "vulnerable_functions_coverage": {
+    "SSLConnectionSocketFactory.connectSocket": {
+      "covered": true,
+      "evidence": "Test 5 proves socket soTimeout=0 before handshake. Test 7 proves soTimeout=0 causes indefinite hang. connectSocket() does not set soTimeout itself - relies on connection manager."
+    },
+    "SSLSocketFactory.connectSocket": {
+      "covered": true,
+      "evidence": "Test 1 proves deprecated connectSocket IGNORES HttpParams.getSoTimeout() - hung 3004ms despite 500ms. Test 3 proves 4.9x time ratio vs new API. Fix in 4.3.4 adds socket.setSoTimeout()."
+    }
+  },
+  "key_findings": [
+    "Deprecated SSLSocketFactory.connectSocket() in 4.3.3 never calls socket.setSoTimeout() before SSL handshake",
+    "HttpConnectionParams.getSoTimeout(params) is extracted but never applied to the socket",
+    "Malicious server accepting TCP but stalling TLS causes indefinite client thread block",
+    "Fix was partially applied in 4.3.4 (deprecated class), fully in 4.3.6",
+    "4.3.3 verified vulnerable; 4.3.5 source confirmed has fix line already"
+  ],
+  "container_name": "vulnapp-cve-2015-5262",
+  "port": 8311,
+  "date_validated": "2026-02-09"
+}

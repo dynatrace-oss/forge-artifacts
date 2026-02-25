@@ -1,0 +1,57 @@
+{
+  "blueprint_id": "ed0526b8-a6e1-4746-85c5-51185cb2146d",
+  "name": "XStream Arbitrary File Deletion via ReadAllStream$FileStream Gadget",
+  "description": "Arbitrary file deletion vulnerability in XStream before 1.4.15. When unmarshalling XML, the com.sun.xml.internal.ws.util.ReadAllStream$FileStream gadget can be injected to delete arbitrary files. The gadget chain: NativeString -> Base64Data -> XmlDataSource -> ReadAllStream$FileStream (tempFile field points to target). When the stream is read and closed, the tempFile is deleted. The fix in 1.4.15 added ReadAllStream$FileStream pattern to the deny list in setupSecurity().",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.14",
+  "cve_ids": ["CVE-2020-26259"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T17:00:00",
+  "tags": ["file-deletion", "deserialization", "xstream", "cwe-502", "arbitrary-file-delete"],
+  "metadata": {
+    "ghsa_id": "GHSA-jfvx-7wrx-43fh",
+    "cwe_ids": ["CWE-502"],
+    "vulnerability_type": "Arbitrary File Deletion (Deserialization)",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2020-26259",
+      "summary": "XStream is vulnerable to an Arbitrary File Deletion on the local host when unmarshalling",
+      "details": "In XStream before version 1.4.15, is vulnerable to an Arbitrary File Deletion on the local host when unmarshalling. The vulnerability may allow a remote attacker to delete arbitrary known files on the host as long as the executing process has sufficient rights only by manipulating the processed input stream. If you rely on XStream's default blacklist of the Security Framework, you will have to use at least version 1.4.15. The reported vulnerability does not exist running Java 15 or higher.",
+      "published": "2020-12-16T01:15:12.413Z",
+      "modified": "2026-02-06T22:14:52.521835Z",
+      "affected_versions": "<1.4.15",
+      "fixed_versions": "1.4.15",
+      "aliases": ["GHSA-jfvx-7wrx-43fh"]
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/x-stream/xstream/commit/0bcbf50126a62dfcd65f93a0da0c6d1ae92aa738",
+      "fix_details": "Added JAXWS_FILE_STREAM pattern (.*\\.ReadAllStream\\$FileStream) to denyTypesByRegExp in setupSecurity(). This blocks the file deletion gadget chain via ReadAllStream$FileStream."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "com.thoughtworks.xstream.XStream",
+        "function": "fromXML",
+        "role": "Entry point for deserialization. Processes attacker-controlled XML containing ReadAllStream$FileStream gadget which triggers file deletion when the stream is consumed."
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting XStream File Deletion Demo\");\n        System.out.println(\"[VULN] Package: xstream 1.4.14\");\n        System.out.println(\"[VULN] CVE-2020-26259: Arbitrary File Deletion via ReadAllStream$FileStream\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport com.thoughtworks.xstream.XStream;\nimport org.springframework.web.bind.annotation.*;\nimport java.io.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"status\", \"healthy\");\n        resp.put(\"cve\", \"CVE-2020-26259\");\n        resp.put(\"package\", \"xstream:1.4.14\");\n        resp.put(\"vulnerable\", true);\n        return resp;\n    }\n\n    @PostMapping(\"/vulnerable/setup\")\n    public Map<String, Object> setupTargetFile() {\n        Map<String, Object> resp = new HashMap<>();\n        try {\n            File target = new File(\"/tmp/target_file.txt\");\n            FileWriter fw = new FileWriter(target);\n            fw.write(\"This file should be deleted by the exploit\");\n            fw.close();\n            resp.put(\"created\", true);\n            resp.put(\"file\", target.getAbsolutePath());\n            resp.put(\"exists\", target.exists());\n            System.out.println(\"[VULN] Target file created: \" + target.getAbsolutePath());\n        } catch (IOException e) {\n            resp.put(\"error\", e.getMessage());\n        }\n        return resp;\n    }\n\n    @GetMapping(\"/vulnerable/check\")\n    public Map<String, Object> checkFile(@RequestParam(defaultValue=\"/tmp/target_file.txt\") String path) {\n        File f = new File(path);\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"path\", path);\n        resp.put(\"exists\", f.exists());\n        return resp;\n    }\n\n    @PostMapping(value = \"/vulnerable/xstream\", consumes = \"application/xml\")\n    public Map<String, Object> deserializeXml(@RequestBody String xml) {\n        Map<String, Object> resp = new HashMap<>();\n        try {\n            System.out.println(\"[VULN] XStream.fromXML called with XML payload\");\n            XStream xstream = new XStream();\n            Object result = xstream.fromXML(xml);\n            resp.put(\"success\", true);\n            resp.put(\"result_type\", result != null ? result.getClass().getName() : \"null\");\n            System.out.println(\"[VULN] Deserialization completed: \" + (result != null ? result.getClass().getName() : \"null\"));\n        } catch (Exception e) {\n            System.out.println(\"[VULN] Deserialization error (may be expected): \" + e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"success\", false);\n            resp.put(\"error\", e.getClass().getName());\n            resp.put(\"error_message\", e.getMessage());\n        }\n        return resp;\n    }\n}"
+  },
+  "endpoint_metadata": {
+    "health": {"method": "GET", "path": "/api/health"},
+    "setup": {"method": "POST", "path": "/vulnerable/setup"},
+    "check": {"method": "GET", "path": "/vulnerable/check?path=/tmp/target_file.txt"},
+    "exploit": {"method": "POST", "path": "/vulnerable/xstream", "content_type": "application/xml"}
+  }
+}

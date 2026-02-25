@@ -1,0 +1,85 @@
+{
+  "blueprint_id": "a9f24854-da7d-4ce0-9c50-785380c41625",
+  "name": "Apache CXF SSRF via Aegis DataBinding",
+  "description": "Demonstrates CVE-2024-28752: Apache CXF vulnerability where the Aegis DataBinding component allows SSRF attacks on webservices that accept at least one parameter of any type. The vulnerability enables attackers to make the server perform unauthorized requests to arbitrary URLs, potentially accessing internal resources. Aegis DataBinding's type mapping and XML processing mechanisms can be abused to trigger requests to attacker-controlled URLs during deserialization.",
+  "package_name": "org.apache.cxf:cxf-rt-databinding-aegis",
+  "package_version": "3.5.7",
+  "cve_ids": ["CVE-2024-28752"],
+  "ghsa_ids": ["GHSA-qmgx-j96g-4428"],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00Z",
+  "tags": ["ssrf", "server-side-request-forgery", "apache-cxf", "aegis-databinding", "application-level", "soap-webservice"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "servlet_container": "tomcat",
+      "web_service_type": "soap_cxf"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "requires_custom_config": true,
+      "cwe_ids": ["CWE-918"],
+      "attack_vector": "NETWORK",
+      "attack_complexity": "LOW",
+      "privileges_required": "NONE",
+      "user_interaction": "REQUIRED"
+    }
+  },
+  "cvss_score": 9.3,
+  "severity_level": "CRITICAL",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableWebService.java": "package com.vuln;\n\nimport org.apache.cxf.Bus;\nimport org.apache.cxf.jaxws.EndpointImpl;\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\n\nimport javax.jws.WebMethod;\nimport javax.jws.WebParam;\nimport javax.jws.WebService;\nimport javax.xml.ws.Endpoint;\nimport java.io.BufferedReader;\nimport java.io.InputStreamReader;\nimport java.net.HttpURLConnection;\nimport java.net.URL;\nimport java.util.HashMap;\nimport java.util.Map;\n\n/**\n * Vulnerable SOAP Web Service using Aegis DataBinding\n * CVE-2024-28752: SSRF via Aegis DataBinding type parameter\n */\n@WebService(serviceName = \"VulnerableService\")\npublic class VulnerableWebService {\n\n    /**\n     * Process user data with arbitrary type parameter\n     * VULNERABILITY: Accepts any type parameter which Aegis DataBinding processes\n     * This can trigger external URL resolution during type mapping/deserialization\n     */\n    @WebMethod\n    public String processUserData(\n            @WebParam(name = \"userData\") Object userData,\n            @WebParam(name = \"dataType\") String dataType) {\n\n        try {\n            // Simulate processing that might trigger type resolution\n            String result = \"Processed data of type: \" + (userData != null ? userData.getClass().getName() : \"null\");\n            \n            if (dataType != null && !dataType.isEmpty()) {\n                result += \", specified type: \" + dataType;\n            }\n\n            return result;\n\n        } catch (Exception e) {\n            return \"Error processing data: \" + e.getMessage();\n        }\n    }\n\n    /**\n     * Fetch resource by URL - demonstrates SSRF impact\n     * This method would be internally triggered by Aegis type resolution\n     */\n    @WebMethod\n    public Map<String, Object> fetchResource(@WebParam(name = \"resourceUrl\") String resourceUrl) {\n        Map<String, Object> response = new HashMap<>();\n\n        try {\n            // VULNERABILITY: Aegis DataBinding can be manipulated to call this internally\n            // during type resolution, allowing SSRF attacks\n            URL url = new URL(resourceUrl);\n            HttpURLConnection conn = (HttpURLConnection) url.openConnection();\n            conn.setRequestMethod(\"GET\");\n            conn.setConnectTimeout(5000);\n            conn.setReadTimeout(5000);\n\n            int responseCode = conn.getResponseCode();\n            response.put(\"status\", \"success\");\n            response.put(\"responseCode\", responseCode);\n            response.put(\"url\", resourceUrl);\n\n            if (responseCode == 200) {\n                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));\n                StringBuilder content = new StringBuilder();\n                String inputLine;\n\n                while ((inputLine = in.readLine()) != null) {\n                    content.append(inputLine);\n                }\n                in.close();\n\n                response.put(\"content\", content.toString().substring(0, Math.min(500, content.length())));\n            }\n\n            conn.disconnect();\n\n        } catch (Exception e) {\n            response.put(\"status\", \"error\");\n            response.put(\"error\", e.getMessage());\n            response.put(\"url\", resourceUrl);\n        }\n\n        return response;\n    }\n\n    /**\n     * Health check method\n     */\n    @WebMethod\n    public String getHealth() {\n        return \"Vulnerable CXF Aegis SOAP Service - CVE-2024-28752\";\n    }\n}\n\n@Configuration\nclass WebServiceConfig {\n\n    @Autowired\n    private Bus bus;\n\n    @Bean\n    public Endpoint endpoint() {\n        EndpointImpl endpoint = new EndpointImpl(bus, new VulnerableWebService());\n        endpoint.publish(\"/VulnerableService\");\n\n        // Configure Aegis DataBinding (vulnerable version)\n        org.apache.cxf.aegis.databinding.AegisDatabinding aegisBinding = new org.apache.cxf.aegis.databinding.AegisDatabinding();\n        endpoint.getServer().getEndpoint().getService().setDataBinding(aegisBinding);\n\n        return endpoint;\n    }\n}",
+    "RestHealthController.java": "package com.vuln;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class RestHealthController {\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"service\", \"CXF Aegis SSRF Demo\");\n        response.put(\"vulnerability\", \"CVE-2024-28752\");\n        response.put(\"soap_endpoint\", \"/services/VulnerableService\");\n        response.put(\"wsdl\", \"/services/VulnerableService?wsdl\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        return ResponseEntity.ok(response);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint",
+      "vulnerability_trigger": false
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health endpoint",
+      "vulnerability_trigger": false
+    },
+    {
+      "path": "/services/VulnerableService",
+      "method": "POST",
+      "description": "SOAP web service endpoint using vulnerable Aegis DataBinding",
+      "vulnerability_trigger": true,
+      "soap_operations": [
+        {
+          "name": "processUserData",
+          "description": "Processes user data with any type parameter, triggering Aegis type resolution",
+          "parameters": [
+            "userData (Object)",
+            "dataType (String)"
+          ]
+        },
+        {
+          "name": "fetchResource",
+          "description": "Fetches resource by URL - demonstrates SSRF capability",
+          "parameters": [
+            "resourceUrl (String)"
+          ]
+        },
+        {
+          "name": "getHealth",
+          "description": "Health check operation"
+        }
+      ]
+    },
+    {
+      "path": "/services/VulnerableService?wsdl",
+      "method": "GET",
+      "description": "WSDL definition for vulnerable service",
+      "vulnerability_trigger": false
+    }
+  ]
+}

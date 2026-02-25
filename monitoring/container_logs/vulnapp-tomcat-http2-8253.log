@@ -1,0 +1,52 @@
+=== Tomcat HTTP/2 Header DoS Demo - CVE-2024-24549 ===
+Package: org.apache.tomcat.embed:tomcat-embed-core 9.0.80
+Vulnerability: HTTP/2 Header Limit Bypass DoS (CWE-20)
+HTTP/2 Server on port 8080
+================================================
+
+Java version:
+openjdk version "11.0.28" 2025-07-15
+OpenJDK Runtime Environment Temurin-11.0.28+6 (build 11.0.28+6)
+OpenJDK 64-Bit Server VM Temurin-11.0.28+6 (build 11.0.28+6, mixed mode, sharing)
+
+JAR file info:
+-rw-r--r-- 1 vulnapp vulnapp 3.5M Nov 10 09:41 /app/app.jar
+
+Starting Tomcat HTTP/2 server...
+
+[*] Starting vulnerable Tomcat HTTP/2 server on port 8080
+[*] Document root: /tmp/tomcat-http2-headers-vuln-test/webapp
+[*] Java version: 11.0.28
+[*] Tomcat version: 9.0.80 (Vulnerable to CVE-2024-24549)
+[VULN] HTTP/2 header limit bypass DoS vulnerability present
+Nov 10, 2025 9:42:13 AM org.apache.coyote.http11.AbstractHttp11Protocol configureUpgradeProtocol
+INFO: The ["http-nio-8080"] connector has been configured to support HTTP upgrade to [h2c]
+Nov 10, 2025 9:42:13 AM org.apache.coyote.AbstractProtocol init
+INFO: Initializing ProtocolHandler ["http-nio-8080"]
+Nov 10, 2025 9:42:13 AM org.apache.catalina.core.StandardService startInternal
+INFO: Starting service [Tomcat]
+Nov 10, 2025 9:42:13 AM org.apache.catalina.core.StandardEngine startInternal
+INFO: Starting Servlet engine: [Apache Tomcat/9.0.80]
+Nov 10, 2025 9:42:13 AM org.apache.coyote.AbstractProtocol start
+INFO: Starting ProtocolHandler ["http-nio-8080"]
+[*] Tomcat started successfully with HTTP/2 support
+[*] Test endpoints:
+    - http://localhost:8080/api/health
+    - http://localhost:8080/test (accepts headers)
+[VULN] Sending excessive HTTP/2 headers will bypass limits and cause DoS
+[VULN] Streams not reset until all headers processed
+Nov 10, 2025 9:43:41 AM org.apache.coyote.http11.Http11Processor service
+INFO: Error parsing HTTP request header
+ Note: further occurrences of HTTP request parsing errors will be logged at DEBUG level.
+java.lang.IllegalArgumentException: Request header is too large
+	at org.apache.coyote.http11.Http11InputBuffer.parseHeaders(Http11InputBuffer.java:602)
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:286)
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:926)
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1790)
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1191)
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:659)
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:61)
+	at java.base/java.lang.Thread.run(Unknown Source)
+

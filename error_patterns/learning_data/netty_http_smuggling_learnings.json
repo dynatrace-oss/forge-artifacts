@@ -1,0 +1,42 @@
+{
+  "learnings": [
+    {
+      "learning_id": "netty-splitheader-whitespace-20260209",
+      "category": "exploit_technique",
+      "title": "Netty splitHeader whitespace before colon exploitation",
+      "description": "Netty 4.1.41.Final and earlier HttpObjectDecoder.splitHeader() treats whitespace (space, tab) before the colon as header name terminators, silently stripping them. This means 'Transfer-Encoding : chunked' is parsed as valid 'Transfer-Encoding: chunked'. The fix in 4.1.42.Final only accepts whitespace as terminator for response decoding (proxy stripping per RFC 7230), not for request decoding.",
+      "problem": "splitHeader() condition 'ch == ':' || Character.isWhitespace(ch)' treats both colon and whitespace identically as name terminators for both requests and responses.",
+      "solution": "Fix changes to '!isDecodingRequest() && Character.isWhitespace(ch)' - asymmetric handling: reject in requests, strip in responses.",
+      "code_example": "# Exploit: Send headers with space before colon via raw socket\nsock.sendall(b'GET /echo HTTP/1.1\\r\\nHost: target\\r\\nTransfer-Encoding : chunked\\r\\nConnection: close\\r\\n\\r\\n')",
+      "severity": "high",
+      "applicable_versions": ["< 4.1.42.Final"],
+      "related_cves": ["CVE-2019-16869"],
+      "tags": ["netty", "http-smuggling", "header-parsing", "rfc7230", "raw-socket"]
+    },
+    {
+      "learning_id": "netty-standalone-server-setup-20260209",
+      "category": "build_pattern",
+      "title": "Standalone Netty HTTP server for vulnerability testing",
+      "description": "For testing Netty-specific HTTP parsing vulnerabilities, use standalone Netty server (not Spring Boot) with HttpServerCodec + HttpObjectAggregator + custom handler. Use maven-shade-plugin for fat JAR. The handler should echo back all parsed headers as JSON to verify how Netty parsed malformed inputs.",
+      "problem": "Spring Boot with Netty reactor doesn't expose raw Netty header parsing behavior needed for CVE testing.",
+      "solution": "Standalone Netty server with direct channel pipeline: HttpServerCodec (contains HttpRequestDecoder with splitHeader) → HttpObjectAggregator → custom handler returning JSON with headers, decoder result, and body content.",
+      "code_example": "ch.pipeline().addLast(new HttpServerCodec());\nch.pipeline().addLast(new HttpObjectAggregator(65536));\nch.pipeline().addLast(new HttpServerHandler());",
+      "severity": "medium",
+      "applicable_versions": ["all"],
+      "related_cves": ["CVE-2019-16869"],
+      "tags": ["netty", "standalone-server", "maven-shade-plugin", "channel-pipeline"]
+    },
+    {
+      "learning_id": "netty-te-header-consumed-during-aggregation-20260209",
+      "category": "exploit_failure",
+      "title": "Transfer-Encoding header consumed during HttpObjectAggregator processing",
+      "description": "When testing TE header smuggling with Netty, the Transfer-Encoding header is consumed during HttpObjectAggregator processing and not visible in the final FullHttpRequest headers. The body IS decoded as chunked (proving the header was parsed), but the TE header itself is replaced with Content-Length in the aggregated message.",
+      "problem": "Exploit test expected to find 'Transfer-Encoding: chunked' in response headers, but it was consumed during aggregation.",
+      "solution": "Instead of checking for TE header presence, verify the body was decoded as chunked (e.g., body='hello' from chunk '5\\r\\nhello\\r\\n0\\r\\n\\r\\n'). This proves splitHeader() accepted the malformed TE header.",
+      "severity": "medium",
+      "applicable_versions": ["all"],
+      "related_cves": ["CVE-2019-16869"],
+      "tags": ["netty", "http-smuggling", "aggregator", "transfer-encoding"]
+    }
+  ]
+}

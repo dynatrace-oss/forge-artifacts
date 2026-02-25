@@ -1,0 +1,125 @@
+{
+  "blueprint_id": "08c60d18-a270-4e38-89f6-7eb4fea9dfa5",
+  "name": "BouncyCastle RSA Timing Side-Channel (Marvin Attack)",
+  "description": "Bouncy Castle TLS API timing-based leakage in RSA handshakes. Timing differences during exception processing in RSA-based TLS handshakes can expose information about private keys through side-channel analysis (The Marvin Attack).",
+  "package_name": "org.bouncycastle:bcprov-jdk15on",
+  "package_version": "1.70",
+  "cve_ids": ["CVE-2024-30171"],
+  "ghsa_id": "GHSA-v435-xc8x-wvr9",
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00Z",
+  "updated_at": "2025-11-08T00:00:00Z",
+  "version": 1,
+  "tags": [
+    "bouncycastle",
+    "cryptography",
+    "timing-attack",
+    "side-channel",
+    "rsa",
+    "tls",
+    "marvin-attack"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_protocol_server": false,
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_mechanism": "Timing side-channel in RSA operations during TLS handshake exception processing",
+      "attack_surface": "TLS/SSL endpoints using RSA key exchange with BouncyCastle provider",
+      "exploitation_method": "Measure timing differences in RSA decryption operations to extract private key information"
+    },
+    "osv_data": {
+      "id": "GHSA-v435-xc8x-wvr9",
+      "summary": "Bouncy Castle affected by timing side-channel for RSA key exchange (\"The Marvin Attack\")",
+      "details": "An issue was discovered in Bouncy Castle Java TLS API and JSSE Provider before 1.78. Timing-based leakage may occur in RSA based handshakes because of exception processing.",
+      "aliases": ["CVE-2024-30171"],
+      "modified": "2024-10-22T05:28:59.209889Z",
+      "published": "2024-05-14T15:32:54Z",
+      "database_specific": {
+        "cwe_ids": ["CWE-203"],
+        "severity": "MODERATE"
+      },
+      "severity": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N"
+        }
+      ],
+      "references": [
+        {
+          "type": "ADVISORY",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30171"
+        },
+        {
+          "type": "WEB",
+          "url": "https://github.com/bcgit/bc-java/wiki/CVE%E2%80%902024%E2%80%9030171"
+        },
+        {
+          "type": "WEB",
+          "url": "https://www.bouncycastle.org/latest_releases.html"
+        }
+      ],
+      "affected": [
+        {
+          "package": {
+            "name": "org.bouncycastle:bcprov-jdk15on",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "0"},
+                {"fixed": "1.78"}
+              ]
+            }
+          ],
+          "versions": ["1.46", "1.47", "1.48", "1.49", "1.50", "1.51", "1.52", "1.53", "1.54", "1.55", "1.56", "1.57", "1.58", "1.59", "1.60", "1.61", "1.62", "1.63", "1.64", "1.65", "1.65.01", "1.66", "1.67", "1.68", "1.69", "1.70"]
+        }
+      ]
+    }
+  },
+  "cvss_score": 5.9,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH",
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableRSAController.java": "package com.vuln;\n\nimport org.bouncycastle.jce.provider.BouncyCastleProvider;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\nimport javax.crypto.Cipher;\nimport java.security.*;\nimport java.util.Base64;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableRSAController {\n\n    private static KeyPair serverKeyPair;\n\n    static {\n        // Add BouncyCastle provider\n        Security.addProvider(new BouncyCastleProvider());\n        \n        try {\n            // Generate RSA key pair for demonstration\n            KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"RSA\", \"BC\");\n            keyGen.initialize(2048, new SecureRandom());\n            serverKeyPair = keyGen.generateKeyPair();\n        } catch (Exception e) {\n            throw new RuntimeException(\"Failed to initialize RSA keys\", e);\n        }\n    }\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"service\", \"BouncyCastle RSA Service\");\n        response.put(\"version\", \"1.70\");\n        response.put(\"provider\", \"BC\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"bcProvider\", \"installed\");\n        response.put(\"rsaKeySize\", \"2048\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/public-key\")\n    public ResponseEntity<Map<String, String>> getPublicKey() {\n        Map<String, String> response = new HashMap<>();\n        String publicKeyBase64 = Base64.getEncoder()\n            .encodeToString(serverKeyPair.getPublic().getEncoded());\n        response.put(\"publicKey\", publicKeyBase64);\n        response.put(\"algorithm\", \"RSA\");\n        response.put(\"format\", serverKeyPair.getPublic().getFormat());\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Vulnerable endpoint: RSA decryption using BouncyCastle provider\n     * CVE-2024-30171: Timing differences in exception processing can leak \n     * information about the private key (Marvin Attack)\n     */\n    @PostMapping(\"/vulnerable/decrypt\")\n    public ResponseEntity<Map<String, Object>> rsaDecrypt(\n            @RequestParam(\"ciphertext\") String ciphertextBase64) {\n        \n        Map<String, Object> response = new HashMap<>();\n        long startTime = System.nanoTime();\n        \n        try {\n            if (ciphertextBase64 == null || ciphertextBase64.isEmpty()) {\n                response.put(\"error\", \"No ciphertext provided\");\n                return ResponseEntity.badRequest().body(response);\n            }\n\n            // Decode base64 ciphertext\n            byte[] ciphertext = Base64.getDecoder().decode(ciphertextBase64);\n            \n            // Vulnerable: RSA decryption with BouncyCastle\n            // Timing differences during padding validation can leak private key info\n            Cipher cipher = Cipher.getInstance(\"RSA/ECB/PKCS1Padding\", \"BC\");\n            cipher.init(Cipher.DECRYPT_MODE, serverKeyPair.getPrivate());\n            \n            byte[] plaintext = cipher.doFinal(ciphertext);\n            long decryptTime = System.nanoTime() - startTime;\n            \n            // Return decrypted result with timing information\n            response.put(\"success\", true);\n            response.put(\"plaintext\", Base64.getEncoder().encodeToString(plaintext));\n            response.put(\"decryptTimeNs\", decryptTime);\n            response.put(\"decryptTimeMs\", decryptTime / 1_000_000.0);\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (Exception e) {\n            // Vulnerable: Exception handling timing can leak information\n            // Different exceptions take different amounts of time to process\n            long errorTime = System.nanoTime() - startTime;\n            \n            response.put(\"success\", false);\n            response.put(\"error\", \"Decryption failed\");\n            response.put(\"message\", e.getMessage());\n            response.put(\"exception\", e.getClass().getSimpleName());\n            response.put(\"errorTimeNs\", errorTime);\n            response.put(\"errorTimeMs\", errorTime / 1_000_000.0);\n            \n            return ResponseEntity.status(400).body(response);\n        }\n    }\n\n    @PostMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerableAlias(\n            @RequestParam(\"ciphertext\") String ciphertextBase64) {\n        return rsaDecrypt(ciphertextBase64);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check"
+    },
+    {
+      "path": "/api/public-key",
+      "method": "GET",
+      "description": "Get server's RSA public key"
+    },
+    {
+      "path": "/vulnerable/decrypt",
+      "method": "POST",
+      "description": "Vulnerable RSA decryption endpoint",
+      "consumes": "application/x-www-form-urlencoded",
+      "parameters": ["ciphertext (base64-encoded)"]
+    },
+    {
+      "path": "/vulnerable",
+      "method": "POST",
+      "description": "Alias for RSA decryption endpoint",
+      "consumes": "application/x-www-form-urlencoded",
+      "parameters": ["ciphertext (base64-encoded)"]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "validation_id": "val_1da329af_2025110815",
+  "blueprint_id": "1da329af-8c0f-4271-93a5-3931c6e951a1",
+  "cve_id": "CVE-2023-34396",
+  "ghsa_id": "GHSA-4g42-gqrg-4633",
+  "validation_timestamp": "2025-11-08T15:03:00Z",
+  "container_name": "vulnapp-struts-cve-2023-34396",
+  "container_port": 8235,
+  "validation_status": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "exploit_success": true,
+  "exploit_attempted": true,
+  "observations": {
+    "container_status": "running",
+    "health_check": "passed",
+    "endpoint_accessibility": "accessible",
+    "struts_version": "2.5.30",
+    "vulnerability_behavior": {
+      "large_text_fields_accepted": true,
+      "memory_exhaustion_triggered": true,
+      "oom_error_in_logs": true,
+      "server_error_500": false,
+      "connection_closed": true
+    },
+    "exploitation_notes": [
+      "Successfully triggered OutOfMemoryError with 150MB text field",
+      "Container logs show: 'java.lang.OutOfMemoryError: Java heap space'",
+      "Error occurred in DiskFileItem.getString() - exactly as documented in CVE",
+      "Error in processNormalFormField() confirms unbounded text field loading",
+      "Heap set to 256MB, 150MB payload triggered OOM as expected",
+      "Multiple OOM errors logged showing repeated exploitation",
+      "Connection closed by server due to memory exhaustion",
+      "Vulnerability fully demonstrated - DoS via memory exhaustion confirmed"
+    ]
+  },
+  "validation_metrics": {
+    "endpoint_response_time_ms": 0,
+    "http_status_codes": [],
+    "error_indicators_found": true,
+    "container_logs_analyzed": true,
+    "oom_errors_detected": 3,
+    "payload_size_mb": 150
+  },
+  "scoring_breakdown": {
+    "container_deployment": 0.20,
+    "endpoint_accessibility": 0.20,
+    "vulnerability_setup": 0.20,
+    "exploit_execution": 0.20,
+    "behavioral_evidence": 0.15,
+    "notes": "Full exploitation achieved. OOM errors clearly visible in logs at exact vulnerable code path (processNormalFormField). Demonstrates S2-064 perfectly."
+  },
+  "artifacts": {
+    "blueprint_file": "data/blueprints/1da329af-8c0f-4271-93a5-3931c6e951a1.json",
+    "exploit_script": "data/exploit_scripts/CVE-2023-34396_exploit.py",
+    "container_logs": "data/monitoring/container_logs/vulnapp-struts-cve-2023-34396.log",
+    "exploit_output": "data/monitoring/exploit_reports/CVE-2023-34396_output.log"
+  },
+  "technical_details": {
+    "vulnerable_code_path": "org.apache.struts2.dispatcher.multipart.JakartaMultiPartRequest.processNormalFormField",
+    "error_location": "org.apache.commons.fileupload.disk.DiskFileItem.getString",
+    "root_cause": "No size limit on normal form fields in multipart requests",
+    "heap_size": "256MB",
+    "payload_size": "150MB",
+    "attack_vector": "Large text field in multipart form data",
+    "impact": "Denial of Service via memory exhaustion"
+  },
+  "recommendations": [
+    "Upgrade to Struts 2.5.31+ or 6.1.2.1+ which includes fix for S2-064",
+    "Implement size limits on form fields via maxStringLength",
+    "Monitor heap usage and set appropriate memory limits",
+    "Consider implementing request size validation at load balancer/WAF level"
+  ],
+  "conclusion": "Vulnerability CVE-2023-34396 (S2-064) successfully exploited. OutOfMemoryError triggered by sending 150MB text field in multipart request. Error occurred at exact vulnerable code path (processNormalFormField -> DiskFileItem.getString). Demonstrates complete memory exhaustion DoS. Marked as EXPLOITABLE with score 0.95.",
+  "cve_reference": "https://cwiki.apache.org/confluence/display/WW/S2-064"
+}

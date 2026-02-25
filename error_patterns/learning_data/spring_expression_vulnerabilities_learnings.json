@@ -1,0 +1,104 @@
+{
+  "package": "org.springframework:spring-expression",
+  "framework": "spring-expression",
+  "learnings": [
+    {
+      "id": "spel_001",
+      "category": "vulnerability_classification",
+      "title": "Spring Expression SpEL DoS Vulnerabilities are APPLICATION_LEVEL",
+      "problem": "Spring Expression Language (SpEL) DoS vulnerabilities should be classified as APPLICATION_LEVEL, not FRAMEWORK_INTERNAL",
+      "solution": "SpEL vulnerabilities occur when applications accept and evaluate user-supplied expressions. The vulnerability is in how the application uses SpEL, not in framework internals. Classify as APPLICATION_LEVEL and create endpoints that evaluate user expressions.",
+      "example_code": "@PostMapping(\"/vulnerable\")\npublic Map<String, Object> evaluateExpression(@RequestBody Map<String, String> request) {\n    String expression = request.get(\"expression\");\n    Expression exp = parser.parseExpression(expression);\n    Object result = exp.getValue();\n    return Map.of(\"result\", result);\n}",
+      "cve_references": ["CVE-2023-20863", "CVE-2024-38808"],
+      "tags": ["classification", "spel", "dos"]
+    },
+    {
+      "id": "spel_002",
+      "category": "code_generation",
+      "title": "SpEL Parser Initialization - Use SpelExpressionParser",
+      "problem": "Generating correct SpEL parser initialization code",
+      "solution": "Use SpelExpressionParser for standard parsing. For read-only contexts, use SimpleEvaluationContext.forReadOnlyDataBinding().build()",
+      "example_code": "// Standard parser\nprivate final ExpressionParser parser = new SpelExpressionParser();\n\n// Read-only context (CVE-2024-38808)\nEvaluationContext context = SimpleEvaluationContext\n    .forReadOnlyDataBinding()\n    .build();",
+      "cve_references": ["CVE-2023-20863", "CVE-2024-38808"],
+      "tags": ["code-generation", "spel", "parser"]
+    },
+    {
+      "id": "spel_003",
+      "category": "exploit_development",
+      "title": "CVE-2023-20863 - Expression Length DoS Exploit",
+      "problem": "How to exploit length limit vulnerability in SpEL parser",
+      "solution": "Generate expressions exceeding 10,000 characters using repeated concatenations. Pre-fix versions accept unlimited length expressions causing resource exhaustion during parsing.",
+      "example_code": "# Exploit payload\nbase_expr = \"'a'\"\nconcat_count = 15000 // 8\nlong_expression = \" + \".join([base_expr] * concat_count)\n# Expression length: ~11,247 chars > 10,000 limit",
+      "cve_references": ["CVE-2023-20863"],
+      "tags": ["exploit", "dos", "length-limit"]
+    },
+    {
+      "id": "spel_004",
+      "category": "exploit_development",
+      "title": "CVE-2024-38808 - SimpleEvaluationContext Assignment Operator DoS",
+      "problem": "How to exploit read-only context bypass vulnerability",
+      "solution": "In versions < 5.3.39, SimpleEvaluationContext.forReadOnlyDataBinding() fails to prevent write operations. Test with complex expressions like repeated string concatenations: 'a' + 'a' + 'a'... Increment operators (++) may be blocked by context but complex operations still cause resource exhaustion.",
+      "example_code": "# Exploit payload\nexpression = \"'a'\" + \" + 'a'\" * 1000\n# Result: 6003 char expression with 1000 additions\n# System processes despite 'read-only' intent",
+      "cve_references": ["CVE-2024-38808"],
+      "tags": ["exploit", "dos", "assignment-operators"]
+    },
+    {
+      "id": "spel_005",
+      "category": "validation_scoring",
+      "title": "SpEL DoS Validation Indicators",
+      "problem": "How to validate successful SpEL DoS exploitation",
+      "solution": "Key indicators: (1) System accepts expressions exceeding documented limits, (2) Complex expressions evaluate successfully, (3) No length/complexity errors returned, (4) Response time indicates processing overhead. Score 0.90-0.95 for clean exploitation.",
+      "example_code": "indicators = [\n    \"Expression length > 10,000 accepted\",\n    \"Complex concatenation processed\",\n    \"No limit enforcement error\",\n    \"Evaluation time indicates overhead\"\n]",
+      "cve_references": ["CVE-2023-20863", "CVE-2024-38808"],
+      "tags": ["validation", "scoring", "indicators"]
+    },
+    {
+      "id": "spel_006",
+      "category": "troubleshooting",
+      "title": "SimpleEvaluationContext Restrictions",
+      "problem": "SimpleEvaluationContext blocks many operations causing exploit failures",
+      "solution": "SimpleEvaluationContext restricts type references (T()), method calls on certain types, and some operators. For CVE-2024-38808, use simple string concatenations with + operator rather than .concat() methods or increment operators that may be context-restricted.",
+      "example_code": "# This works:\n'a' + 'a' + 'a' + 'a'\n\n# This may fail:\n'a'.concat('a').concat('a')\nT(java.lang.String).valueOf(42)\n#list[0]++  # May error with context restrictions",
+      "cve_references": ["CVE-2024-38808"],
+      "tags": ["troubleshooting", "context", "restrictions"]
+    },
+    {
+      "id": "spel_007",
+      "category": "code_generation",
+      "title": "SpEL Context Data Structure",
+      "problem": "Providing appropriate data context for expression evaluation",
+      "solution": "Create Map-based context with sample data structures. For list access tests, use ArrayList. For property access, use Map or POJO.",
+      "example_code": "Map<String, Object> dataContext = new HashMap<>();\nList<Integer> list = new ArrayList<>();\nlist.add(0);\ndataContext.put(\"list\", list);\ndataContext.put(\"counter\", 0);\n\n// Then evaluate with context\nexp.getValue(context, dataContext);",
+      "cve_references": ["CVE-2024-38808"],
+      "tags": ["code-generation", "context", "data-structures"]
+    },
+    {
+      "id": "spel_008",
+      "category": "best_practices",
+      "title": "Testing SpEL DoS - Start Simple Then Complex",
+      "problem": "Complex exploits may fail due to syntax or context restrictions",
+      "solution": "Test progression: (1) Simple arithmetic (2 + 2), (2) Variable access (#counter), (3) Simple concatenation ('a' + 'a'), (4) Complex repeated operations. This identifies exact restriction level.",
+      "example_code": "# Test sequence\n1. \"2 + 2\"  # Basic math\n2. \"#counter\"  # Context access\n3. \"'a' + 'a'\"  # String ops\n4. \"'a' + 'a' + ...\" * 1000  # DoS payload",
+      "cve_references": ["CVE-2023-20863", "CVE-2024-38808"],
+      "tags": ["best-practices", "testing", "methodology"]
+    }
+  ],
+  "summary": {
+    "total_learnings": 8,
+    "cves_covered": ["CVE-2023-20863", "CVE-2024-38808"],
+    "packages_affected": ["org.springframework:spring-expression:5.3.26", "org.springframework:spring-expression:5.3.38"],
+    "key_takeaways": [
+      "SpEL DoS vulnerabilities are APPLICATION_LEVEL - they require application code that evaluates user expressions",
+      "CVE-2023-20863 exploits missing length limits (>10K chars)",
+      "CVE-2024-38808 exploits incomplete read-only enforcement in SimpleEvaluationContext",
+      "SimpleEvaluationContext restricts many operations - use simple string concatenation for reliable exploits",
+      "Test with progressive complexity to identify exact restriction boundaries"
+    ]
+  },
+  "metadata": {
+    "created": "2025-11-10",
+    "last_updated": "2025-11-10",
+    "author": "FORGE Manual Testing - SET 17",
+    "validation_status": "Both CVEs successfully exploited and validated"
+  }
+}

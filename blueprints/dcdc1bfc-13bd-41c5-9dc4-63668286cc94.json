@@ -1,0 +1,70 @@
+{
+  "blueprint_id": "dcdc1bfc-13bd-41c5-9dc4-63668286cc94",
+  "name": "Spring Security Queryable Text Encryptor Null IV",
+  "description": "Demonstrates CVE-2020-5408 - Spring Security Encryptors.queryableText() uses a fixed null initialization vector with AES-CBC mode. This makes encryption deterministic (same plaintext always produces same ciphertext), enabling dictionary attacks against encrypted data.",
+  "package_name": "org.springframework.security:spring-security-crypto",
+  "package_version": "5.3.1.RELEASE",
+  "cve_ids": ["CVE-2020-5408", "GHSA-2ppp-9496-p23q"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T00:00:00",
+  "updated_at": "2026-02-07T00:00:00",
+  "tags": ["spring-security", "cryptography", "null-iv", "aes-cbc", "dictionary-attack", "CWE-329", "CWE-330"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "template": "spring_boot_web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_classification": "APPLICATION_LEVEL",
+      "ghsa_id": "GHSA-2ppp-9496-p23q",
+      "cwe_ids": ["CWE-329", "CWE-330"],
+      "references": [
+        "https://spring.io/security/cve-2020-5408/",
+        "https://nvd.nist.gov/vuln/detail/CVE-2020-5408"
+      ]
+    },
+    "osv_data": {
+      "id": "CVE-2020-5408",
+      "summary": "Insufficient Entropy in Spring Security",
+      "details": "Spring Security uses a fixed null initialization vector with CBC Mode in the queryable text encryptor. Attacker with ciphertext access can derive plaintext via dictionary attack.",
+      "severity": "MODERATE",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.springframework.security.crypto.encrypt.Encryptors",
+        "function": "queryableText",
+        "description": "Creates TextEncryptor with null IV - root cause of deterministic encryption",
+        "evidence": "Same plaintext encrypted 3 times produces identical ciphertext across multiple requests"
+      },
+      {
+        "class": "org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder",
+        "function": "encode",
+        "description": "xlsx-listed function - BCrypt encode operates correctly with random salt",
+        "evidence": "Exercised via /api/bcrypt-encode endpoint, produces different hashes each call"
+      },
+      {
+        "class": "org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder",
+        "function": "matches",
+        "description": "xlsx-listed function - BCrypt matches correctly validates passwords",
+        "evidence": "Exercised via /api/bcrypt-matches endpoint, correct password matches, wrong password doesn't"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.encrypt.Encryptors;\nimport org.springframework.security.crypto.encrypt.TextEncryptor;\n\n@SpringBootApplication\npublic class VulnApplication extends WebSecurityConfigurerAdapter {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n\n    @Override\n    protected void configure(HttpSecurity http) throws Exception {\n        http.csrf().disable().authorizeRequests().antMatchers(\"/api/**\").permitAll().anyRequest().permitAll();\n    }\n\n    @Bean\n    public TextEncryptor queryableEncryptor() {\n        return Encryptors.queryableText(\"supersecretpassword\", \"deadbeef\");\n    }\n\n    @Bean\n    public TextEncryptor secureEncryptor() {\n        return Encryptors.text(\"supersecretpassword\", \"deadbeef\");\n    }\n\n    @Bean\n    public BCryptPasswordEncoder bCryptPasswordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n}",
+    "CryptoController.java": "See container directory for full source"
+  },
+  "endpoint_metadata": [
+    {"path": "/api/health", "method": "GET", "description": "Health check", "authentication_required": false},
+    {"path": "/api/encrypt", "method": "POST", "description": "VULNERABLE: Encrypt with null IV (deterministic)", "authentication_required": false, "parameters": ["plaintext"]},
+    {"path": "/api/decrypt", "method": "POST", "description": "Decrypt ciphertext", "authentication_required": false, "parameters": ["ciphertext"]},
+    {"path": "/api/encrypt-secure", "method": "POST", "description": "SECURE: Encrypt with random IV", "authentication_required": false, "parameters": ["plaintext"]},
+    {"path": "/api/build-dictionary", "method": "POST", "description": "Build dictionary of plaintext->ciphertext mappings", "authentication_required": false},
+    {"path": "/api/dictionary-attack", "method": "POST", "description": "Recover plaintext via dictionary attack", "authentication_required": false, "parameters": ["targetCiphertext"]},
+    {"path": "/api/bcrypt-encode", "method": "POST", "description": "BCrypt encode (xlsx coverage)", "authentication_required": false, "parameters": ["password"]},
+    {"path": "/api/bcrypt-matches", "method": "POST", "description": "BCrypt matches (xlsx coverage)", "authentication_required": false, "parameters": ["password", "hash"]},
+    {"path": "/api/demo", "method": "GET", "description": "Full vulnerability demonstration", "authentication_required": false}
+  ]
+}

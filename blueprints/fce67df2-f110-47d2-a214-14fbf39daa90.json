@@ -1,0 +1,67 @@
+{
+  "blueprint_id": "fce67df2-f110-47d2-a214-14fbf39daa90",
+  "name": "Jetty WebInfConfiguration Temp Directory Race Condition",
+  "description": "Eclipse Jetty's WebInfConfiguration.makeTempDirectory() uses File.createTempFile() followed by delete() and mkdir() to create temporary directories for webapp deployment. This non-atomic pattern creates a race condition where a collocated user can hijack the temp directory between the delete and mkdir calls. Additionally, the created directories have world-readable permissions (rwxr-xr-x) vs the secure Files.createTempDirectory() which creates owner-only (rwx------). This enables local privilege escalation by allowing an attacker to read/write webapp files including WEB-INF/lib JARs and JSPs.",
+  "package_name": "org.eclipse.jetty:jetty-webapp",
+  "package_version": "9.4.32.v20200930",
+  "cve_ids": ["CVE-2020-27216"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-07T18:30:00",
+  "tags": ["race-condition", "temp-directory", "local-privilege-escalation", "jetty", "cwe-377"],
+  "metadata": {
+    "ghsa_id": "GHSA-g3wg-6mcf-8jj6",
+    "cwe_ids": ["CWE-377", "CWE-379"],
+    "vulnerability_type": "Local Privilege Escalation via Temp Directory Race Condition",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "embedded-jetty",
+      "forced_type": "embedded-jetty"
+    },
+    "enhanced_metadata": {
+      "framework_type": "embedded-jetty",
+      "requires_spring_boot": false,
+      "servlet_container": "jetty"
+    },
+    "osv_data": {
+      "id": "CVE-2020-27216",
+      "ghsa_id": "GHSA-g3wg-6mcf-8jj6",
+      "summary": "Local Temp Directory Hijacking Vulnerability in Eclipse Jetty",
+      "details": "On Unix-like systems, the system's temporary directory is shared between all users. A collocated user can observe the process of creating a temporary sub directory and race to complete the creation. If the attacker wins the race they will have read and write permission to the subdirectory used to unpack web applications.",
+      "severity": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H",
+      "affected_versions": "[1.0, 9.4.33.v20201020), [10.0.0.alpha1, 10.0.0.beta3), [11.0.0.alpha1, 11.0.0.beta3)",
+      "fixed_versions": "9.4.33.v20201020, 10.0.0.beta3, 11.0.0.beta3"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/eclipse/jetty.project/commit/53e0e0e9b25a6309bf24ee3b10984f4145701edb",
+      "fix_details": "Replaced File.createTempFile() + delete() + mkdir() with atomic Files.createTempDirectory() in both makeTempDirectory() and cloneConfigure() methods."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.eclipse.jetty.webapp.WebInfConfiguration",
+        "function": "resolveTempDirectory",
+        "role": "Resolves temp directory location to shared /tmp, delegates to makeTempDirectory for creation"
+      },
+      {
+        "class": "org.eclipse.jetty.webapp.WebInfConfiguration",
+        "function": "makeTempDirectory",
+        "role": "Creates temp directory using insecure File.createTempFile()->delete()->mkdir() pattern with race window"
+      },
+      {
+        "class": "org.eclipse.jetty.webapp.WebAppContext",
+        "function": "getTempDirectory",
+        "role": "Legacy (mortbay) package - returns temp directory created by WebInfConfiguration"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableJettyServer.java": "See container source code"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "description": "Index with CVE info"},
+    {"path": "/api/health", "method": "GET", "description": "Health check"},
+    {"path": "/vulnerable/temp-dir-info", "method": "GET", "description": "Temp directory info and permissions"},
+    {"path": "/vulnerable/vuln-pattern", "method": "GET", "description": "Demonstrates createTempFile->delete->mkdir pattern"},
+    {"path": "/vulnerable/race-test", "method": "GET", "description": "Race condition test with configurable iterations"},
+    {"path": "/vulnerable/permissions", "method": "GET", "description": "Compares insecure vs secure temp dir permissions"}
+  ]
+}

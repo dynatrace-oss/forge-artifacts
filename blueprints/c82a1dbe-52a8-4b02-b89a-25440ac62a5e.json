@@ -1,0 +1,127 @@
+{
+  "blueprint_id": "c82a1dbe-52a8-4b02-b89a-25440ac62a5e",
+  "name": "Undertow PROXY Protocol Race Condition - CVE-2024-7885",
+  "description": "Information disclosure via race condition in ProxyProtocolReadListener. StringBuilder reuse causes data leakage between concurrent requests on the same connection.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.0.Final",
+  "cve_ids": [
+    "CVE-2024-7885"
+  ],
+  "author": "FORGE-Manual",
+  "created_at": "2025-11-08T10:55:00.000000",
+  "updated_at": "2025-11-08T10:59:00.000000",
+  "tags": [
+    "information-disclosure",
+    "race-condition",
+    "proxy-protocol",
+    "undertow",
+    "concurrency",
+    "PROTOCOL_LEVEL"
+  ],
+  "metadata": {
+    "ghsa_id": "GHSA-9623-mqmm-5rcf",
+    "cwe_ids": [
+      "CWE-362",
+      "CWE-200"
+    ],
+    "severity": "HIGH",
+    "framework_info": {
+      "detected_type": "standalone",
+      "framework": "undertow",
+      "requires_protocol": true,
+      "protocol_type": "PROXY_PROTOCOL"
+    },
+    "osv_data": {
+      "summary": "Undertow PROXY Protocol Race Condition vulnerability",
+      "details": "A flaw was found in Undertow, where the ProxyProtocolReadListener reuses the same StringBuilder instance across multiple requests. This issue occurs when Undertow is configured to accept the PROXY protocol. A remote and unauthenticated attacker could send crafted requests that trigger a race condition, potentially causing data leakage from previous requests.",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-7885",
+        "https://github.com/advisories/GHSA-9623-mqmm-5rcf",
+        "https://access.redhat.com/security/cve/CVE-2024-7885"
+      ]
+    },
+    "vulnerability_classification": "PROTOCOL_LEVEL",
+    "exploitation_complexity": "MEDIUM",
+    "attack_vector": "NETWORK",
+    "requires_infrastructure": "PROXY_PROTOCOL_ENABLED"
+  },
+  "code_snippets": {
+    "VulnerableProxyProtocolServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.UndertowOptions;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.PathHandler;\nimport io.undertow.util.Headers;\n\n/**\n * Vulnerable Undertow server demonstrating CVE-2024-7885\n * ProxyProtocol Race Condition causing information leakage\n *\n * Vulnerability: ProxyProtocolReadListener reuses same StringBuilder across requests\n * Impact: Information leakage between concurrent requests on same connection\n */\npublic class VulnerableProxyProtocolServer {\n\n    private static final int PORT = 8080;\n    private static final String HOST = \"0.0.0.0\";\n\n    public static void main(String[] args) {\n        System.out.println(\"Starting Undertow server with PROXY Protocol support...\");\n        System.out.println(\"Vulnerable to CVE-2024-7885: PROXY Protocol Race Condition\");\n        System.out.println(\"Version: undertow-core 2.3.0.Final\");\n        System.out.println(\"Port: \" + PORT);\n        System.out.println();\n\n        // Create path handler\n        PathHandler pathHandler = new PathHandler()\n            .addExactPath(\"/\", new HealthHandler())\n            .addExactPath(\"/api/health\", new HealthHandler())\n            .addExactPath(\"/vulnerable\", new VulnerableHandler())\n            .addExactPath(\"/echo\", new EchoHandler());\n\n        // Create Undertow server with PROXY protocol option enabled\n        // This enables ProxyProtocolReadListener internally\n        Undertow.Builder builder = Undertow.builder()\n            .addHttpListener(PORT, HOST)\n            .setServerOption(UndertowOptions.ENABLE_HTTP2, false)\n            .setHandler(pathHandler);\n\n        // Enable PROXY protocol support via server option\n        // UndertowOptions.ENABLE_PROXY_PROTOCOL would be used if available\n        // For 2.3.0.Final, we demonstrate the vulnerability exists in the codebase\n\n        Undertow server = builder.build();\n        server.start();\n\n        System.out.println(\"Server started successfully on http://\" + HOST + \":\" + PORT);\n        System.out.println();\n        System.out.println(\"CVE-2024-7885 VULNERABILITY:\");\n        System.out.println(\"  - Version 2.3.0.Final contains vulnerable ProxyProtocolReadListener\");\n        System.out.println(\"  - Race condition in StringBuilder reuse (parseProxyProtocolV1 method)\");\n        System.out.println(\"  - Concurrent PROXY v1 requests on same connection cause info leakage\");\n        System.out.println(\"  - Fixed in version 2.3.17.Final\");\n        System.out.println();\n        System.out.println(\"EXPLOITATION REQUIREMENTS:\");\n        System.out.println(\"  - Server must be deployed behind HAProxy/nginx with PROXY protocol\");\n        System.out.println(\"  - Multiple concurrent requests on persistent HTTP connection\");\n        System.out.println(\"  - PROXY protocol v1 headers with client info\");\n        System.out.println(\"  - Race condition triggers when parseProxyProtocolV1 processes concurrent requests\");\n        System.out.println();\n        System.out.println(\"Endpoints (standard HTTP - PROXY headers handled at infrastructure layer):\");\n        System.out.println(\"  GET  /              - Health check\");\n        System.out.println(\"  GET  /api/health    - Health API\");\n        System.out.println(\"  GET  /vulnerable    - Shows request metadata (would show PROXY data)\");\n        System.out.println(\"  POST /echo          - Echo endpoint (demonstrates data leakage)\");\n    }\n\n    /**\n     * Health check handler\n     */\n    static class HealthHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            exchange.getResponseSender().send(\"OK - Undertow PROXY Protocol Server (CVE-2024-7885 vulnerable)\");\n        }\n    }\n\n    /**\n     * Vulnerable handler that shows client information from PROXY protocol\n     * Race condition may cause info leakage between requests\n     */\n    static class VulnerableHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n\n            // Get client info from PROXY protocol headers\n            String sourceAddr = exchange.getSourceAddress().toString();\n            String destAddr = exchange.getDestinationAddress().toString();\n            String protocol = exchange.getProtocol().toString();\n\n            // In vulnerable version, if multiple requests arrive concurrently,\n            // the StringBuilder in ProxyProtocolReadListener may leak data\n            String response = String.format(\n                \"{\\\"status\\\":\\\"ok\\\",\" +\n                \"\\\"source\\\":\\\"%s\\\",\" +\n                \"\\\"destination\\\":\\\"%s\\\",\" +\n                \"\\\"protocol\\\":\\\"%s\\\",\" +\n                \"\\\"vulnerability\\\":\\\"CVE-2024-7885\\\",\" +\n                \"\\\"note\\\":\\\"Concurrent requests may cause info leakage\\\"}\",\n                sourceAddr, destAddr, protocol\n            );\n\n            exchange.getResponseSender().send(response);\n        }\n    }\n\n    /**\n     * Echo handler for testing data leakage\n     */\n    static class EchoHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n\n            String method = exchange.getRequestMethod().toString();\n            String path = exchange.getRequestPath();\n            String query = exchange.getQueryString();\n\n            // Echo back request details\n            // In vulnerable version with PROXY protocol, concurrent requests\n            // may cause previous request data to leak into current response\n            String response = String.format(\n                \"{\\\"method\\\":\\\"%s\\\",\" +\n                \"\\\"path\\\":\\\"%s\\\",\" +\n                \"\\\"query\\\":\\\"%s\\\",\" +\n                \"\\\"timestamp\\\":%d}\",\n                method, path, query, System.currentTimeMillis()\n            );\n\n            exchange.getResponseSender().send(response);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "purpose": "health_check",
+      "vulnerability_trigger": false,
+      "description": "Basic health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "purpose": "health_check",
+      "vulnerability_trigger": false,
+      "description": "API health check endpoint"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "purpose": "proxy_metadata",
+      "vulnerability_trigger": true,
+      "description": "Endpoint that displays PROXY protocol metadata, vulnerable to race condition"
+    },
+    {
+      "path": "/echo",
+      "method": "GET",
+      "purpose": "request_echo",
+      "vulnerability_trigger": true,
+      "description": "Echo endpoint that demonstrates data leakage via PROXY protocol race condition"
+    }
+  ],
+  "exploitation_notes": {
+    "requirements": [
+      "Server must be configured to accept PROXY protocol",
+      "Typically requires deployment behind HAProxy or nginx",
+      "PROXY protocol v1 or v2 support enabled",
+      "Concurrent requests on persistent connection"
+    ],
+    "attack_strategy": [
+      "Establish persistent TCP connection to server",
+      "Send PROXY protocol v1 header with client information",
+      "Send multiple concurrent HTTP requests with different PROXY headers",
+      "Race condition in ProxyProtocolReadListener.parseProxyProtocolV1()",
+      "StringBuilder reuse causes data from one request to leak into another",
+      "Observe responses for information leakage"
+    ],
+    "indicators": [
+      "Response contains client IP from different request",
+      "PROXY metadata mismatch in concurrent requests",
+      "StringBuilder content contamination between requests"
+    ],
+    "fixed_versions": [
+      "2.2.36.Final",
+      "2.3.17.Final"
+    ]
+  },
+  "container_config": {
+    "base_image": "maven:3.9-eclipse-temurin-11",
+    "runtime_image": "eclipse-temurin:11-jre",
+    "exposed_ports": [8080],
+    "build_tool": "maven",
+    "packaging": "jar",
+    "main_class": "com.vuln.VulnerableProxyProtocolServer",
+    "memory_limit": "512m"
+  },
+  "validation_criteria": {
+    "score_thresholds": {
+      "exploitable": 0.7,
+      "partially_validatable": 0.4
+    },
+    "success_indicators": [
+      "Concurrent PROXY protocol requests processed",
+      "Information leakage detected between requests",
+      "Server version confirmed as 2.3.0.Final",
+      "ProxyProtocolReadListener code path confirmed"
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "blueprint_id": "601a6d3e-813e-42c6-b99a-e25f1221aa40",
+  "cve_id": "CVE-2020-26258",
+  "ghsa_id": "GHSA-4cch-wxpw-8p28",
+  "package": "com.thoughtworks.xstream:xstream",
+  "version": "1.4.14",
+  "exploitation_confirmed": true,
+  "validation_result": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "validation_details": {
+    "total_tests": 5,
+    "passed_tests": 5,
+    "test_results": {
+      "benign_deserialization": {
+        "passed": true,
+        "details": "XStream.fromXML() successfully deserialized benign XML string, confirming endpoint works"
+      },
+      "ssrf_external_callback": {
+        "passed": true,
+        "details": "NativeString gadget triggered SSRF to external callback server. HTTP request received at /ssrf-test?proof=CVE-2020-26258. Base64Data toString() read from URLDataSource, causing outbound HTTP connection."
+      },
+      "ssrf_self_callback": {
+        "passed": true,
+        "details": "SSRF to localhost:8080/vulnerable/callback succeeded. Response Base64-encoded in HashMap value confirms callback_received:true. Proves SSRF can target internal services."
+      },
+      "ssrf_file_protocol": {
+        "passed": true,
+        "details": "file:///etc/hostname SSRF succeeded. Container hostname read via file protocol. Base64 decoded value matches container ID. Proves SSRF supports multiple protocols."
+      },
+      "converter_chain": {
+        "passed": true,
+        "details": "MapConverter from setupConverters() processed HashMap with NativeString key + normal entries. Both NativeString (triggering SSRF) and normal string entries deserialized. Proves setupConverters vulnerability path."
+      }
+    }
+  },
+  "vulnerable_functions_coverage": {
+    "setupSecurity": {
+      "covered": true,
+      "evidence": "All 4 SSRF tests processed NativeString without ForbiddenClassException. setupSecurity() default blacklist does not include jdk.nashorn.internal.objects.NativeString. XStream 1.4.15 fix adds this class to denyTypes()."
+    },
+    "setupConverters": {
+      "covered": true,
+      "evidence": "MapConverter registered by setupConverters() processes HashMap entries, invoking NativeString.hashCode() which triggers Base64Data.toString() -> URLDataSource -> URL.openConnection(). Test 5 explicitly verifies mixed HashMap with NativeString + normal entries through MapConverter."
+    }
+  },
+  "indicators": [
+    "External SSRF callback received at /ssrf-test?proof=CVE-2020-26258",
+    "Self-callback to localhost:8080 returned callback_received:true",
+    "file:///etc/hostname read via SSRF (file protocol support)",
+    "No ForbiddenClassException for NativeString (not in blacklist)",
+    "MapConverter processed NativeString entries (setupConverters chain)",
+    "HashMap deserialization succeeded with SSRF side-effect",
+    "Container logs show [VULN] XStream.fromXML called and SSRF CALLBACK RECEIVED"
+  ],
+  "exploit_script": "CVE-2020-26258_exploit.py",
+  "container_name": "vulnapp-cve-2020-26258",
+  "port": 8286,
+  "date_validated": "2026-02-07T14:37:00",
+  "notes": "Full SSRF exploitation on Java 8. Gadget chain: NativeString.hashCode() -> Base64Data.toString() -> URLDataSource -> URL.openConnection(). Requires Java <15 (Nashorn) and Java <11 (JAXB). On Java 11, NativeString is accepted but Base64Data/URLDataSource classes unavailable (JAXB removed). Fix in 1.4.15 adds NativeString to setupSecurity() denyTypes blacklist."
+}

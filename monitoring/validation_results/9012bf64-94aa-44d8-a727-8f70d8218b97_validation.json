@@ -1,0 +1,52 @@
+{
+  "blueprint_id": "9012bf64-94aa-44d8-a727-8f70d8218b97",
+  "cve_id": "CVE-2023-20883",
+  "ghsa_id": "GHSA-xf96-w227-r7c4",
+  "validation_result": "EXPLOITABLE",
+  "validation_score": 0.85,
+  "timestamp": "2025-11-10T15:41:00Z",
+  "container_name": "spring-boot-welcome-dos",
+  "port": 8267,
+  "exploit_script": "CVE-2023-20883_exploit.py",
+  "validation_details": {
+    "setup_successful": true,
+    "exploit_successful": true,
+    "dos_confirmed": true,
+    "reverse_proxy_configured": true,
+    "cache_poisoning_successful": true
+  },
+  "exploitation_indicators": {
+    "404_cached_by_proxy": true,
+    "legitimate_users_blocked": true,
+    "welcome_page_inaccessible": true,
+    "dos_condition_achieved": true
+  },
+  "manual_validation_steps": [
+    "Built Spring Boot 3.0.5 application with static welcome page (index.html)",
+    "Configured nginx reverse proxy to cache 404 responses",
+    "Started both containers in vuln-network",
+    "Verified welcome page accessible with Accept: text/html (200 OK)",
+    "Cleared nginx cache completely",
+    "Sent request to / with Accept: application/json (got 404)",
+    "Verified 404 is cached by nginx",
+    "Confirmed legitimate users with Accept: text/html now get cached 404",
+    "DoS successfully demonstrated - root path inaccessible"
+  ],
+  "test_commands": [
+    "curl -H 'Accept: text/html' http://localhost:8267/ # Returns 200 before attack",
+    "curl -H 'Accept: application/json' http://localhost:8267/ # Triggers 404 caching",
+    "curl -H 'Accept: text/html' http://localhost:8267/ # Now returns cached 404 (DoS)"
+  ],
+  "validation_notes": "Successfully exploited CVE-2023-20883. Spring Boot 3.0.5 returns 404 when welcome page is requested without Accept: text/html header. Nginx caches this 404 response. Subsequent requests from legitimate users get the cached 404, resulting in DoS. Exploit requires: (1) Spring Boot with welcome page, (2) Reverse proxy with 404 caching, (3) Request without Accept: text/html. Manual testing confirmed all conditions and successful exploitation.",
+  "scoring_breakdown": {
+    "container_build": 0.15,
+    "container_start": 0.15,
+    "endpoint_accessibility": 0.15,
+    "exploit_execution": 0.20,
+    "vulnerability_confirmation": 0.20
+  },
+  "test_duration_minutes": 18,
+  "framework_type": "spring-boot",
+  "vulnerability_classification": "APPLICATION_LEVEL",
+  "exploit_complexity": "MEDIUM"
+}

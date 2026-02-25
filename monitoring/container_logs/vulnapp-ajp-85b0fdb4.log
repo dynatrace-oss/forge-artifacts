@@ -1,0 +1,100 @@
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[404] Path not found: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[TEST] Path accessed: /test%2Frace
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[TEST] Path accessed: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[404] Path not found: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[404] Path not found: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[TEST] Path accessed: /test%2Frace
+[404] Path not found: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[TEST] Path accessed: /test%2F%2Fpath
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[404] Path not found: /vulnerable%2Fendpoint
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[TEST] Path accessed: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[404] Path not found: /api%2Fdata
+[404] Path not found: /vulnerable%2Fendpoint
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[404] Path not found: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[TEST] Path accessed: /test%2Frace
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[404] Path not found: /path%2Fto%2Fresource
+[TEST] Path accessed: /test%2F%2Fpath
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[404] Path not found: /api%2Fdata
+[TEST] Path accessed: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[TEST] Path accessed: /test%2Frace
+[TEST] Path accessed: /test%2F%2Fpath
+[404] Path not found: /resource%2F123
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[404] Path not found: /vulnerable%2Fendpoint
+[404] Path not found: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[404] Path not found: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[TEST] Path accessed: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[TEST] Path accessed: /test%2F%2Fpath
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[404] Path not found: /vulnerable%2Fendpoint
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[404] Path not found: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[404] Path not found: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[TEST] Path accessed: /test%2Frace
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[TEST] Path accessed: /test%2Fpath1
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[404] Path not found: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[TEST] Path accessed: /test%2F%2Fpath
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[TEST] Path accessed: /test%2Frace
+[404] Path not found: /path%2Fto%2Fresource
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[404] Path not found: /vulnerable%2Fendpoint
+[404] Path not found: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath1
+[TEST] Path accessed: /test%2Fpath1
+[REQUEST] Protocol: HTTP/1.1, Path: /vulnerable%2Fendpoint
+[REQUEST] Protocol: HTTP/1.1, Path: /resource%2F123
+[404] Path not found: /vulnerable%2Fendpoint
+[404] Path not found: /resource%2F123
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Fpath2
+[TEST] Path accessed: /test%2Fpath2
+[REQUEST] Protocol: HTTP/1.1, Path: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2F%2Fpath
+[404] Path not found: /api%2Fdata
+[REQUEST] Protocol: HTTP/1.1, Path: /path%2Fto%2Fresource
+[TEST] Path accessed: /test%2F%2Fpath
+[REQUEST] Protocol: HTTP/1.1, Path: /test%2Frace
+[404] Path not found: /path%2Fto%2Fresource
+[TEST] Path accessed: /test%2Frace

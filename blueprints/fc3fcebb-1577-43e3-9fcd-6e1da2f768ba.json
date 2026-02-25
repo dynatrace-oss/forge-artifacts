@@ -1,0 +1,49 @@
+{
+  "blueprint_id": "fc3fcebb-1577-43e3-9fcd-6e1da2f768ba",
+  "cve_id": "CVE-2018-1067",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.0.4.Final",
+  "vulnerability_type": "HTTP_RESPONSE_SPLITTING",
+  "cwe_id": "CWE-113",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "standalone_jar",
+  "code_snippets": {
+    "VulnerableUndertowServer.java": "Standalone Undertow server with handlers that reflect user input into response headers and reason phrases, triggering the vulnerable HttpResponseConduit.writeString()"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": [
+      "/vulnerable/set-header",
+      "/vulnerable/redirect",
+      "/vulnerable/custom-reason",
+      "/vulnerable/multi-header"
+    ]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "io.undertow.server.protocol.http.HttpResponseConduit",
+      "method": "writeString",
+      "evidence": "All 7 tests exercise writeString() through response header/reason phrase writing. Tests 1-2 prove U+010D->0x0D and U+010A->0x0A byte truncation. Test 3 achieves full CRLF header injection. Test 5 injects Set-Cookie via Location redirect. Test 6 confirms 4 bypass chars. Test 7 injects via reason phrase."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "standalone_jar",
+      "version": "2.0.4.Final"
+    },
+    "osv_data": {
+      "summary": "HTTP Response Splitting via Unicode characters in Undertow",
+      "details": "HttpResponseConduit.writeString() compares chars at 16-bit level against CR/LF (0x000D/0x000A), then casts to byte (8-bit truncation). Unicode chars like U+010D pass the char-level check but produce actual \\r byte when truncated to 8 bits. This enables HTTP response splitting when user input is reflected into response headers.",
+      "affected_range": "[,1.4.25.Final), [2.0.0.Final,2.0.5.Final)",
+      "severity": "MODERATE"
+    },
+    "github_context": {
+      "fix_commits": [
+        "https://github.com/undertow-io/undertow/commit/85d4478e598105fe94ac152d3e11e388374e8b86",
+        "https://github.com/undertow-io/undertow/commit/f404cb68448c188f4d51b085b7fe4ac32bde26e0"
+      ],
+      "fix_description": "Cast char to byte BEFORE comparison: 'byte b = (byte) c; if(b != '\\r' && b != '\\n')' instead of comparing at char level then casting. This ensures Unicode chars that truncate to CR/LF are properly sanitized to spaces.",
+      "jira": "UNDERTOW-1302"
+    }
+  }
+}

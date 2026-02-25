@@ -1,0 +1,58 @@
+{
+  "blueprint_id": "95b75e01-9443-4dfd-b0be-bbbb2b346fbb",
+  "cve_id": "CVE-2025-22235",
+  "ghsa_id": "GHSA-rc42-6c7j-7h5r",
+  "validation_result": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "timestamp": "2025-11-10T16:50:00Z",
+  "container_name": "vulnapp-spring-boot-endpoint-95b75e01",
+  "port": 8266,
+  "exploit_script": "CVE-2025-22235_exploit.py",
+  "validation_details": {
+    "setup_successful": true,
+    "exploit_successful": true,
+    "bypass_confirmed": true,
+    "sensitive_data_accessed": true,
+    "authentication_bypassed": true
+  },
+  "exploitation_indicators": {
+    "null_endpoint_accessible_without_auth": true,
+    "sensitive_data_exposed": true,
+    "api_keys_leaked": true,
+    "endpointrequest_bug_confirmed": true
+  },
+  "manual_validation_steps": [
+    "Built Spring Boot 3.3.10 application with /null endpoint",
+    "Configured Spring Security with EndpointRequest.to('metrics').permitAll()",
+    "Disabled metrics actuator endpoint to trigger bug",
+    "Verified EndpointRequest creates /null/** matcher instead of metrics matcher",
+    "Attempted to access /null without authentication",
+    "Confirmed /null returns 200 OK with sensitive data",
+    "Verified other endpoints (/admin) still require authentication",
+    "Successfully exploited CVE-2025-22235"
+  ],
+  "test_commands": [
+    "curl http://localhost:8266/null # Returns 200 with sensitive data (vulnerable)",
+    "curl http://localhost:8266/admin # Returns 401 (properly protected)",
+    "python3 CVE-2025-22235_exploit.py http://localhost:8266 -v # Successful exploitation"
+  ],
+  "validation_notes": "Successfully exploited CVE-2025-22235. When EndpointRequest.to('metrics') references a disabled/not exposed actuator endpoint, Spring Boot incorrectly creates a matcher for /null/** instead of /actuator/metrics/**. This causes the security rule (.permitAll() in this case) to apply to /null instead of the intended actuator endpoint. In this configuration, the developer intended /null to require authentication (.anyRequest().authenticated()), but the buggy EndpointRequest matcher applies .permitAll() to it, resulting in unauthorized access to sensitive data.",
+  "scoring_breakdown": {
+    "container_build": 0.15,
+    "container_start": 0.15,
+    "endpoint_accessibility": 0.20,
+    "exploit_execution": 0.25,
+    "vulnerability_confirmation": 0.20
+  },
+  "test_duration_minutes": 25,
+  "framework_type": "spring-boot",
+  "vulnerability_classification": "APPLICATION_LEVEL",
+  "exploit_complexity": "LOW",
+  "security_impact": {
+    "type": "Authorization Bypass",
+    "severity": "HIGH",
+    "cvss_score": 7.3,
+    "cwe_ids": ["CWE-862", "CWE-20"],
+    "impact_description": "Allows unauthorized access to protected endpoints that should require authentication, potentially exposing sensitive data and API keys"
+  }
+}

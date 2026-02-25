@@ -1,0 +1,65 @@
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+
+RUN mvn dependency:go-offline -B || true
+
+COPY src ./src
+
+RUN mkdir -p /app/src/main/resources
+
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes)" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR verification passed"
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources && \
+    chown -R vulnapp:vulnapp /app
+
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+RUN mkdir -p /app/resources && chown -R vulnapp:vulnapp /app/resources
+
+ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+UseG1GC"
+
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE IDs: CVE-2024-28752"\n\
+echo "Package: org.apache.cxf:cxf-rt-databinding-aegis 3.5.7"\n\
+echo "Application Type: Spring Boot SOAP Web Service"\n\
+echo "SOAP Endpoint: /services/VulnerableService"\n\
+echo "WARNING: This container demonstrates vulnerabilities!"\n\
+echo "========================================="\n\
+echo\n\
+java -version 2>&1\n\
+echo\n\
+ls -lh /app/app.jar 2>&1\n\
+echo\n\
+echo "📦 Starting Spring Boot SOAP application..."\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
+    CMD (wget -q -O /dev/null http://localhost:8080/actuator/health || \
+         wget -q -O /dev/null http://localhost:8080/) && echo "OK" || exit 1
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

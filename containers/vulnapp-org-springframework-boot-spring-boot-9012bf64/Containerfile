@@ -1,0 +1,59 @@
+# Containerfile for Spring Boot CVE-2023-20883 Demo
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+RUN mkdir -p /app/src/main/resources
+
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small - repackage failed!" && exit 1; \
+    fi && \
+    echo "✅ JAR verification passed"
+
+# Run stage
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+# Install wget for health checks
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    mkdir -p /app/resources && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy JAR
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+
+ENV JAVA_TOOL_OPTIONS="-Djava.security.egd=file:/dev/./urandom -Djava.awt.headless=true"
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+UseG1GC"
+
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== CVE-2023-20883 Demo Application ==="\n\
+echo "CVE ID: CVE-2023-20883"\n\
+echo "Package: org.springframework.boot:spring-boot 3.0.5"\n\
+echo "Vulnerability: Welcome Page DoS"\n\
+echo "Port: 8080"\n\
+echo "========================================"\n\
+echo\n\
+echo "Starting Spring Boot application..."\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

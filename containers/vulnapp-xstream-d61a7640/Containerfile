@@ -1,0 +1,20 @@
+# Stage 1: Build
+FROM maven:3.8-openjdk-8 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src ./src
+RUN mkdir -p /app/src/main/resources && \
+    mvn package -DskipTests -q && \
+    echo "JAR size:" && ls -la target/xstream-rce.jar && \
+    test $(stat -c%s target/xstream-rce.jar 2>/dev/null || stat -f%z target/xstream-rce.jar) -gt 1000000
+
+# Stage 2: Runtime
+FROM eclipse-temurin:8-jre
+WORKDIR /app
+COPY --from=build /app/target/xstream-rce.jar app.jar
+
+ENV JAVA_OPTS="-Xmx512m -Xms256m"
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 CMD wget -qO- http://localhost:8080/api/health || exit 1
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

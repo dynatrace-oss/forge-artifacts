@@ -1,0 +1,70 @@
+{
+  "blueprint_id": "b471e0b4-f48a-46a1-acaa-5ad667024539",
+  "name": "Tomcat h2c Upgrade Memory Leak DoS",
+  "description": "Denial of Service vulnerability in Apache Tomcat where h2c (HTTP/2 cleartext) direct connections don't release the HTTP/1.1 processor after upgrade. Repeated h2c upgrade requests cause OutOfMemoryException by exhausting processor pool.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.36",
+  "cve_ids": ["CVE-2020-13934"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-05T10:30:00",
+  "tags": ["denial-of-service", "memory-leak", "http2", "h2c", "tomcat", "resource-exhaustion"],
+  "metadata": {
+    "ghsa_id": "GHSA-vf77-8h7g-gghp",
+    "cwe_ids": ["CWE-400", "CWE-772"],
+    "vulnerability_type": "HTTP/2 h2c Upgrade Memory Leak",
+    "classification": "PROTOCOL_LEVEL",
+    "framework_info": {
+      "detected_type": "tomcat-embedded",
+      "forced_type": "tomcat-embedded"
+    },
+    "enhanced_metadata": {
+      "framework_type": "tomcat-embedded",
+      "requires_spring_boot": false,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2020-13934",
+      "summary": "Apache Tomcat h2c direct connection memory leak DoS",
+      "details": "An h2c direct connection to Apache Tomcat 10.0.0-M1 to 10.0.0-M6, 9.0.0.M5 to 9.0.36 and 8.5.1 to 8.5.56 did not release the HTTP/1.1 processor after the upgrade to HTTP/2. If a sufficient number of such requests were made, an OutOfMemoryException could occur leading to a denial of service.",
+      "published": "2020-07-14T15:15:11.007Z",
+      "modified": "2026-02-04T08:24:08.742308Z",
+      "affected_versions": "9.0.0.M5-9.0.36, 8.5.1-8.5.56, 10.0.0-M1-10.0.0-M6",
+      "fixed_versions": "9.0.37, 8.5.57, 10.0.0-M7"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/tomcat/commit/172977f04a5215128f1e278a688983dcd230f399",
+      "fix_details": "Added release(processor) call before creating upgrade processor to properly return HTTP/1.1 processor to pool"
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.catalina.Context;\nimport org.apache.catalina.connector.Connector;\nimport org.apache.coyote.http2.Http2Protocol;\nimport org.apache.tomcat.util.descriptor.web.SecurityCollection;\nimport org.apache.tomcat.util.descriptor.web.SecurityConstraint;\n\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.File;\n\n/**\n * Tomcat application demonstrating CVE-2020-13934\n * h2c (HTTP/2 cleartext) upgrade memory leak\n */\npublic class VulnerableTomcatApplication {\n\n    public static void main(String[] args) throws Exception {\n        System.out.println(\"[VULN] Starting Tomcat h2c DoS Demo\");\n        System.out.println(\"[VULN] Package: tomcat-embed-core 9.0.36\");\n        System.out.println(\"[VULN] CVE-2020-13934: h2c Upgrade Memory Leak\");\n        System.out.println(\"[VULN] Vulnerability: HTTP/1.1 processor not released after h2c upgrade\");\n        \n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(8080);\n        \n        // Create base directory for Tomcat\n        File baseDir = new File(System.getProperty(\"java.io.tmpdir\"), \"tomcat-\" + System.currentTimeMillis());\n        baseDir.mkdirs();\n        tomcat.setBaseDir(baseDir.getAbsolutePath());\n        \n        // Get connector and configure HTTP/2 upgrade\n        Connector connector = tomcat.getConnector();\n        connector.setProperty(\"connectionTimeout\", \"20000\");\n        \n        // VULNERABLE CONFIGURATION: Enable h2c (HTTP/2 cleartext) upgrade\n        // This allows clients to upgrade HTTP/1.1 connections to HTTP/2\n        Http2Protocol http2Protocol = new Http2Protocol();\n        connector.addUpgradeProtocol(http2Protocol);\n        \n        System.out.println(\"[VULN] HTTP/2 (h2c) upgrade protocol enabled\");\n        System.out.println(\"[VULN] Clients can send h2c upgrade requests\");\n        \n        // Create context\n        Context ctx = tomcat.addContext(\"\", baseDir.getAbsolutePath());\n        \n        // Add health servlet\n        Tomcat.addServlet(ctx, \"health\", new HealthServlet());\n        ctx.addServletMappingDecoded(\"/\", \"health\");\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n        \n        // Add vulnerable endpoint\n        Tomcat.addServlet(ctx, \"vuln\", new VulnerableServlet());\n        ctx.addServletMappingDecoded(\"/vulnerable\", \"vuln\");\n        ctx.addServletMappingDecoded(\"/vulnerable/*\", \"vuln\");\n        \n        // Start Tomcat\n        tomcat.start();\n        \n        System.out.println(\"[VULN] Tomcat started on port 8080\");\n        System.out.println(\"[VULN] Endpoints:\");\n        System.out.println(\"[VULN]   GET / - Health check\");\n        System.out.println(\"[VULN]   GET /api/health - API health\");\n        System.out.println(\"[VULN]   GET /vulnerable - Vulnerable endpoint\");\n        System.out.println(\"[VULN] \");\n        System.out.println(\"[VULN] To trigger CVE-2020-13934:\");\n        System.out.println(\"[VULN]   Send HTTP/1.1 requests with 'Upgrade: h2c' header\");\n        System.out.println(\"[VULN]   Each upgrade will leak one HTTP/1.1 processor\");\n        System.out.println(\"[VULN]   Repeated requests will cause OutOfMemoryError\");\n        \n        tomcat.getServer().await();\n    }\n    \n    static class HealthServlet extends HttpServlet {\n        @Override\n        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n            resp.setContentType(\"application/json\");\n            Runtime runtime = Runtime.getRuntime();\n            long usedMem = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024;\n            long maxMem = runtime.maxMemory() / 1024 / 1024;\n            resp.getWriter().write(\"{\\\"status\\\":\\\"healthy\\\",\\\"cve\\\":\\\"CVE-2020-13934\\\",\\\"usedMemoryMB\\\":\" + usedMem + \",\\\"maxMemoryMB\\\":\" + maxMem + \",\\\"h2cEnabled\\\":true}\");\n        }\n    }\n    \n    static class VulnerableServlet extends HttpServlet {\n        @Override\n        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n            resp.setContentType(\"application/json\");\n            String protocol = req.getProtocol();\n            String upgrade = req.getHeader(\"Upgrade\");\n            String connection = req.getHeader(\"Connection\");\n            \n            System.out.println(\"[VULN] Request received - Protocol: \" + protocol + \", Upgrade: \" + upgrade);\n            \n            Runtime runtime = Runtime.getRuntime();\n            long usedMem = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024;\n            \n            resp.getWriter().write(\"{\\\"protocol\\\":\\\"\" + protocol + \"\\\",\\\"upgradeHeader\\\":\\\"\" + upgrade + \"\\\",\\\"usedMemoryMB\\\":\" + usedMem + \"}\");\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Health check with memory stats"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Vulnerable endpoint for h2c upgrade testing"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

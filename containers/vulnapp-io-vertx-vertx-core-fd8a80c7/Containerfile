@@ -1,0 +1,91 @@
+# Vert.x CVE-2024-1300 SNI Memory Leak Container
+# Builds vulnerable Vert.x application with TLS and SNI enabled
+
+# Build stage
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY pom.xml .
+
+# Download dependencies first for better layer caching
+RUN mvn dependency:go-offline -B || true
+
+# Copy source and build
+COPY src ./src
+
+# Generate keystore during build stage
+RUN keytool -genkeypair -keyalg RSA -keysize 2048 -validity 365 \
+    -alias vertx -keystore /app/src/main/resources/keystore.jks \
+    -storepass changeit -keypass changeit \
+    -dname "CN=localhost, OU=Test, O=Vuln, L=City, ST=State, C=US"
+
+# Build fat JAR with maven-shade-plugin
+RUN mvn clean package -DskipTests && \
+    echo "=== Build Verification ===" && \
+    echo "JAR files created:" && \
+    ls -lh /app/target/*.jar && \
+    JAR_SIZE=$(stat -c%s /app/target/*.jar 2>/dev/null || stat -f%z /app/target/*.jar 2>/dev/null || echo 0) && \
+    echo "JAR size: $JAR_SIZE bytes" && \
+    if [ "$JAR_SIZE" -lt 1000000 ]; then \
+        echo "ERROR: JAR is too small ($JAR_SIZE bytes) - Shade plugin likely failed!" && \
+        exit 1; \
+    fi && \
+    echo "✅ JAR verification passed - fat JAR created successfully"
+
+# Run stage - using minimal JRE image
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+# Install wget for health checks
+RUN apt-get update && apt-get install -y wget && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp && \
+    chown -R vulnapp:vulnapp /app
+
+# Copy application JAR and keystore from build stage
+COPY --from=build --chown=vulnapp:vulnapp /app/target/*.jar /app/app.jar
+COPY --from=build --chown=vulnapp:vulnapp /app/src/main/resources/keystore.jks /app/keystore.jks
+
+# Set resource limits for memory leak testing
+ENV JAVA_OPTS="-Xmx512m -Xms256m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/app/oom_dump.hprof -XX:+UseG1GC"
+
+# Switch to non-root user
+USER vulnapp
+
+RUN echo '#!/bin/sh\n\
+echo "=== FORGE Vulnerability Research Framework ==="\n\
+echo "CVE ID: CVE-2024-1300 (GHSA-9ph3-v2vh-3qx7)"\n\
+echo "Package: io.vertx:vertx-core 4.5.1"\n\
+echo "Vulnerability: SNI Memory Leak in TLS+SNI Servers"\n\
+echo "Application Type: Vert.x HTTPS Server with SNI"\n\
+echo "HTTPS Endpoints: Accessible on port 8080"\n\
+echo "WARNING: This container demonstrates a memory leak vulnerability!"\n\
+echo "========================================="\n\
+echo\n\
+echo "🔍 Container Startup Diagnostics:"\n\
+echo "Java version:"\n\
+java -version 2>&1\n\
+echo\n\
+echo "JAR file info:"\n\
+ls -lh /app/app.jar 2>&1\n\
+echo\n\
+echo "Keystore info:"\n\
+ls -lh /app/keystore.jks 2>&1\n\
+echo\n\
+echo "JVM Options: $JAVA_OPTS"\n\
+echo\n\
+echo "📦 Starting Vert.x HTTPS server with SNI on port 8080..."\n\
+echo "Memory leak triggered by fake SNI server names in TLS ClientHello"\n\
+echo\n\
+exec java $JAVA_OPTS -jar /app/app.jar 2>&1' > /app/entrypoint.sh && \
+    chmod +x /app/entrypoint.sh
+
+# HTTPS-based health check (using --no-check-certificate for self-signed cert)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \
+    CMD (wget --no-check-certificate -q -O /dev/null https://localhost:8080/ || \
+         wget --no-check-certificate -q -O /dev/null https://localhost:8080/health) && echo "OK" || exit 1
+
+# Expose port 8080 for HTTPS with SNI
+EXPOSE 8080
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

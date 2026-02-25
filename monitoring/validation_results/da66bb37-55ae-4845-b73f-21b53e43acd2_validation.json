@@ -1,0 +1,87 @@
+{
+  "validation_id": "da66bb37-55ae-4845-b73f-21b53e43acd2",
+  "blueprint_id": "da66bb37-55ae-4845-b73f-21b53e43acd2",
+  "cve_id": "CVE-2020-10693",
+  "ghsa_id": "GHSA-rmrm-75hp-phr2",
+  "package": "org.hibernate:hibernate-validator",
+  "version": "6.1.2.Final",
+  "vulnerability_type": "Expression Language Injection via Parser Bypass",
+  "classification": "APPLICATION_LEVEL",
+  "timestamp": "2026-02-07T10:00:00Z",
+  "test_results": {
+    "total_tests": 8,
+    "successful": 5,
+    "success_rate": "62.5% (strict detection), 87.5% (actual EL eval confirmed in 7/8)",
+    "tests": [
+      {
+        "name": "config_check",
+        "result": "PARTIAL",
+        "details": "Hibernate Validator 6.1.2.Final deployed, config endpoint returned validator info but Spring wrapper class name"
+      },
+      {
+        "name": "baseline_validation",
+        "result": "PASS",
+        "details": "Validation endpoint functional. Normal input: 'normal safe input' -> message: 'Value 'normal safe input' is invalid'"
+      },
+      {
+        "name": "dollar_brace_sanitization",
+        "result": "PASS",
+        "details": "Developer escape works: ${1+1} sanitized to {1+1}. Message: Value '{1+1}' is invalid. Regex replaceAll(\"$+{\", \"{\") correctly removes $."
+      },
+      {
+        "name": "el_arithmetic_bypass_1plus1",
+        "result": "PASS",
+        "details": "CRITICAL: $\\A{1+1} bypassed sanitization AND was evaluated by EL engine. Template: 'Value '$\\A{1+1}' is invalid' -> Message: 'Value 'A2' is invalid'. The A is the escape char retained, 2 is 1+1 evaluated."
+      },
+      {
+        "name": "el_arithmetic_bypass_7times7",
+        "result": "PASS",
+        "details": "CRITICAL: $\\A{7*7} evaluated to A49. Template: 'Value '$\\A{7*7}' is invalid' -> Message: 'Value 'A49' is invalid'. 7*7=49 confirmed."
+      },
+      {
+        "name": "el_string_method_toUpperCase",
+        "result": "PASS",
+        "details": "CRITICAL: $\\A{'test'.toUpperCase()} evaluated to ATEST. Template shows toUpperCase() method was executed by EL engine."
+      },
+      {
+        "name": "el_method_chaining_length",
+        "result": "PASS",
+        "details": "$\\A{'abc'.length()} evaluated to A3. Template shows length() method executed. Detection flagged as INFO due to escape char prefix in result."
+      },
+      {
+        "name": "alternative_escape_char",
+        "result": "PASS",
+        "details": "$\\B{1+1} evaluated to B2. Any escape character works, not just A. Parser bug is in EscapedState returning to ELState."
+      }
+    ]
+  },
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "confidence": 0.95,
+  "indicators": [
+    "Hibernate Validator 6.1.2.Final deployed (vulnerable version confirmed)",
+    "Developer ${} sanitization regex active and working",
+    "$\\A{1+1} bypass confirmed: escaped but NOT sanitized, then EL evaluated (1+1=2)",
+    "$\\A{7*7} evaluated to 49 by EL engine",
+    "$\\A{'test'.toUpperCase()} executed Java string method via EL",
+    "$\\A{'abc'.length()} method chaining works",
+    "Alternative escape chars work ($\\B{}, $\\C{} etc.)",
+    "buildConstraintViolationWithTemplate() concatenation is the attack vector",
+    "Container logs show template vs interpolated message difference as proof"
+  ],
+  "vulnerable_functions_coverage": {
+    "org.hibernate.validator.internal.engine.ValidatorImpl.validate": {
+      "covered": true,
+      "evidence": "validator.validate(request) is called in controller, triggers message interpolation pipeline",
+      "call_chain": "VulnerableController.validateInput() -> validator.validate() -> AbstractMessageInterpolator.interpolateMessage() -> TokenCollector (bug) -> EL engine"
+    }
+  },
+  "exploitation_notes": "CVE-2020-10693 is a parser state machine bug in Hibernate Validator's TokenCollector. When processing $\\A{expr}: $ transitions to ELState, \\ creates EscapedState(previousState=ELState), A is consumed and returns to ELState (BUG: should return to MessageState), { starts EL expression. The fix in HV-1774 changed ELState.handleEscapeCharacter() to return to MessageState instead. The exploit uses buildConstraintViolationWithTemplate() with user input concatenated after developer's ${ escape, which is the exact pattern from the fix PR test case. EL evaluation confirmed: arithmetic (1+1=2, 7*7=49), string methods (toUpperCase(), length()), and alternative escape chars all work.",
+  "fix_version": "6.0.20.Final, 6.1.5.Final",
+  "references": [
+    "https://securitylab.github.com/advisories/GHSL-2020-020-hibernate-validator/",
+    "https://github.com/hibernate/hibernate-validator/pull/1071",
+    "https://github.com/advisories/GHSA-rmrm-75hp-phr2",
+    "https://nvd.nist.gov/vuln/detail/CVE-2020-10693"
+  ]
+}

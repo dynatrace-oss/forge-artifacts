@@ -1,0 +1,129 @@
+{
+  "blueprint_id": "27f44258-a4ac-4ce3-a0a3-e01e2fa11d96",
+  "name": "Tomcat RCE via Partial PUT Path Equivalence (CVE-2025-24813)",
+  "description": "Critical remote code execution vulnerability in Apache Tomcat's default servlet partial PUT handling. Exploits internal dot path equivalence to write to arbitrary locations, enabling information disclosure, file injection, and RCE when combined with file-based session persistence and deserialization-vulnerable libraries. Original implementation used temporary file based on user-provided filename with path separator replaced by dot.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.98",
+  "cve_ids": [
+    "CVE-2025-24813"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "tomcat",
+    "tomcat-embed-core",
+    "rce",
+    "path-traversal",
+    "path-equivalence",
+    "partial-put",
+    "file-upload",
+    "deserialization",
+    "cwe-44",
+    "cwe-502",
+    "application-level",
+    "2025",
+    "critical"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "servlet-container",
+      "framework_name": "Apache Tomcat Embedded",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Path Equivalence with Internal Dots + Deserialization RCE",
+      "cwe_ids": [
+        "CWE-44",
+        "CWE-502"
+      ],
+      "related_cves": [],
+      "requires_write_enabled": true,
+      "requires_partial_put": true,
+      "requires_session_persistence": true,
+      "requires_deserialization_gadget": true,
+      "exploitation_complexity": "HIGH"
+    },
+    "osv_data": {
+      "id": "GHSA-83qj-6fr2-vhqg",
+      "summary": "Apache Tomcat RCE via Partial PUT",
+      "details": "Path equivalence vulnerability exploiting internal dots in filenames. The original implementation of partial PUT used a temporary file based on the user provided file name and path with the path separator replaced by dot. Attackers could view security sensitive files and/or inject content into those files under specific conditions. RCE possible when file-based session persistence is enabled and deserialization-vulnerable library is present.",
+      "aliases": [
+        "CVE-2025-24813"
+      ],
+      "database_specific": {
+        "severity": "CRITICAL",
+        "cwe_ids": [
+          "CWE-44",
+          "CWE-502"
+        ],
+        "nvd_published_at": "2025-03-10T00:00:00Z",
+        "cvss_score": 9.2,
+        "epss_probability": 94.183
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.apache.tomcat.embed:tomcat-embed-core",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "9.0.0.M1"
+                },
+                {
+                  "fixed": "9.0.99"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-24813",
+        "https://tomcat.apache.org/security-9.html",
+        "https://lists.apache.org/thread/...",
+        "https://github.com/advisories/GHSA-83qj-6fr2-vhqg"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "servlet-container",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.Context;\nimport org.apache.catalina.LifecycleException;\nimport org.apache.catalina.Wrapper;\nimport org.apache.catalina.startup.Tomcat;\nimport java.io.File;\nimport java.io.IOException;\nimport java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.nio.file.Paths;\n\npublic class VulnerableTomcatApplication {\n    private static final int PORT = 8080;\n    private static final String TEMP_DIR = \"/tmp/tomcat-partial-put\";\n\n    public static void main(String[] args) throws LifecycleException, IOException {\n        // Create directory structure\n        Path tempDir = Paths.get(TEMP_DIR);\n        Path webappDir = tempDir.resolve(\"webapp\");\n        Path uploadDir = webappDir.resolve(\"uploads\");\n        Path sessionsDir = webappDir.resolve(\"sessions\");\n\n        Files.createDirectories(uploadDir);\n        Files.createDirectories(sessionsDir);\n\n        // Create a sample public file\n        Path publicFile = webappDir.resolve(\"public.txt\");\n        Files.writeString(publicFile, \"This is a public file\\n\");\n\n        // Create a sample sensitive file\n        Path configFile = webappDir.resolve(\"config.properties\");\n        Files.writeString(configFile, \"database.password=secret123\\napi.key=sk-12345\\n\");\n\n        System.out.println(\"[*] Starting vulnerable Tomcat server on port \" + PORT);\n        System.out.println(\"[*] Document root: \" + webappDir.toAbsolutePath());\n        System.out.println(\"[*] Upload directory: \" + uploadDir.toAbsolutePath());\n        System.out.println(\"[*] Sessions directory: \" + sessionsDir.toAbsolutePath());\n        System.out.println(\"[*] Java version: \" + System.getProperty(\"java.version\"));\n\n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(PORT);\n        tomcat.setBaseDir(tempDir.toString());\n\n        // Create context\n        Context ctx = tomcat.addContext(\"\", webappDir.toString());\n\n        // VULNERABILITY: Configure DefaultServlet with write enabled (readonly=false)\n        // and partial PUT enabled (allowPartialPut=true)\n        Wrapper defaultServlet = ctx.createWrapper();\n        defaultServlet.setName(\"default\");\n        defaultServlet.setServletClass(\"org.apache.catalina.servlets.DefaultServlet\");\n        defaultServlet.addInitParameter(\"readonly\", \"false\");  // VULNERABLE: write enabled\n        defaultServlet.addInitParameter(\"allowPartialPut\", \"true\");  // VULNERABLE: partial PUT enabled\n        defaultServlet.addInitParameter(\"listings\", \"true\");\n        defaultServlet.addInitParameter(\"debug\", \"1\");\n        defaultServlet.setLoadOnStartup(1);\n        ctx.addChild(defaultServlet);\n        ctx.addServletMappingDecoded(\"/\", \"default\");\n\n        // VULNERABILITY: Enable file-based session persistence\n        // This creates the session persistence path for RCE\n        org.apache.catalina.session.StandardManager sessionManager = \n            new org.apache.catalina.session.StandardManager();\n        sessionManager.setPathname(sessionsDir.resolve(\"SESSIONS.ser\").toString());\n        ctx.setManager(sessionManager);\n\n        // Add health check servlet\n        Wrapper healthServlet = ctx.createWrapper();\n        healthServlet.setName(\"health\");\n        healthServlet.setServletClass(HealthServlet.class.getName());\n        healthServlet.setLoadOnStartup(2);\n        ctx.addChild(healthServlet);\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n\n        tomcat.getConnector();\n        tomcat.start();\n\n        System.out.println(\"[*] Tomcat started successfully\");\n        System.out.println(\"[*] Test endpoints:\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/api/health\");\n        System.out.println(\"    - http://localhost:\" + PORT + \"/uploads/ (PUT allowed)\");\n        System.out.println(\"[VULN] Default servlet write operations enabled - readonly=false\");\n        System.out.println(\"[VULN] Partial PUT enabled - allowPartialPut=true\");\n        System.out.println(\"[VULN] File-based session persistence enabled\");\n        System.out.println(\"[VULN] Path equivalence with internal dots allows arbitrary file write\");\n        System.out.println(\"[VULN] Temporary file based on user filename with path separator replaced by dot\");\n\n        tomcat.getServer().await();\n    }\n}",
+    "HealthServlet.java": "package com.vuln;\n\nimport javax.servlet.ServletException;\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.PrintWriter;\n\npublic class HealthServlet extends HttpServlet {\n    @Override\n    protected void doGet(HttpServletRequest req, HttpServletResponse resp)\n            throws ServletException, IOException {\n        resp.setContentType(\"application/json\");\n        resp.setStatus(HttpServletResponse.SC_OK);\n\n        PrintWriter out = resp.getWriter();\n        out.println(\"{\");\n        out.println(\"  \\\"status\\\": \\\"healthy\\\",\");\n        out.println(\"  \\\"service\\\": \\\"Tomcat Embed Core\\\",\");\n        out.println(\"  \\\"vulnerability\\\": \\\"CVE-2025-24813\\\",\");\n        out.println(\"  \\\"cwe\\\": \\\"CWE-44, CWE-502\\\",\");\n        out.println(\"  \\\"description\\\": \\\"RCE via Partial PUT Path Equivalence\\\",\");\n        out.println(\"  \\\"java_version\\\": \\\"\" + System.getProperty(\"java.version\") + \"\\\"\");\n        out.println(\"}\");\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Default servlet - directory listing"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/uploads/{filename}",
+      "method": "PUT",
+      "description": "File upload via PUT (partial PUT enabled)"
+    },
+    {
+      "path": "/uploads/{filename}",
+      "method": "DELETE",
+      "description": "File deletion"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 9.2,
+  "severity_level": "CRITICAL",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

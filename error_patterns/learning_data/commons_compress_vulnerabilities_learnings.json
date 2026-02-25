@@ -1,0 +1,36 @@
+{
+  "framework": "Apache Commons Compress",
+  "package": "org.apache.commons:commons-compress",
+  "learning_version": "1.0.0",
+  "last_updated": "2026-02-09T16:00:00Z",
+  "cves_analyzed": [
+    "CVE-2019-12402"
+  ],
+  "learnings": [
+    {
+      "learning_id": "commons-compress-niozipencode-dos-20260209",
+      "category": "exploit_technique",
+      "title": "NioZipEncoding.encode() infinite loop with orphan surrogates",
+      "description": "CVE-2019-12402: The encode() method's while loop handles overflow (buffer growth) but has no exit for underflow or error results from CharsetEncoder.encode(). An orphan high surrogate (\\uD83C) causes UNDERFLOW that loops forever. Orphan low surrogates may be handled differently and not loop.",
+      "problem": "NioZipEncoding is package-private, so cannot be tested directly from exploit code. Must trigger via public ZipArchiveOutputStream API.",
+      "solution": "Use ZipArchiveOutputStream.putArchiveEntry(new ZipArchiveEntry(maliciousFilename)) which internally calls NioZipEncoding.encode(). Wrap in ExecutorService with timeout to detect the infinite loop without blocking the test.",
+      "code_example": "ExecutorService exec = Executors.newSingleThreadExecutor(); Future<?> f = exec.submit(() -> { zaos.putArchiveEntry(new ZipArchiveEntry(\"\\uD83C\")); }); f.get(3, TimeUnit.SECONDS); // throws TimeoutException",
+      "severity": "high",
+      "applicable_versions": ["[1.15, 1.19)"],
+      "related_cves": ["CVE-2019-12402"],
+      "tags": ["dos", "infinite-loop", "zip-encoding", "surrogate-pair", "commons-compress"]
+    },
+    {
+      "learning_id": "commons-compress-surrogate-types-20260209",
+      "category": "vulnerability_analysis",
+      "title": "Only orphan high surrogates reliably trigger the infinite loop",
+      "description": "Orphan high surrogate (\\uD83C) causes the infinite loop. Orphan low surrogate (\\uDF08) may complete without looping. Embedded orphan surrogates in otherwise normal strings may also complete. The reliable trigger is a standalone high surrogate character.",
+      "problem": "Not all orphan surrogates trigger the infinite loop equally - test with high surrogates for reliable demonstration.",
+      "solution": "Use \\uD800-\\uDBFF range (high surrogates) for testing. Low surrogates (\\uDC00-\\uDFFF) and embedded surrogates may behave differently due to how CharsetEncoder processes the input buffer.",
+      "severity": "medium",
+      "applicable_versions": ["[1.15, 1.19)"],
+      "related_cves": ["CVE-2019-12402"],
+      "tags": ["surrogate-pair", "unicode", "charset-encoding", "test-vectors"]
+    }
+  ]
+}

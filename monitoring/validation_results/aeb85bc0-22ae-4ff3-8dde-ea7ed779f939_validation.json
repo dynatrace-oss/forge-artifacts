@@ -1,0 +1,65 @@
+{
+  "blueprint_id": "aeb85bc0-22ae-4ff3-8dde-ea7ed779f939",
+  "cve_id": "CVE-2016-3674",
+  "package_name": "com.thoughtworks.xstream:xstream",
+  "package_version": "1.4.8",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.95,
+  "tests_passed": 7,
+  "tests_total": 7,
+  "test_details": [
+    {
+      "name": "Normal Deserialization Baseline",
+      "result": "PASS",
+      "evidence": "DomDriver deserializes <string>hello world</string> correctly"
+    },
+    {
+      "name": "DomDriver XXE /etc/passwd",
+      "result": "PASS",
+      "evidence": "File contents returned: root:x:0:0:root:/root:/bin/bash..."
+    },
+    {
+      "name": "DomDriver XXE Custom File",
+      "result": "PASS",
+      "evidence": "Read /tmp/xxe-test.txt, content: XXE_SECRET_DATA_12345"
+    },
+    {
+      "name": "Dom4JDriver XXE /etc/passwd",
+      "result": "PASS",
+      "evidence": "File contents returned: root:x:0:0:root:/root:/bin/bash..."
+    },
+    {
+      "name": "Dom4JDriver XXE Custom File",
+      "result": "PASS",
+      "evidence": "Read /tmp/xxe-test.txt, content: XXE_SECRET_DATA_12345"
+    },
+    {
+      "name": "JDomDriver XXE /etc/passwd",
+      "result": "PASS",
+      "evidence": "File contents returned: root:x:0:0:root:/root:/bin/bash..."
+    },
+    {
+      "name": "JDomDriver XXE Custom File",
+      "result": "PASS",
+      "evidence": "Read /tmp/xxe-test.txt, content: XXE_SECRET_DATA_12345"
+    }
+  ],
+  "vulnerable_functions_coverage": {
+    "com.thoughtworks.xstream.io.xml.DomDriver.<init>": {
+      "covered": true,
+      "evidence": "DomDriver constructor sets disallow-doctype-decl to false, allowing DOCTYPE declarations. XXE payload with SYSTEM entity resolves file:///etc/passwd and file:///tmp/xxe-test.txt successfully. Both tests pass (2/2)."
+    },
+    "com.thoughtworks.xstream.io.xml.Dom4JDriver.createReader": {
+      "covered": true,
+      "evidence": "Dom4JDriver.createReader() uses new SAXReader() without XXE protection. External entities in XML resolve to file contents. Both /etc/passwd and custom file read successfully (2/2)."
+    },
+    "com.thoughtworks.xstream.io.xml.JDomDriver.createReader": {
+      "covered": true,
+      "evidence": "JDomDriver.createReader() uses new SAXBuilder() without XXE protection. External entities resolve to file contents. Both /etc/passwd and custom file read successfully (2/2)."
+    }
+  },
+  "exploit_mechanism": "XXE via external entity injection in XML deserialized by XStream. All three tested XML drivers (DomDriver, Dom4JDriver, JDomDriver) in XStream 1.4.8 lack XXE protection: DomDriver explicitly allows DOCTYPE (disallow-doctype-decl=false), Dom4JDriver uses default SAXReader, JDomDriver uses default SAXBuilder. Payload uses <!ENTITY xxe SYSTEM 'file:///path'> to read arbitrary files.",
+  "date_validated": "2026-02-09",
+  "container_name": "vulnapp-cve-2016-3674",
+  "port": 8308
+}

@@ -1,0 +1,81 @@
+{
+  "validation_id": "val-cd16be00-2023-34149",
+  "blueprint_id": "cd16be00-5f37-4d2c-b28e-8f2af1086a9f",
+  "cve_id": "CVE-2023-34149",
+  "ghsa_id": "GHSA-8f6x-v685-g2xc",
+  "timestamp": "2025-11-08T15:10:00Z",
+  "exploit_script": "CVE-2023-34149_exploit.py",
+  "target_url": "http://localhost:8240",
+  "validation_result": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "exploitation_successful": true,
+  "indicators_detected": {
+    "oom_error_detected": true,
+    "processNormalFormField_stacktrace": true,
+    "jakarta_multipart_vulnerability": true,
+    "memory_exhaustion_confirmed": true,
+    "server_recovered": true,
+    "list_parameters_processed": true
+  },
+  "metrics": {
+    "total_requests": 3,
+    "successful_oom_triggers": 2,
+    "server_crashes": 0,
+    "error_500_responses": 0,
+    "connection_resets": 2,
+    "payload_sizes_mb": [175, 150, 160],
+    "max_memory_usage_mb": 237,
+    "heap_limit_mb": 256
+  },
+  "vulnerability_confirmation": {
+    "confirmed": true,
+    "confidence": "HIGH",
+    "evidence": [
+      "TWO java.lang.OutOfMemoryError exceptions logged in container",
+      "Stack trace shows: org.apache.struts2.dispatcher.multipart.JakartaMultiPartRequest.processNormalFormField()",
+      "Error location: org.apache.commons.fileupload.disk.DiskFileItem.getString()",
+      "Memory usage reached 237 MB / 256 MB (92.6% of heap)",
+      "Large text fields (150MB-175MB) processed without bounds checking",
+      "List parameters with 5-10 items processed",
+      "Server recovered after OOM but vulnerability demonstrated"
+    ],
+    "attack_vector": "Multipart form data with unbounded text fields and list parameters",
+    "impact": "Denial of Service via memory exhaustion (OutOfMemoryError)",
+    "cvss_score": 6.5,
+    "severity": "MODERATE"
+  },
+  "technical_details": {
+    "vulnerable_code_path": "JakartaMultiPartRequest.processNormalFormField() -> DiskFileItem.getString()",
+    "root_cause": "No bounds checking on list parameters and text field sizes in multipart requests",
+    "exploit_technique": "Send large text fields + list items to exhaust heap memory",
+    "oom_location": "java.util.Arrays.copyOfRange() during String creation",
+    "s2_bulletin": "S2-063",
+    "affected_versions": "Struts 2.0.0 - 2.5.30, 6.0.0 - 6.1.2",
+    "fixed_versions": "2.5.31+, 6.1.2.1+"
+  },
+  "container_info": {
+    "container_name": "vulnapp-struts-s2-063",
+    "port": 8240,
+    "framework": "Apache Struts 2.5.30",
+    "server": "Apache Tomcat 9.0.111",
+    "java_version": "11.0.28",
+    "heap_config": "-Xmx256m -Xms128m",
+    "status": "RUNNING"
+  },
+  "recommendations": {
+    "immediate": "Upgrade to Struts 2.5.31 or 6.1.2.1 or later",
+    "mitigation": [
+      "Set maxStringLength limit in struts.multipart configuration",
+      "Implement request size validation at web server/WAF level",
+      "Monitor memory usage and set appropriate heap limits",
+      "Enable list bounds checking in multipart parser"
+    ],
+    "detection": [
+      "Monitor for OutOfMemoryError in JakartaMultiPartRequest",
+      "Alert on large multipart requests (>100MB)",
+      "Track memory exhaustion patterns",
+      "Log multipart field sizes and list item counts"
+    ]
+  },
+  "notes": "Successfully exploited CVE-2023-34149 (S2-063). Two OutOfMemoryError exceptions triggered in JakartaMultiPartRequest.processNormalFormField(). The vulnerability allows unbounded text fields and list parameters in multipart requests to exhaust heap memory. Container logs show memory usage reached 237MB/256MB (92.6%) before OOM. Server recovered after each OOM event but vulnerability is confirmed. Exploit sent 175MB, 150MB, and 160MB payloads. First and third payloads caused connection reset due to OOM, second succeeded unexpectedly. Stack traces confirm the exact vulnerable code path documented in S2-063."
+}

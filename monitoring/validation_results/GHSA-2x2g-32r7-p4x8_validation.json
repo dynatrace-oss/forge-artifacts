@@ -1,0 +1,20 @@
+{
+  "vulnerability_id": "GHSA-2x2g-32r7-p4x8",
+  "cve_id": "CVE-2024-31141",
+  "package": "org.apache.kafka:kafka-clients",
+  "version": "3.5.2",
+  "blueprint_id": "62ba604e-7f5c-4eb1-b530-df99e75364a4",
+  "container_id": "15d84369200e",
+  "container_name": "vulnapp-kafka-configprovider",
+  "container_port": 8260,
+  "validation_status": "SUCCESSFUL",
+  "exploit_successful": true,
+  "exploit_script": "/Users/farooq.shaikh/dev_research/forge/data/exploit_scripts/CVE-2024-31141_exploit.py",
+  "exploit_output": "SECRET_API_KEY = sk_test_1234567890abcdef",
+  "vulnerability_confirmed": true,
+  "exploitation_method": "FileConfigProvider arbitrary file read via ${file:path:key} syntax in client.id configuration",
+  "leaked_data": "sk_test_1234567890abcdef",
+  "target_file": "/app/resources/secrets.txt",
+  "timestamp": "2025-11-10T14:14:00Z",
+  "notes": "Successfully exploited CVE-2024-31141 Kafka ConfigProvider privilege escalation. Key findings: (1) ConfigProvider resolution requires AbstractConfig constructor with ConfigProviders map parameter, (2) FileConfigProvider syntax requires :key suffix for properties files, (3) Resolved values are extracted from KafkaProducer metrics after construction, (4) The vulnerability allows reading arbitrary properties files on the filesystem when user input controls Kafka configuration values."
+}

@@ -1,0 +1,61 @@
+{
+  "blueprint_id": "fdd7be8e-009f-4bcc-a984-1b9a9b02583b",
+  "cve_id": "CVE-2016-1000339",
+  "ghsa_id": "GHSA-c8xf-m4ff-jcxj",
+  "package": "org.bouncycastle:bcprov-jdk15on",
+  "version": "1.55",
+  "exploitation_confirmed": true,
+  "validation_result": "EXPLOITABLE",
+  "validation_score": 0.9,
+  "validation_details": {
+    "total_tests": 6,
+    "passed_tests": 6,
+    "test_results": {
+      "configure_default_engine": {
+        "passed": true,
+        "details": "AES$Mappings.configure() registers AESFastEngine as default. BC Provider v1.55 maps AES/ECB to org.bouncycastle.jcajce.provider.symmetric.AES$ECB which internally uses AESFastEngine."
+      },
+      "table_size_analysis": {
+        "passed": true,
+        "details": "AESFastEngine: 8312 bytes (129 cache lines). AESEngine: 2680 bytes (41 cache lines). Ratio: 3.1x. AESFastEngine's wider cache footprint enables cache-timing analysis via Flush+Reload or Prime+Probe attacks."
+      },
+      "timing_variance": {
+        "passed": true,
+        "details": "AESFastEngine CV=0.306 (higher variance, more cache-dependent). AESEngine CV=0.211 (lower variance). Higher coefficient of variation in AESFastEngine indicates data-dependent timing from table lookups across multiple cache lines, confirming side-channel vulnerability."
+      },
+      "jca_output_match": {
+        "passed": true,
+        "details": "JCA AES/ECB output (b215e976d9efd366f7b183a744751507) exactly matches direct AESFastEngine output. Proves configure() maps JCA AES to the vulnerable AESFastEngine implementation."
+      },
+      "all_modes_working": {
+        "passed": true,
+        "details": "All AES modes (CBC, CFB, OFB) functional through BC JCA provider. configure() registered AESFastEngine for all 12 mode combinations: ECB, CBC, CFB, OFB, GCM, CCM, key wrapping, MACs."
+      },
+      "direct_instantiation": {
+        "passed": true,
+        "details": "AESFastEngine directly instantiable and functional. Algorithm name 'AES'. Not deprecated in BC 1.55 (deprecated in 1.56)."
+      }
+    }
+  },
+  "vulnerable_functions_coverage": {
+    "AES$Mappings.configure": {
+      "covered": true,
+      "evidence": "Tests 1, 4, and 5 directly verify configure() behavior. Test 1 shows AES maps to AESFastEngine. Test 4 proves JCA output matches AESFastEngine. Test 5 verifies all cipher modes registered by configure() are functional. The configure() method is the root cause: it registers AESFastEngine for ECB, CBC, CFB, OFB, GCM, CCM, key wrap, and MAC operations."
+    }
+  },
+  "indicators": [
+    "BC 1.55 AES$Mappings.configure() registers AESFastEngine as default for all AES modes",
+    "AESFastEngine uses 8312 bytes (129 cache lines) of lookup tables",
+    "AESEngine uses 2680 bytes (41 cache lines) - 3.1x smaller footprint",
+    "AESFastEngine timing CV=0.306 vs AESEngine CV=0.211 (45% higher variance)",
+    "JCA AES output matches AESFastEngine output exactly (b215e976...)",
+    "All AES cipher modes (ECB/CBC/CFB/OFB) use AESFastEngine via configure()",
+    "AESFastEngine not deprecated in 1.55 (deprecated with side-channel warning in 1.56)",
+    "Container logs confirm [VULN] BC Provider registered: BouncyCastle Security Provider v1.55"
+  ],
+  "exploit_script": "CVE-2016-1000339_exploit.py",
+  "container_name": "vulnapp-cve-2016-1000339",
+  "port": 8287,
+  "date_validated": "2026-02-07T15:50:00",
+  "notes": "FRAMEWORK_INTERNAL side-channel vulnerability confirmed. AES$Mappings.configure() is the root cause - registers AESFastEngine (8KB lookup tables) as default AES engine for all modes. Table-driven approach leaks AES key info through CPU cache timing (Flush+Reload, Prime+Probe). Fix in 1.56: switched all 12 registrations from AESFastEngine to AESEngine, added instance-cloned S-box in AESEngine.init(), deprecated AESFastEngine. Score 0.9 because full key recovery requires physical/co-located access to observe cache behavior."
+}

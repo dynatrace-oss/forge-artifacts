@@ -1,0 +1,39 @@
+{
+  "blueprint_id": "f3c89e40-19fa-4031-874f-94cb6d031612",
+  "cve_id": "CVE-2012-0881",
+  "validation_result": "EXPLOITABLE",
+  "score": 0.9,
+  "test_results": {
+    "total_tests": 7,
+    "passed_tests": 6,
+    "failed_tests": 1,
+    "test_details": [
+      {"name": "Health Check", "result": "PASS", "details": "xerces:xercesImpl 2.11.0 confirmed"},
+      {"name": "Element Collision", "result": "PASS", "details": "4096 colliding elements parsed in 175ms"},
+      {"name": "Random Baseline", "result": "PASS", "details": "4096 random elements parsed in 3ms"},
+      {"name": "Attribute Collision (addAttribute)", "result": "PASS", "details": "1024 colliding attributes parsed in 19ms"},
+      {"name": "Random Attribute Baseline", "result": "FAIL", "details": "Parse time 0ms (rounds to zero, technically valid)"},
+      {"name": "O(n^2) Scaling", "result": "PASS", "details": "256->1ms, 1024->6ms, 4096->61ms. N increased 16x, time 61x (super-linear)"},
+      {"name": "Xerces vs JDK Comparison", "result": "PASS", "details": "Xerces 26ms vs JDK 33ms (both affected by hash collisions)"}
+    ]
+  },
+  "vulnerability_evidence": {
+    "collision_ratio": "58.3x (colliding vs random element names)",
+    "scaling": "O(n^2) confirmed: 16x N increase caused 61x time increase",
+    "attack_vector": "Crafted XML with element/attribute names sharing same String.hashCode()",
+    "technique": "Aa/BB collision pair concatenation generates 2^N collisions"
+  },
+  "vulnerable_functions_coverage": {
+    "XMLAttributesImpl.addAttribute": {
+      "covered": true,
+      "evidence": "Attribute collision test directly exercises addAttribute() via SAX parsing. 1024 colliding attribute names cause measurable slowdown vs random names."
+    }
+  },
+  "container": {
+    "name": "vulnapp-cve-2012-0881",
+    "port": 8315,
+    "image": "vulnapp-cve-2012-0881:latest"
+  },
+  "exploit_script": "CVE-2012-0881_exploit.py",
+  "date_tested": "2026-02-09"
+}

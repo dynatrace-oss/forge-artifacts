@@ -1,0 +1,87 @@
+{
+  "blueprint_id": "8755cfab-6cd4-4134-a8d0-3e7b26107dd0",
+  "name": "Undertow FormAuthentication DoS - CVE-2023-1973",
+  "description": "Denial of Service via FormAuthenticationMechanism memory exhaustion. Malicious crafted requests to form authentication trigger OutOfMemory error.",
+  "package_name": "io.undertow:undertow-core",
+  "package_version": "2.3.0.Final",
+  "cve_ids": [
+    "CVE-2023-1973"
+  ],
+  "author": "FORGE-Manual",
+  "created_at": "2025-11-08T11:35:03.776037",
+  "updated_at": "2025-11-08T11:35:03.776041",
+  "tags": [
+    "DoS",
+    "memory-exhaustion",
+    "form-authentication",
+    "undertow",
+    "resource-exhaustion",
+    "APPLICATION_LEVEL"
+  ],
+  "metadata": {
+    "ghsa_id": "GHSA-97cq-f4jm-mv8h",
+    "cwe_ids": [
+      "CWE-20",
+      "CWE-400"
+    ],
+    "severity": "MODERATE",
+    "framework_info": {
+      "detected_type": "standalone",
+      "framework": "undertow",
+      "requires_protocol": false
+    },
+    "osv_data": {
+      "summary": "Undertow Denial of Service vulnerability",
+      "details": "A flaw was found in Undertow package. Using the FormAuthenticationMechanism, a malicious user could trigger a Denial of Service by sending crafted requests, leading the server to an OutofMemory error, exhausting the server's memory.",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-1973",
+        "https://github.com/undertow-io/undertow/commit/0410f3c4d9b39b754a2203a29834cac51da11258",
+        "https://bugzilla.redhat.com/show_bug.cgi?id=2185662"
+      ]
+    },
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "exploitation_complexity": "LOW",
+    "attack_vector": "NETWORK"
+  },
+  "code_snippets": {
+    "VulnerableFormAuthServer.java": "package com.vuln;\n\nimport io.undertow.Undertow;\nimport io.undertow.security.api.AuthenticationMechanism;\nimport io.undertow.security.api.AuthenticationMode;\nimport io.undertow.security.handlers.AuthenticationCallHandler;\nimport io.undertow.security.handlers.AuthenticationConstraintHandler;\nimport io.undertow.security.handlers.AuthenticationMechanismsHandler;\nimport io.undertow.security.handlers.SecurityInitialHandler;\nimport io.undertow.security.idm.Account;\nimport io.undertow.security.idm.Credential;\nimport io.undertow.security.idm.IdentityManager;\nimport io.undertow.security.idm.PasswordCredential;\nimport io.undertow.security.impl.FormAuthenticationMechanism;\nimport io.undertow.server.HttpHandler;\nimport io.undertow.server.HttpServerExchange;\nimport io.undertow.server.handlers.PathHandler;\nimport io.undertow.server.session.InMemorySessionManager;\nimport io.undertow.server.session.SessionAttachmentHandler;\nimport io.undertow.server.session.SessionCookieConfig;\nimport io.undertow.util.Headers;\n\nimport java.security.Principal;\nimport java.util.Collections;\nimport java.util.List;\nimport java.util.Set;\n\n/**\n * Vulnerable Undertow server demonstrating CVE-2023-1973\n * FormAuthenticationMechanism DoS via memory exhaustion\n */\npublic class VulnerableFormAuthServer {\n\n    private static final int PORT = 8080;\n    private static final String LOGIN_PAGE = \"/login\";\n    private static final String ERROR_PAGE = \"/error\";\n\n    public static void main(String[] args) {\n        System.out.println(\"Starting Undertow server with vulnerable FormAuthenticationMechanism...\");\n        System.out.println(\"Vulnerable to CVE-2023-1973: FormAuthentication DoS\");\n        System.out.println(\"Version: undertow-core 2.3.0.Final\");\n        System.out.println(\"Port: \" + PORT);\n\n        // Create path handler with endpoints\n        PathHandler pathHandler = new PathHandler()\n            .addExactPath(\"/\", new HealthHandler())\n            .addExactPath(\"/api/health\", new HealthHandler())\n            .addExactPath(\"/vulnerable\", new VulnerableHandler())\n            .addExactPath(LOGIN_PAGE, new LoginPageHandler())\n            .addExactPath(ERROR_PAGE, new ErrorPageHandler());\n\n        // Setup form authentication (VULNERABLE configuration)\n        HttpHandler securityHandler = setupFormAuthentication(pathHandler);\n\n        // Create and start Undertow server\n        Undertow server = Undertow.builder()\n            .addHttpListener(PORT, \"0.0.0.0\")\n            .setHandler(securityHandler)\n            .build();\n\n        server.start();\n        System.out.println(\"Server started successfully on http://0.0.0.0:\" + PORT);\n        System.out.println(\"Endpoints:\");\n        System.out.println(\"  GET  /              - Health check (public)\");\n        System.out.println(\"  GET  /api/health    - Health check (public)\");\n        System.out.println(\"  GET  /vulnerable    - Protected resource (triggers authentication)\");\n        System.out.println(\"  POST /vulnerable    - Form authentication endpoint (VULNERABLE)\");\n        System.out.println(\"  GET  \" + LOGIN_PAGE + \"         - Login page\");\n    }\n\n    /**\n     * Setup form authentication with vulnerable FormAuthenticationMechanism\n     * CVE-2023-1973: Malicious crafted requests can trigger OutOfMemory\n     */\n    private static HttpHandler setupFormAuthentication(HttpHandler next) {\n        // Simple identity manager for authentication\n        IdentityManager identityManager = new SimpleIdentityManager();\n\n        // Session manager\n        InMemorySessionManager sessionManager = new InMemorySessionManager(\"SessionManager\");\n        SessionCookieConfig sessionConfig = new SessionCookieConfig();\n\n        // VULNERABLE: FormAuthenticationMechanism without proper input validation\n        // Allows crafted requests to exhaust memory\n        FormAuthenticationMechanism formAuth = new FormAuthenticationMechanism(\n            \"form-auth\",\n            LOGIN_PAGE,\n            ERROR_PAGE,\n            \"/j_security_check\"  // Standard form auth endpoint\n        );\n\n        List<AuthenticationMechanism> mechanisms = Collections.singletonList(formAuth);\n\n        // Build security handler chain\n        HttpHandler handler = new AuthenticationCallHandler(next);\n        handler = new AuthenticationConstraintHandler(handler);\n        handler = new AuthenticationMechanismsHandler(handler, mechanisms);\n        handler = new SecurityInitialHandler(AuthenticationMode.PRO_ACTIVE, identityManager, handler);\n        handler = new SessionAttachmentHandler(handler, sessionManager, sessionConfig);\n\n        return handler;\n    }\n\n    /**\n     * Health check handler (public, no authentication)\n     */\n    static class HealthHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/plain\");\n            exchange.getResponseSender().send(\"OK - Undertow FormAuth Server (CVE-2023-1973 vulnerable)\");\n        }\n    }\n\n    /**\n     * Vulnerable handler protected by form authentication\n     * CVE-2023-1973: Crafted authentication requests can trigger DoS\n     */\n    static class VulnerableHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"application/json\");\n\n            // This endpoint requires authentication\n            // Malicious requests to authentication mechanism can trigger memory exhaustion\n            String response = \"{\\\"status\\\":\\\"authenticated\\\",\\\"message\\\":\\\"Access granted\\\",\\\"vulnerability\\\":\\\"CVE-2023-1973\\\"}\";\n            exchange.getResponseSender().send(response);\n        }\n    }\n\n    /**\n     * Login page handler\n     */\n    static class LoginPageHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/html\");\n            String html = \"<html><body>\" +\n                \"<h2>Login</h2>\" +\n                \"<form method=\\\"POST\\\" action=\\\"/j_security_check\\\">\" +\n                \"Username: <input type=\\\"text\\\" name=\\\"j_username\\\"/><br/>\" +\n                \"Password: <input type=\\\"password\\\" name=\\\"j_password\\\"/><br/>\" +\n                \"<input type=\\\"submit\\\" value=\\\"Login\\\"/>\" +\n                \"</form></body></html>\";\n            exchange.getResponseSender().send(html);\n        }\n    }\n\n    /**\n     * Error page handler\n     */\n    static class ErrorPageHandler implements HttpHandler {\n        @Override\n        public void handleRequest(HttpServerExchange exchange) {\n            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, \"text/html\");\n            exchange.getResponseSender().send(\"<html><body><h2>Authentication Failed</h2></body></html>\");\n        }\n    }\n\n    /**\n     * Simple identity manager for testing\n     */\n    static class SimpleIdentityManager implements IdentityManager {\n        @Override\n        public Account verify(Account account) {\n            return account;\n        }\n\n        @Override\n        public Account verify(String id, Credential credential) {\n            if (credential instanceof PasswordCredential) {\n                char[] password = ((PasswordCredential) credential).getPassword();\n                if (\"admin\".equals(id) && \"password\".equals(new String(password))) {\n                    return new SimpleAccount(id);\n                }\n            }\n            return null;\n        }\n\n        @Override\n        public Account verify(Credential credential) {\n            return null;\n        }\n    }\n\n    /**\n     * Simple account implementation\n     */\n    static class SimpleAccount implements Account {\n        private final String name;\n\n        public SimpleAccount(String name) {\n            this.name = name;\n        }\n\n        @Override\n        public Principal getPrincipal() {\n            return () -> name;\n        }\n\n        @Override\n        public Set<String> getRoles() {\n            return Collections.singleton(\"user\");\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint (public)",
+      "authentication_required": false
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "Health check API endpoint (public)",
+      "authentication_required": false
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Protected resource requiring authentication",
+      "authentication_required": true
+    },
+    {
+      "path": "/j_security_check",
+      "method": "POST",
+      "description": "Form authentication endpoint (VULNERABLE to memory exhaustion)",
+      "authentication_required": false,
+      "consumes": "application/x-www-form-urlencoded"
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "description": "Login page",
+      "authentication_required": false
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

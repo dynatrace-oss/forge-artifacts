@@ -1,0 +1,49 @@
+{
+  "blueprint_id": "a83c2173-1971-4d5c-82fa-01479815379f",
+  "cve_id": "CVE-2015-6748",
+  "package_name": "org.jsoup:jsoup",
+  "package_version": "1.8.2",
+  "vulnerability_type": "CROSS_SITE_SCRIPTING",
+  "cwe_id": "CWE-79",
+  "classification": "APPLICATION_LEVEL",
+  "framework_type": "spring_boot",
+  "code_snippets": {
+    "VulnApplication.java": "// Spring Boot main class",
+    "VulnerableController.java": "// Endpoints exposing jsoup parsing and cleaning"
+  },
+  "endpoint_metadata": {
+    "health_endpoint": "/api/health",
+    "vulnerable_endpoints": [
+      "/api/validate",
+      "/api/clean",
+      "/api/parse"
+    ]
+  },
+  "vulnerable_functions": [
+    {
+      "class": "org.jsoup.parser.TokeniserState$37",
+      "method": "read",
+      "evidence": "EOF handler in BeforeAttributeValue state does not call t.emitTagPending(), causing unclosed tags with dangerous attributes to be silently dropped. Tested by submitting '<img src=x onerror=alert(1) x=' which bypasses jsoup validation."
+    }
+  ],
+  "metadata": {
+    "framework_info": {
+      "type": "spring_boot",
+      "version": "2.3.12.RELEASE"
+    },
+    "osv_data": {
+      "id": "GHSA-48rh-qgjr-xfj6",
+      "summary": "Cross-site scripting (XSS) vulnerability in jsoup before 1.8.3",
+      "details": "jsoup before 1.8.3 silently drops unclosed HTML tags at EOF without emitting them. This means tags with dangerous attributes (like onerror) are not seen by the parsed document, bypassing validation. Browsers render the original input, completing unclosed tags and executing event handlers.",
+      "severity": "MODERATE",
+      "cvss_v3": "6.1",
+      "cwe_ids": ["CWE-79"],
+      "affected_versions": "[1.6.0, 1.8.3)"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/jhy/jsoup/commit/4edb78991f8d0bf87dafde5e01ccd8922065c9b2",
+      "fix_pr": "https://github.com/jhy/jsoup/pull/582",
+      "fix_description": "Added t.emitTagPending() in TokeniserState EOF handler so unclosed tags are properly emitted into the document, allowing Cleaner to sanitize them. Discovered via Hibernate Validator @SafeHtml bypass."
+    }
+  }
+}

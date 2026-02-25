@@ -1,0 +1,92 @@
+{
+  "blueprint_id": "f2fe8cc7-ee73-4e1a-814d-501ab9fdc1ca",
+  "name": "Commons BeanUtils ClassLoader Access via Property Traversal",
+  "description": "Improper access control vulnerability in Apache Commons BeanUtils where the SuppressPropertiesBeanIntrospector (added in 1.9.2 to mitigate CVE-2014-0114) was not registered by default in PropertyUtilsBean.resetBeanIntrospectors(). This allows an attacker to traverse the 'class' property on any Java object to access the ClassLoader, enabling arbitrary class loading and potential remote code execution.",
+  "package_name": "commons-beanutils:commons-beanutils",
+  "package_version": "1.9.3",
+  "cve_ids": ["CVE-2019-10086"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-06T21:20:00",
+  "tags": ["classloader-access", "property-traversal", "beanutils", "access-control", "cwe-502"],
+  "metadata": {
+    "ghsa_id": "GHSA-6phf-73q6-gh87",
+    "cwe_ids": ["CWE-502", "CWE-1321"],
+    "vulnerability_type": "Improper Access Control - ClassLoader Traversal",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "spring-boot-web",
+      "forced_type": "spring-boot-web"
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot-web",
+      "requires_spring_boot": true,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2019-10086",
+      "summary": "Apache Commons BeanUtils PropertyUtilsBean does not suppress class property by default",
+      "details": "In Apache Commons Beanutils 1.9.2, a special BeanIntrospector class was added which allows suppressing the ability for an attacker to access the classloader via the class property available on all Java objects. We, however were not using this by default characteristic of the PropertyUtilsBean.",
+      "published": "2019-08-20T21:15:12Z",
+      "modified": "2026-02-04T13:55:13.059424Z",
+      "affected_versions": "1.9.2-1.9.3",
+      "fixed_versions": "1.9.4"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/commons-beanutils/commit/62e82ad92cf4818709d6044aaf257b73d42659a4",
+      "fix_details": "Added SuppressPropertiesBeanIntrospector.SUPPRESS_CLASS to resetBeanIntrospectors() method. Single line fix that registers the class property suppressor by default, blocking class.classLoader traversal."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.commons.beanutils.PropertyUtilsBean",
+        "function": "resetBeanIntrospectors",
+        "role": "Does not register SuppressPropertiesBeanIntrospector by default, allowing class property traversal to ClassLoader"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[VULN] Starting Commons BeanUtils ClassLoader Access Demo\");\n        System.out.println(\"[VULN] Package: commons-beanutils 1.9.3\");\n        System.out.println(\"[VULN] CVE-2019-10086: SuppressPropertiesBeanIntrospector not default\");\n        System.out.println(\"[VULN] Vulnerability: class.classLoader property traversal allowed\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.apache.commons.beanutils.PropertyUtils;\nimport org.apache.commons.beanutils.BeanUtils;\nimport org.springframework.web.bind.annotation.*;\nimport java.util.*;\n\n@RestController\npublic class VulnerableController {\n\n    // Sample bean to demonstrate the vulnerability\n    public static class UserBean {\n        private String name = \"admin\";\n        private String email = \"admin@example.com\";\n        private String role = \"user\";\n\n        public String getName() { return name; }\n        public void setName(String name) { this.name = name; }\n        public String getEmail() { return email; }\n        public void setEmail(String email) { this.email = email; }\n        public String getRole() { return role; }\n        public void setRole(String role) { this.role = role; }\n    }\n\n    @GetMapping(\"/\")\n    public Map<String, Object> index() {\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"status\", \"healthy\");\n        resp.put(\"cve\", \"CVE-2019-10086\");\n        resp.put(\"package\", \"commons-beanutils:1.9.3\");\n        resp.put(\"vulnerable\", true);\n        return resp;\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, Object> health() {\n        Map<String, Object> resp = new HashMap<>();\n        resp.put(\"status\", \"healthy\");\n        resp.put(\"cve\", \"CVE-2019-10086\");\n        resp.put(\"vulnerable\", true);\n        return resp;\n    }\n\n    /**\n     * Vulnerable endpoint: accesses bean properties using user-controlled path.\n     * CVE-2019-10086: PropertyUtils.getProperty does not block 'class' property\n     * by default, allowing traversal to ClassLoader.\n     */\n    @GetMapping(\"/vulnerable/property\")\n    public Map<String, Object> getProperty(@RequestParam String path) {\n        Map<String, Object> resp = new HashMap<>();\n        UserBean bean = new UserBean();\n        try {\n            System.out.println(\"[VULN] PropertyUtils.getProperty called with path: \" + path);\n            Object value = PropertyUtils.getProperty(bean, path);\n            resp.put(\"path\", path);\n            resp.put(\"value\", value != null ? value.toString() : \"null\");\n            resp.put(\"value_class\", value != null ? value.getClass().getName() : \"null\");\n            resp.put(\"success\", true);\n            \n            if (path.contains(\"class\")) {\n                System.out.println(\"[VULN] WARNING: class property traversal detected!\");\n                System.out.println(\"[VULN] Path: \" + path + \" -> Value: \" + value);\n                resp.put(\"vulnerability_triggered\", true);\n                resp.put(\"warning\", \"class property traversal succeeded - CVE-2019-10086 confirmed\");\n            }\n        } catch (Exception e) {\n            System.out.println(\"[VULN] PropertyUtils.getProperty failed: \" + e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"path\", path);\n            resp.put(\"error\", e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"success\", false);\n            \n            if (e instanceof java.lang.NoSuchMethodException && path.contains(\"class\")) {\n                resp.put(\"patched\", true);\n                resp.put(\"info\", \"class property suppressed - SuppressPropertiesBeanIntrospector active\");\n            }\n        }\n        return resp;\n    }\n\n    /**\n     * Vulnerable endpoint: populates bean properties from user-controlled map.\n     * This simulates Struts 1.x ActionForm population via HTTP parameters.\n     */\n    @PostMapping(\"/vulnerable/populate\")\n    public Map<String, Object> populateBean(@RequestBody Map<String, String> properties) {\n        Map<String, Object> resp = new HashMap<>();\n        UserBean bean = new UserBean();\n        try {\n            System.out.println(\"[VULN] BeanUtils.populate called with properties: \" + properties.keySet());\n            BeanUtils.populate(bean, properties);\n            resp.put(\"populated\", true);\n            resp.put(\"bean_name\", bean.getName());\n            resp.put(\"bean_email\", bean.getEmail());\n            resp.put(\"bean_role\", bean.getRole());\n            \n            for (String key : properties.keySet()) {\n                if (key.contains(\"class\")) {\n                    System.out.println(\"[VULN] WARNING: class property in populate params!\");\n                    resp.put(\"vulnerability_triggered\", true);\n                }\n            }\n        } catch (Exception e) {\n            System.out.println(\"[VULN] BeanUtils.populate failed: \" + e.getMessage());\n            resp.put(\"error\", e.getClass().getName() + \": \" + e.getMessage());\n            resp.put(\"populated\", false);\n        }\n        return resp;\n    }\n\n    /**\n     * Introspector status: shows whether SuppressPropertiesBeanIntrospector is active.\n     */\n    @GetMapping(\"/vulnerable/introspector-status\")\n    public Map<String, Object> introspectorStatus() {\n        Map<String, Object> resp = new HashMap<>();\n        UserBean bean = new UserBean();\n        try {\n            // Try to access the class property\n            Object classObj = PropertyUtils.getProperty(bean, \"class\");\n            resp.put(\"class_accessible\", true);\n            resp.put(\"class_value\", classObj.toString());\n            \n            // Try deeper traversal\n            try {\n                Object loader = PropertyUtils.getProperty(bean, \"class.classLoader\");\n                resp.put(\"classloader_accessible\", true);\n                resp.put(\"classloader_value\", loader != null ? loader.getClass().getName() : \"null (bootstrap)\");\n                resp.put(\"vulnerability_status\", \"VULNERABLE - class.classLoader accessible\");\n                System.out.println(\"[VULN] ClassLoader accessible: \" + loader);\n            } catch (Exception e) {\n                resp.put(\"classloader_accessible\", false);\n                resp.put(\"classloader_error\", e.getMessage());\n                resp.put(\"vulnerability_status\", \"PARTIAL - class accessible but classLoader blocked\");\n            }\n        } catch (NoSuchMethodException e) {\n            resp.put(\"class_accessible\", false);\n            resp.put(\"vulnerability_status\", \"NOT_VULNERABLE - class property suppressed\");\n        } catch (Exception e) {\n            resp.put(\"error\", e.getMessage());\n        }\n        return resp;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Health check"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/vulnerable/property",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Access bean properties via user-controlled path - demonstrates class.classLoader traversal"
+    },
+    {
+      "path": "/vulnerable/populate",
+      "method": "POST",
+      "consumes": ["application/json"],
+      "produces": ["application/json"],
+      "description": "Populate bean properties from user input - simulates Struts 1.x ActionForm pattern"
+    },
+    {
+      "path": "/vulnerable/introspector-status",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Check SuppressPropertiesBeanIntrospector status"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.3,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

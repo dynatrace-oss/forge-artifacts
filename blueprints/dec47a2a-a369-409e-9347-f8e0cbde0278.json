@@ -1,0 +1,94 @@
+{
+  "blueprint_id": "dec47a2a-a369-409e-9347-f8e0cbde0278",
+  "name": "Spring Expression DoS via Assignment Operators",
+  "description": "Spring Framework versions 5.3.0 - 5.3.38 allow denial-of-service through user-supplied SpEL expressions. SimpleEvaluationContext.forReadOnlyDataBinding() fails to prevent write operations via assignment, increment, and decrement operators, enabling resource exhaustion attacks.",
+  "package_name": "org.springframework:spring-expression",
+  "package_version": "5.3.38",
+  "cve_ids": ["CVE-2024-38808", "GHSA-9cmq-m9j5-mvww"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": ["spring-expression", "spel", "denial-of-service", "assignment-operators", "application-level"],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "forced_type": "spring-boot"
+    },
+    "vulnerability_classification": "APPLICATION_LEVEL",
+    "osv_data": {
+      "id": "GHSA-9cmq-m9j5-mvww",
+      "summary": "Spring Framework vulnerable to Denial of Service",
+      "details": "In Spring Framework versions 5.3.0 - 5.3.38 and older unsupported versions, it is possible for a user to provide a specially crafted Spring Expression Language (SpEL) expression that may cause a denial of service (DoS) condition. Specifically, an application is vulnerable when the following is true: The application evaluates user-supplied SpEL expressions.",
+      "aliases": ["CVE-2024-38808"],
+      "modified": "2025-06-18T18:09:15.359928Z",
+      "published": "2024-08-20T09:30:28Z",
+      "database_specific": {
+        "nvd_published_at": "2024-08-20T08:15:05Z",
+        "github_reviewed_at": "2024-08-20T20:03:25Z",
+        "cwe_ids": ["CWE-770"],
+        "github_reviewed": true,
+        "severity": "MODERATE"
+      },
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-38808",
+        "https://github.com/spring-projects/spring-framework/commit/26f2dad388499faecf99e75b8856788e95d8d658",
+        "https://github.com/spring-projects/spring-framework/commit/f44d13cb7816e586b86c02421af4f5498391111c",
+        "https://spring.io/security/cve-2024-38808"
+      ],
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-expression",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {"introduced": "0"},
+                {"fixed": "5.3.39"}
+              ]
+            }
+          ]
+        }
+      ],
+      "severity": [
+        {
+          "type": "CVSS_V3",
+          "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:L"
+        },
+        {
+          "type": "CVSS_V4",
+          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:A/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N"
+        }
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "vulnerability_mechanism": "SimpleEvaluationContext.forReadOnlyDataBinding() fails to enforce read-only semantics, allowing assignment operators (=, ++, --) to modify data and cause resource exhaustion",
+      "fix_description": "Added isAssignmentEnabled() method to EvaluationContext and enforcement in Assign, OpDec, and OpInc AST nodes",
+      "exploitation_requirements": [
+        "Application accepts user-provided SpEL expressions",
+        "Application uses SimpleEvaluationContext for evaluation",
+        "User can craft expressions with assignment/increment/decrement operators"
+      ]
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.expression.Expression;\nimport org.springframework.expression.ExpressionParser;\nimport org.springframework.expression.spel.standard.SpelExpressionParser;\nimport org.springframework.expression.spel.support.SimpleEvaluationContext;\nimport org.springframework.expression.EvaluationContext;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.ArrayList;\nimport java.util.List;\n\n@RestController\npublic class VulnerableController {\n\n    private final ExpressionParser parser = new SpelExpressionParser();\n\n    @GetMapping(\"/\")\n    public String health() {\n        return \"Spring Expression DoS Demo - CVE-2024-38808\";\n    }\n\n    @GetMapping(\"/api/health\")\n    public Map<String, String> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"UP\");\n        response.put(\"vulnerability\", \"CVE-2024-38808\");\n        response.put(\"package\", \"spring-expression:5.3.38\");\n        return response;\n    }\n\n    @PostMapping(\"/api/health\")\n    public Map<String, String> apiHealthPost() {\n        return apiHealth();\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public String vulnerableInfo() {\n        return \"POST SpEL expression to /vulnerable endpoint for evaluation with SimpleEvaluationContext\";\n    }\n\n    /**\n     * Vulnerable endpoint using SimpleEvaluationContext.forReadOnlyDataBinding()\n     * that does NOT prevent assignment operators (pre-fix behavior).\n     *\n     * CVE-2024-38808: Assignment operators (=, ++, --) work despite 'read-only'\n     * configuration, allowing resource exhaustion through repeated modifications.\n     */\n    @PostMapping(\"/vulnerable\")\n    public Map<String, Object> evaluateExpression(@RequestBody Map<String, String> request) {\n        Map<String, Object> response = new HashMap<>();\n\n        try {\n            String expression = request.get(\"expression\");\n\n            if (expression == null || expression.isEmpty()) {\n                response.put(\"error\", \"No expression provided\");\n                response.put(\"example\", \"{'expression': '#list[0]++'}\"  );\n                return response;\n            }\n\n            // Create a data object for expression evaluation\n            Map<String, Object> dataContext = new HashMap<>();\n            List<Integer> list = new ArrayList<>();\n            list.add(0);\n            dataContext.put(\"list\", list);\n            dataContext.put(\"counter\", 0);\n\n            // VULNERABLE: SimpleEvaluationContext.forReadOnlyDataBinding()\n            // In versions < 5.3.39, this does NOT prevent assignment operators\n            // User can use =, ++, -- operators despite 'read-only' intent\n            EvaluationContext context = SimpleEvaluationContext\n                .forReadOnlyDataBinding()\n                .build();\n\n            long startTime = System.currentTimeMillis();\n            Expression exp = parser.parseExpression(expression);\n            Object result = exp.getValue(context, dataContext);\n            long endTime = System.currentTimeMillis();\n\n            response.put(\"result\", result);\n            response.put(\"evaluation_time_ms\", endTime - startTime);\n            response.put(\"context_after\", dataContext);\n            response.put(\"status\", \"success\");\n\n        } catch (Exception e) {\n            response.put(\"error\", e.getClass().getSimpleName());\n            response.put(\"message\", e.getMessage());\n            response.put(\"status\", \"error\");\n        }\n\n        return response;\n    }\n}",
+    "application.properties": "server.port=8080\nspring.application.name=spring-expression-dos-demo-2\n\n# Logging configuration\nlogging.level.root=INFO\nlogging.level.com.vuln=DEBUG\nlogging.level.org.springframework.expression=DEBUG\n\n# Actuator endpoints\nmanagement.endpoints.web.exposure.include=health,info\nmanagement.endpoint.health.show-details=always"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "consumes": "application/json"},
+    {"path": "/api/health", "method": "GET", "consumes": "application/json"},
+    {"path": "/api/health", "method": "POST", "consumes": "application/json"},
+    {"path": "/vulnerable", "method": "GET", "consumes": "application/json"},
+    {"path": "/vulnerable", "method": "POST", "consumes": "application/json"}
+  ],
+  "version": 1,
+  "cvss_score": 4.3,
+  "severity_level": "MODERATE",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

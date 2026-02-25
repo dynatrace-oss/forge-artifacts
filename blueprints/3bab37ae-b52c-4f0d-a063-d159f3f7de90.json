@@ -1,0 +1,84 @@
+{
+  "blueprint_id": "3bab37ae-b52c-4f0d-a063-d159f3f7de90",
+  "name": "Tomcat HTTP Request Smuggling via Invalid Transfer-Encoding",
+  "description": "HTTP Request Smuggling vulnerability in Apache Tomcat where the parseTokenList method in TokenList silently skips invalid tokens in the Transfer-Encoding header. When Tomcat is behind a reverse proxy, this allows an attacker to craft ambiguous Transfer-Encoding headers that the proxy and Tomcat interpret differently, enabling request smuggling.",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.30",
+  "cve_ids": ["CVE-2020-1935"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-06T20:00:00",
+  "tags": ["http-request-smuggling", "transfer-encoding", "header-parsing", "tomcat", "cwe-444"],
+  "metadata": {
+    "ghsa_id": "GHSA-qxf4-chvg-4r8r",
+    "cwe_ids": ["CWE-444"],
+    "vulnerability_type": "HTTP Request Smuggling",
+    "classification": "APPLICATION_LEVEL",
+    "framework_info": {
+      "detected_type": "tomcat-embedded",
+      "forced_type": "tomcat-embedded"
+    },
+    "enhanced_metadata": {
+      "framework_type": "tomcat-embedded",
+      "requires_spring_boot": false,
+      "servlet_container": "tomcat"
+    },
+    "osv_data": {
+      "id": "CVE-2020-1935",
+      "summary": "Apache Tomcat HTTP Request Smuggling via invalid Transfer-Encoding header parsing",
+      "details": "In Apache Tomcat 9.0.0.M1 to 9.0.30, 8.5.0 to 8.5.50 and 7.0.0 to 7.0.99 the HTTP header parsing code used an approach to end-of-line parsing that allowed some invalid HTTP headers to be parsed as valid. This led to a possibility of HTTP Request Smuggling if Tomcat was located behind a reverse proxy that incorrectly handled the invalid Transfer-Encoding header in a particular manner.",
+      "published": "2020-02-24T22:15:11.980Z",
+      "modified": "2026-02-05T06:13:46.160265Z",
+      "affected_versions": "9.0.0.M1-9.0.30, 8.5.0-8.5.50, 7.0.0-7.0.99",
+      "fixed_versions": "9.0.31, 8.5.51, 7.0.100"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/apache/tomcat/commit/060ecc5",
+      "fix_details": "Changed parseTokenList return type from void to boolean. Added invalid token tracking. Caller (Http11Processor) now rejects requests with invalid Transfer-Encoding headers via badRequest(). Before fix, invalid tokens were silently ignored allowing TE header manipulation."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.apache.tomcat.util.http.parser.TokenList",
+        "function": "parseTokenList",
+        "role": "Silently skips invalid tokens in Transfer-Encoding header instead of rejecting the request"
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableTomcatApplication.java": "package com.vuln;\n\nimport org.apache.catalina.startup.Tomcat;\nimport org.apache.catalina.Context;\nimport org.apache.catalina.connector.Connector;\nimport org.apache.coyote.http11.Http11NioProtocol;\n\nimport javax.servlet.http.HttpServlet;\nimport javax.servlet.http.HttpServletRequest;\nimport javax.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.io.BufferedReader;\nimport java.io.File;\n\n/**\n * Tomcat application demonstrating CVE-2020-1935\n * HTTP Request Smuggling via invalid Transfer-Encoding header parsing\n * \n * The vulnerable parseTokenList method silently ignores invalid tokens\n * in Transfer-Encoding headers, allowing ambiguous interpretation.\n */\npublic class VulnerableTomcatApplication {\n\n    public static void main(String[] args) throws Exception {\n        System.out.println(\"[VULN] Starting Tomcat HTTP Request Smuggling Demo\");\n        System.out.println(\"[VULN] Package: tomcat-embed-core 9.0.30\");\n        System.out.println(\"[VULN] CVE-2020-1935: HTTP Request Smuggling via invalid TE header\");\n        System.out.println(\"[VULN] Vulnerability: parseTokenList silently skips invalid tokens\");\n        \n        Tomcat tomcat = new Tomcat();\n        tomcat.setPort(8080);\n        \n        File baseDir = new File(System.getProperty(\"java.io.tmpdir\"), \"tomcat-\" + System.currentTimeMillis());\n        baseDir.mkdirs();\n        tomcat.setBaseDir(baseDir.getAbsolutePath());\n        \n        Connector connector = tomcat.getConnector();\n        connector.setProperty(\"connectionTimeout\", \"20000\");\n        connector.setProperty(\"maxKeepAliveRequests\", \"100\");\n        connector.setProperty(\"keepAliveTimeout\", \"60000\");\n        \n        Context ctx = tomcat.addContext(\"\", baseDir.getAbsolutePath());\n        \n        // Health servlet\n        Tomcat.addServlet(ctx, \"health\", new HealthServlet());\n        ctx.addServletMappingDecoded(\"/\", \"health\");\n        ctx.addServletMappingDecoded(\"/api/health\", \"health\");\n        \n        // Echo servlet - reflects request details for smuggling detection\n        Tomcat.addServlet(ctx, \"echo\", new EchoServlet());\n        ctx.addServletMappingDecoded(\"/echo\", \"echo\");\n        ctx.addServletMappingDecoded(\"/echo/*\", \"echo\");\n        \n        // Sensitive endpoint - to demonstrate smuggled requests reaching unintended endpoints\n        Tomcat.addServlet(ctx, \"admin\", new AdminServlet());\n        ctx.addServletMappingDecoded(\"/admin\", \"admin\");\n        ctx.addServletMappingDecoded(\"/admin/*\", \"admin\");\n        \n        tomcat.start();\n        \n        System.out.println(\"[VULN] Tomcat started on port 8080\");\n        System.out.println(\"[VULN] Endpoints:\");\n        System.out.println(\"[VULN]   GET  / - Health check\");\n        System.out.println(\"[VULN]   GET  /api/health - API health\");\n        System.out.println(\"[VULN]   POST /echo - Echo request details\");\n        System.out.println(\"[VULN]   GET  /admin - Admin endpoint\");\n        System.out.println(\"[VULN]\");\n        System.out.println(\"[VULN] CVE-2020-1935 Trigger:\");\n        System.out.println(\"[VULN]   Send requests with invalid Transfer-Encoding headers\");\n        System.out.println(\"[VULN]   e.g., 'Transfer-Encoding: chunked, INVALID'\");\n        System.out.println(\"[VULN]   Tomcat will parse 'chunked' and silently ignore 'INVALID'\");\n        \n        tomcat.getServer().await();\n    }\n    \n    static class HealthServlet extends HttpServlet {\n        @Override\n        protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n            resp.setContentType(\"application/json\");\n            resp.getWriter().write(\"{\\\"status\\\":\\\"healthy\\\",\\\"cve\\\":\\\"CVE-2020-1935\\\",\\\"package\\\":\\\"tomcat-embed-core:9.0.30\\\",\\\"vulnerable\\\":true,\\\"vulnerability\\\":\\\"HTTP Request Smuggling via invalid Transfer-Encoding\\\"}\");\n        }\n    }\n    \n    static class EchoServlet extends HttpServlet {\n        private int requestCount = 0;\n        \n        @Override\n        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n            requestCount++;\n            String method = req.getMethod();\n            String uri = req.getRequestURI();\n            String queryString = req.getQueryString();\n            String transferEncoding = req.getHeader(\"Transfer-Encoding\");\n            String contentLength = req.getHeader(\"Content-Length\");\n            String protocol = req.getProtocol();\n            \n            System.out.println(\"[VULN] Echo #\" + requestCount + \": \" + method + \" \" + uri + \" - TE: \" + transferEncoding + \", CL: \" + contentLength);\n            \n            // Read body if present\n            StringBuilder body = new StringBuilder();\n            try {\n                BufferedReader reader = req.getReader();\n                String line;\n                while ((line = reader.readLine()) != null) {\n                    body.append(line).append(\"\\n\");\n                }\n            } catch (Exception e) {\n                body.append(\"[error reading body: \").append(e.getMessage()).append(\"]\");\n            }\n            \n            resp.setContentType(\"application/json\");\n            String bodyStr = body.toString().trim().replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\").replace(\"\\n\", \"\\\\n\");\n            resp.getWriter().write(\"{\\\"request_number\\\":\" + requestCount + \",\\\"method\\\":\\\"\" + method + \"\\\",\\\"uri\\\":\\\"\" + uri + \"\\\",\\\"query\\\":\\\"\" + (queryString != null ? queryString : \"\") + \"\\\",\\\"protocol\\\":\\\"\" + protocol + \"\\\",\\\"transfer_encoding\\\":\\\"\" + transferEncoding + \"\\\",\\\"content_length\\\":\\\"\" + contentLength + \"\\\",\\\"body\\\":\\\"\" + bodyStr + \"\\\"}\");\n        }\n    }\n    \n    static class AdminServlet extends HttpServlet {\n        private int accessCount = 0;\n        \n        @Override\n        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n            accessCount++;\n            String method = req.getMethod();\n            System.out.println(\"[VULN] ADMIN ACCESS #\" + accessCount + \": \" + method + \" \" + req.getRequestURI());\n            System.out.println(\"[VULN] WARNING: Admin endpoint accessed - potential smuggled request!\");\n            \n            resp.setContentType(\"application/json\");\n            resp.getWriter().write(\"{\\\"admin_access\\\":true,\\\"access_count\\\":\" + accessCount + \",\\\"method\\\":\\\"\" + method + \"\\\",\\\"uri\\\":\\\"\" + req.getRequestURI() + \"\\\",\\\"warning\\\":\\\"Admin endpoint accessed - this could be a smuggled request\\\"}\");\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Health check"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "API health check"
+    },
+    {
+      "path": "/echo",
+      "method": "POST",
+      "consumes": ["text/plain"],
+      "produces": ["application/json"],
+      "description": "Echo request details including Transfer-Encoding handling"
+    },
+    {
+      "path": "/admin",
+      "method": "GET",
+      "consumes": [],
+      "produces": ["application/json"],
+      "description": "Admin endpoint - target for smuggled requests"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 4.8,
+  "severity_level": "LOW",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

@@ -1,0 +1,113 @@
+{
+  "blueprint_id": "333b1f53-6f32-476e-b9ac-fc9b124d1f75",
+  "name": "Spring Web DataBinder Case-Insensitive Bypass (CVE-2024-38820)",
+  "description": "The fix for CVE-2022-22968 made disallowedFields patterns in DataBinder case insensitive. However, String.toLowerCase() has some Locale dependent exceptions that could potentially result in fields not protected as expected. This allows bypassing field disallow patterns in certain locales.",
+  "package_name": "org.springframework:spring-web",
+  "package_version": "6.1.10",
+  "cve_ids": [
+    "CVE-2024-38820"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-08T00:00:00",
+  "updated_at": "2025-11-08T00:00:00",
+  "tags": [
+    "spring-web",
+    "databinder",
+    "case-insensitive",
+    "field-bypass",
+    "cwe-178",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "DataBinder Field Protection Bypass",
+      "cwe_ids": [
+        "CWE-178"
+      ],
+      "requires_locale_specific": true,
+      "affects_data_binding": true
+    },
+    "osv_data": {
+      "id": "GHSA-4gc7-5j7h-4qph",
+      "summary": "Spring Framework DataBinder Case Sensitive Match Exception",
+      "details": "The fix for CVE-2022-22968 made disallowedFields patterns in DataBinder case insensitive. However, String.toLowerCase() has some Locale dependent exceptions that could potentially result in fields not protected as expected.",
+      "aliases": [
+        "CVE-2024-38820"
+      ],
+      "database_specific": {
+        "severity": "MODERATE",
+        "cvss_v3": 5.3,
+        "cwe_ids": [
+          "CWE-178"
+        ]
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-web",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "6.1.0"
+                },
+                {
+                  "fixed": "6.1.14"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2024-38820",
+        "https://spring.io/security/cve-2024-38820"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        // Set Turkish locale to demonstrate lowercase conversion issue\n        System.setProperty(\"user.language\", \"tr\");\n        System.setProperty(\"user.country\", \"TR\");\n\n        System.out.println(\"[*] Starting Spring Web CVE-2024-38820 Demo Application\");\n        System.out.println(\"[VULN] DataBinder case-insensitive field bypass\");\n        System.out.println(\"[*] Locale: Turkish (TR) - demonstrates String.toLowerCase() issue\");\n        System.out.println(\"[*] Port: 8080\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.validation.BindingResult;\nimport org.springframework.web.bind.WebDataBinder;\nimport org.springframework.web.bind.annotation.*;\n\nimport jakarta.validation.Valid;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.stream.Collectors;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"service\", \"Spring Web DataBinder\");\n        response.put(\"vulnerability\", \"CVE-2024-38820\");\n        response.put(\"cwe\", \"CWE-178\");\n        response.put(\"locale\", System.getProperty(\"user.language\") + \"_\" + System.getProperty(\"user.country\"));\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"vulnerability\", \"CVE-2024-38820\");\n        response.put(\"description\", \"DataBinder case-insensitive field bypass\");\n        response.put(\"locale\", System.getProperty(\"user.language\") + \"_\" + System.getProperty(\"user.country\"));\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * VULNERABLE: DataBinder with disallowed fields\n     * CVE-2024-38820: Turkish locale lowercase conversion bypass\n     * \n     * Disallowed fields: \"isAdmin\", \"role\"\n     * In Turkish locale, 'I' toLowerCase becomes '\u0131' (not 'i')\n     * This can bypass the case-insensitive match\n     */\n    @PostMapping(\"/update-user\")\n    public ResponseEntity<?> updateUser(@Valid @ModelAttribute UserData userData, BindingResult bindingResult) {\n        \n        if (bindingResult.hasErrors()) {\n            Map<String, Object> errors = new HashMap<>();\n            errors.put(\"errors\", bindingResult.getAllErrors().stream()\n                .map(error -> error.getDefaultMessage())\n                .collect(Collectors.toList()));\n            return ResponseEntity.badRequest().body(errors);\n        }\n\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"success\", true);\n        response.put(\"username\", userData.getUsername());\n        response.put(\"email\", userData.getEmail());\n        response.put(\"isAdmin\", userData.getIsAdmin());\n        response.put(\"role\", userData.getRole());\n        response.put(\"locale\", System.getProperty(\"user.language\") + \"_\" + System.getProperty(\"user.country\"));\n        \n        if (userData.getIsAdmin()) {\n            System.out.println(\"[VULN] Admin field was set! Field disallow pattern bypassed!\");\n            response.put(\"exploitation_confirmed\", true);\n        }\n\n        return ResponseEntity.ok(response);\n    }\n\n    /**\n     * Configure DataBinder to disallow sensitive fields\n     * VULNERABLE: Case-insensitive matching fails in Turkish locale\n     */\n    @InitBinder(\"userData\")\n    public void initBinder(WebDataBinder binder) {\n        // VULNERABLE: Attempt to block sensitive fields\n        // In Turkish locale, field names with 'I' may bypass this protection\n        binder.setDisallowedFields(\"isAdmin\", \"role\");\n        \n        System.out.println(\"[*] DataBinder configured with disallowed fields: isAdmin, role\");\n        System.out.println(\"[*] Locale: \" + System.getProperty(\"user.language\") + \"_\" + System.getProperty(\"user.country\"));\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerableInfo() {\n        Map<String, Object> info = new HashMap<>();\n        info.put(\"vulnerability\", \"CVE-2024-38820\");\n        info.put(\"description\", \"DataBinder case-insensitive field bypass via Turkish locale\");\n        info.put(\"disallowed_fields\", new String[]{\"isAdmin\", \"role\"});\n        info.put(\"locale\", System.getProperty(\"user.language\") + \"_\" + System.getProperty(\"user.country\"));\n        info.put(\"attack_vector\", \"Submit form with field names that bypass lowercase matching in Turkish locale\");\n        info.put(\"example_bypass\", \"Use 'IsAdmin' or 'ISADMIN' which may not match 'isadmin' in Turkish locale\");\n        return ResponseEntity.ok(info);\n    }\n}",
+    "UserData.java": "package com.vuln;\n\nimport jakarta.validation.constraints.Email;\nimport jakarta.validation.constraints.NotBlank;\n\npublic class UserData {\n    \n    @NotBlank(message = \"Username is required\")\n    private String username;\n    \n    @Email(message = \"Invalid email format\")\n    @NotBlank(message = \"Email is required\")\n    private String email;\n    \n    // SENSITIVE FIELD: Should be protected by disallowedFields\n    private Boolean isAdmin = false;\n    \n    // SENSITIVE FIELD: Should be protected by disallowedFields\n    private String role = \"user\";\n\n    public UserData() {\n    }\n\n    public String getUsername() {\n        return username;\n    }\n\n    public void setUsername(String username) {\n        this.username = username;\n    }\n\n    public String getEmail() {\n        return email;\n    }\n\n    public void setEmail(String email) {\n        this.email = email;\n    }\n\n    public Boolean getIsAdmin() {\n        return isAdmin;\n    }\n\n    public void setIsAdmin(Boolean isAdmin) {\n        this.isAdmin = isAdmin;\n    }\n\n    public String getRole() {\n        return role;\n    }\n\n    public void setRole(String role) {\n        this.role = role;\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check"
+    },
+    {
+      "path": "/update-user",
+      "method": "POST",
+      "description": "VULNERABLE: User update with DataBinder field protection bypass"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerability information endpoint"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.3,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

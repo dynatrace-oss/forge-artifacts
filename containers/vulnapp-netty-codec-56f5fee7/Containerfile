@@ -1,0 +1,26 @@
+# CVE-2019-16869: Netty HTTP Request Smuggling via Header Whitespace
+# Vulnerable: io.netty:netty-all:4.1.41.Final
+# Fixed in: 4.1.42.Final
+
+FROM maven:3.9-eclipse-temurin-11 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B || true
+COPY src/ src/
+RUN mvn package -DskipTests -B && \
+    JAR_SIZE=$(stat -c%s target/vulnapp-netty-codec-1.0-SNAPSHOT.jar 2>/dev/null || stat -f%z target/vulnapp-netty-codec-1.0-SNAPSHOT.jar) && \
+    echo "JAR size: ${JAR_SIZE} bytes" && \
+    if [ "${JAR_SIZE}" -lt 1000000 ]; then echo "ERROR: JAR too small, shade plugin may have failed"; exit 1; fi
+
+FROM eclipse-temurin:11-jre
+WORKDIR /app
+RUN groupadd -r vulnapp && useradd -r -g vulnapp vulnapp
+COPY --from=build /app/target/vulnapp-netty-codec-1.0-SNAPSHOT.jar app.jar
+RUN chown -R vulnapp:vulnapp /app
+USER vulnapp
+
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -sf http://localhost:8080/api/health || exit 1
+
+ENTRYPOINT ["java", "-Xmx512m", "-Xms256m", "-jar", "app.jar"]

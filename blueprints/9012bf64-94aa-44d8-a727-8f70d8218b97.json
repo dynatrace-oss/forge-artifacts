@@ -1,0 +1,109 @@
+{
+  "blueprint_id": "9012bf64-94aa-44d8-a727-8f70d8218b97",
+  "name": "Spring Boot Welcome Page DoS (CVE-2023-20883)",
+  "description": "Denial of Service vulnerability via Spring Boot welcome page when used with reverse proxy cache. If Spring MVC auto-configuration is enabled, welcome page support is present, and app is behind a reverse proxy that caches 404 responses, attackers can trigger DoS by requesting root path without Accept: text/html header.",
+  "package_name": "org.springframework.boot:spring-boot",
+  "package_version": "3.0.5",
+  "cve_ids": [
+    "CVE-2023-20883"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "spring-boot",
+    "dos",
+    "welcome-page",
+    "reverse-proxy",
+    "cache-poisoning",
+    "cwe-400",
+    "application-level"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Denial of Service / Cache Poisoning",
+      "cwe_ids": [
+        "CWE-400"
+      ],
+      "requires_reverse_proxy": true,
+      "requires_welcome_page": true
+    },
+    "osv_data": {
+      "id": "GHSA-xf96-w227-r7c4",
+      "summary": "Spring Boot Welcome Page Denial of Service",
+      "details": "Potential DoS attack if Spring MVC is used with reverse proxy cache. Application vulnerable when: (1) Spring MVC auto-configuration enabled (default), (2) Welcome page support present (static or templated), (3) Deployed behind proxy that caches 404 responses. Request to root without Accept: text/html results in 404 that gets cached, blocking legitimate users.",
+      "aliases": [
+        "CVE-2023-20883"
+      ],
+      "database_specific": {
+        "severity": "HIGH",
+        "cvss_v3": 7.5,
+        "cwe_ids": [
+          "CWE-400"
+        ]
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework.boot:spring-boot",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "3.0.0"
+                },
+                {
+                  "fixed": "3.0.7"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-20883",
+        "https://spring.io/security/cve-2023-20883"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_application_code": true
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Spring Boot CVE-2023-20883 Demo Application\");\n        System.out.println(\"[VULN] Welcome Page DoS via reverse proxy cache poisoning\");\n        System.out.println(\"[*] Port: 8080\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "WelcomeController.java": "package com.vuln;\n\nimport org.springframework.stereotype.Controller;\nimport org.springframework.web.bind.annotation.GetMapping;\n\n@Controller\npublic class WelcomeController {\n\n    /**\n     * VULNERABLE: Welcome page that triggers DoS\n     * When request comes without Accept: text/html header,\n     * returns 404 which gets cached by reverse proxy\n     */\n    @GetMapping(\"/\")\n    public String welcome() {\n        // This welcome page implementation is vulnerable\n        // Without proper Accept header handling\n        return \"welcome\";\n    }\n}",
+    "VulnerableApiController.java": "package com.vuln;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableApiController {\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"vulnerability\", \"CVE-2023-20883\");\n        response.put(\"description\", \"Welcome Page DoS\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerableInfo() {\n        Map<String, Object> info = new HashMap<>();\n        info.put(\"vulnerability\", \"CVE-2023-20883\");\n        info.put(\"description\", \"DoS via welcome page and reverse proxy cache\");\n        info.put(\"affected_conditions\", new String[]{\n            \"Spring MVC auto-configuration enabled\",\n            \"Welcome page support present\",\n            \"Behind reverse proxy that caches 404s\"\n        });\n        info.put(\"attack_vector\", \"Request root without Accept: text/html header\");\n        info.put(\"impact\", \"Root path becomes inaccessible due to cached 404\");\n        return ResponseEntity.ok(info);\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "VULNERABLE: Welcome page susceptible to cache poisoning DoS"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Information about the vulnerability"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 7.5,
+  "severity_level": "HIGH",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "LOW"
+}

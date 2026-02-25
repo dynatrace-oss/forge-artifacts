@@ -1,0 +1,54 @@
+{
+  "blueprint_id": "948865d1-a8c7-456a-9077-5ef59cb83e2f",
+  "name": "Jetty HttpParser HTTP/0.9 Request Smuggling / Cache Poisoning",
+  "description": "Eclipse Jetty's HTTP parser (HttpParser.java) accepts HTTP/0.9 version in HTTP/1-style request lines. When Jetty is behind a reverse proxy that passes the HTTP/0.9 version without acting on it, Jetty responds with raw body only (no status line, no headers). The proxy interprets this headerless response as HTTP/1.1 content, enabling response injection and cache poisoning. The fix in 9.4.11.v20180605 rejects any HTTP version other than 1.0 or 1.1 in quickStart().",
+  "package_name": "org.eclipse.jetty:jetty-http",
+  "package_version": "9.4.10.v20180503",
+  "cve_ids": ["CVE-2017-7656"],
+  "author": "FORGE Manual Testing",
+  "created_at": "2026-02-09T10:00:00",
+  "tags": ["http-request-smuggling", "cache-poisoning", "jetty", "cwe-444", "http-parser"],
+  "metadata": {
+    "ghsa_id": "GHSA-84q7-p226-4x5w",
+    "cwe_ids": ["CWE-444"],
+    "vulnerability_type": "HTTP Request Smuggling / Cache Poisoning",
+    "classification": "PROTOCOL_LEVEL",
+    "framework_info": {
+      "detected_type": "embedded-jetty",
+      "forced_type": "embedded-jetty"
+    },
+    "enhanced_metadata": {
+      "framework_type": "embedded-jetty",
+      "requires_spring_boot": false,
+      "servlet_container": "jetty"
+    },
+    "osv_data": {
+      "id": "CVE-2017-7656",
+      "ghsa_id": "GHSA-84q7-p226-4x5w",
+      "summary": "Eclipse Jetty HTTP/0.9 Request Smuggling",
+      "details": "Eclipse Jetty's HttpParser poorly handles HTTP/0.9 by accepting HTTP/0.9 version in HTTP/1-style request lines and processing headers in HTTP/0.9 mode despite the protocol not supporting them. This enables cache poisoning when deployed behind intermediaries.",
+      "severity": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+      "affected_versions": "(8.2.0.v20160908,9.3.24.v20180605), [9.4.0.M0,9.4.11.v20180605)",
+      "fixed_versions": "9.3.24.v20180605, 9.4.11.v20180605"
+    },
+    "github_context": {
+      "fix_commit": "https://github.com/eclipse/jetty.project/commit/a285deea42fcab60d9edcf994e458c238a348b55",
+      "fix_details": "Added explicit check in HttpParser to reject any HTTP version that is not 1.0 or 1.1. Before fix, HTTP/0.9 version string was accepted and parsed."
+    },
+    "vulnerable_functions": [
+      {
+        "class": "org.eclipse.jetty.http.HttpParser",
+        "function": "quickStart",
+        "role": "Parses HTTP request line including version string. Accepts HTTP/0.9 without rejecting it, enabling HTTP response splitting via proxy."
+      }
+    ]
+  },
+  "code_snippets": {
+    "VulnerableJettyServer.java": "See container source code"
+  },
+  "endpoint_metadata": [
+    {"path": "/", "method": "GET", "description": "Index page returning HTML content"},
+    {"path": "/api/health", "method": "GET", "description": "Health check endpoint"},
+    {"path": "/api/info", "method": "GET", "description": "Server info including Jetty version"}
+  ]
+}

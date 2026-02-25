@@ -1,0 +1,140 @@
+{
+  "blueprint_id": "46a04458-19cd-416e-9dc4-5ba0a6a23ed7",
+  "name": "Spring MVC Path Traversal via URI-Encoded Sequences (CVE-2025-41242)",
+  "description": "Spring Framework MVC applications are vulnerable to path traversal attacks when deployed on non-compliant Servlet containers that fail to reject suspicious URI-encoded path sequences. The vulnerability affects applications serving static resources through Spring's resource handling mechanism, allowing attackers to bypass path restrictions and access sensitive files outside the intended resource directory.",
+  "package_name": "org.springframework:spring-webmvc",
+  "package_version": "6.1.10",
+  "cve_ids": [
+    "CVE-2025-41242",
+    "GHSA-r936-gwx5-v52f"
+  ],
+  "author": "FORGE",
+  "created_at": "2025-11-10T00:00:00",
+  "updated_at": "2025-11-10T00:00:00",
+  "tags": [
+    "spring-webmvc",
+    "path-traversal",
+    "cwe-22",
+    "static-resources",
+    "uri-encoding",
+    "application-level",
+    "2025-vulnerability"
+  ],
+  "metadata": {
+    "framework_info": {
+      "detected_type": "spring-boot",
+      "framework_name": "Spring Boot",
+      "packaging": "JAR"
+    },
+    "vulnerability_info": {
+      "classification": "APPLICATION_LEVEL",
+      "vulnerability_type": "Path Traversal",
+      "cwe_ids": [
+        "CWE-22"
+      ],
+      "requires_external_input": true,
+      "affects_static_resources": true,
+      "uri_encoding_bypass": true
+    },
+    "osv_data": {
+      "id": "GHSA-r936-gwx5-v52f",
+      "summary": "Spring Framework MVC Applications Path Traversal Vulnerability",
+      "details": "Spring Framework MVC applications can be vulnerable to a Path Traversal Vulnerability when deployed on a non-compliant Servlet container. The vulnerability allows bypassing path restrictions through improper handling of URI-encoded path segments when serving static resources.",
+      "aliases": [
+        "CVE-2025-41242"
+      ],
+      "database_specific": {
+        "severity": "MEDIUM",
+        "cvss_v3": 5.9,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+        "cwe_ids": [
+          "CWE-22"
+        ]
+      },
+      "affected": [
+        {
+          "package": {
+            "name": "org.springframework:spring-webmvc",
+            "ecosystem": "Maven"
+          },
+          "ranges": [
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "6.1.0"
+                },
+                {
+                  "fixed": "6.1.22"
+                }
+              ]
+            },
+            {
+              "type": "ECOSYSTEM",
+              "events": [
+                {
+                  "introduced": "6.2.0"
+                },
+                {
+                  "fixed": "6.2.10"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-41242",
+        "https://spring.io/security/cve-2025-41242",
+        "https://github.com/advisories/GHSA-r936-gwx5-v52f"
+      ]
+    },
+    "enhanced_metadata": {
+      "framework_type": "spring-boot",
+      "requires_application_code": true,
+      "serves_static_resources": true
+    }
+  },
+  "code_snippets": {
+    "VulnApplication.java": "package com.vuln;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class VulnApplication {\n    public static void main(String[] args) {\n        System.out.println(\"[*] Starting Spring MVC CVE-2025-41242 Demo Application\");\n        System.out.println(\"[VULN] Path traversal via URI-encoded sequences\");\n        System.out.println(\"[*] Serving static resources from /static directory\");\n        System.out.println(\"[*] Port: 8080\");\n        SpringApplication.run(VulnApplication.class, args);\n    }\n}",
+    "WebConfig.java": "package com.vuln;\n\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;\nimport org.springframework.web.servlet.config.annotation.WebMvcConfigurer;\n\n@Configuration\npublic class WebConfig implements WebMvcConfigurer {\n\n    /**\n     * VULNERABLE CONFIGURATION:\n     * Configure Spring to serve static resources from classpath:/static/\n     * CVE-2025-41242: Path traversal through improper URI-encoded path handling\n     */\n    @Override\n    public void addResourceHandlers(ResourceHandlerRegistry registry) {\n        System.out.println(\"[VULN] Registering static resource handler for /resources/**\");\n        System.out.println(\"[VULN] Resources will be served from classpath:/static/\");\n        \n        // VULNERABLE: This configuration is vulnerable to path traversal\n        // when deployed on non-compliant servlet containers\n        registry.addResourceHandler(\"/resources/**\")\n                .addResourceLocations(\"classpath:/static/\");\n        \n        // Also expose /static/** pattern\n        registry.addResourceHandler(\"/static/**\")\n                .addResourceLocations(\"classpath:/static/\");\n    }\n}",
+    "VulnerableController.java": "package com.vuln;\n\nimport org.springframework.core.io.ClassPathResource;\nimport org.springframework.core.io.Resource;\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.MediaType;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.util.FileCopyUtils;\nimport org.springframework.web.bind.annotation.*;\n\nimport java.io.IOException;\nimport java.io.InputStreamReader;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@RestController\npublic class VulnerableController {\n\n    @GetMapping(\"/\")\n    public ResponseEntity<Map<String, String>> health() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"service\", \"Spring MVC Static Resource Server\");\n        response.put(\"vulnerability\", \"CVE-2025-41242\");\n        response.put(\"cwe\", \"CWE-22\");\n        response.put(\"description\", \"Path traversal via URI-encoded sequences\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/api/health\")\n    public ResponseEntity<Map<String, String>> apiHealth() {\n        Map<String, String> response = new HashMap<>();\n        response.put(\"status\", \"healthy\");\n        response.put(\"vulnerability\", \"CVE-2025-41242\");\n        response.put(\"description\", \"Path traversal in static resource handling\");\n        return ResponseEntity.ok(response);\n    }\n\n    @GetMapping(\"/vulnerable\")\n    public ResponseEntity<Map<String, Object>> vulnerableInfo() {\n        Map<String, Object> info = new HashMap<>();\n        info.put(\"vulnerability\", \"CVE-2025-41242\");\n        info.put(\"description\", \"Path traversal via URI-encoded path segments in static resource handling\");\n        info.put(\"cwe\", \"CWE-22\");\n        info.put(\"cvss\", 5.9);\n        info.put(\"severity\", \"MEDIUM\");\n        info.put(\"static_resource_patterns\", new String[]{\n            \"/resources/**\",\n            \"/static/**\"\n        });\n        info.put(\"resource_location\", \"classpath:/static/\");\n        info.put(\"attack_vector\", \"URI-encoded path traversal sequences\");\n        info.put(\"example_paths\", new String[]{\n            \"/resources/public.txt - legitimate file\",\n            \"/resources/../../../etc/passwd - path traversal attempt\",\n            \"/resources/%2e%2e/%2e%2e/%2e%2e/etc/passwd - URI-encoded traversal\"\n        });\n        return ResponseEntity.ok(info);\n    }\n\n    /**\n     * Additional endpoint to manually test file access\n     * This demonstrates the vulnerable behavior in application code\n     */\n    @GetMapping(\"/fetch-resource\")\n    public ResponseEntity<?> fetchResource(@RequestParam(\"path\") String resourcePath) {\n        try {\n            System.out.println(\"[VULN] Attempting to fetch resource: \" + resourcePath);\n            \n            // VULNERABLE: Directly using user-provided path\n            // CVE-2025-41242: Improper handling of URI-encoded sequences\n            Resource resource = new ClassPathResource(\"static/\" + resourcePath);\n            \n            if (!resource.exists()) {\n                Map<String, String> error = new HashMap<>();\n                error.put(\"error\", \"Resource not found\");\n                error.put(\"path\", resourcePath);\n                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);\n            }\n            \n            String content = FileCopyUtils.copyToString(\n                new InputStreamReader(resource.getInputStream())\n            );\n            \n            System.out.println(\"[VULN] Successfully read resource: \" + resourcePath);\n            \n            Map<String, Object> response = new HashMap<>();\n            response.put(\"success\", true);\n            response.put(\"path\", resourcePath);\n            response.put(\"content\", content);\n            response.put(\"size\", content.length());\n            \n            return ResponseEntity.ok(response);\n            \n        } catch (IOException e) {\n            Map<String, String> error = new HashMap<>();\n            error.put(\"error\", \"Failed to read resource\");\n            error.put(\"message\", e.getMessage());\n            error.put(\"path\", resourcePath);\n            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);\n        }\n    }\n}"
+  },
+  "endpoint_metadata": [
+    {
+      "path": "/",
+      "method": "GET",
+      "description": "Health check endpoint"
+    },
+    {
+      "path": "/api/health",
+      "method": "GET",
+      "description": "API health check"
+    },
+    {
+      "path": "/vulnerable",
+      "method": "GET",
+      "description": "Vulnerability information endpoint"
+    },
+    {
+      "path": "/resources/**",
+      "method": "GET",
+      "description": "VULNERABLE: Static resource handler with path traversal vulnerability"
+    },
+    {
+      "path": "/static/**",
+      "method": "GET",
+      "description": "VULNERABLE: Alternative static resource handler"
+    },
+    {
+      "path": "/fetch-resource",
+      "method": "GET",
+      "description": "VULNERABLE: Manual resource fetching with path parameter"
+    }
+  ],
+  "version": 1,
+  "cvss_score": 5.9,
+  "severity_level": "MEDIUM",
+  "attack_vector": "NETWORK",
+  "attack_complexity": "HIGH"
+}

@@ -1,0 +1,99 @@
+{
+  "blueprint_id": "858b3f0c-34bc-4b96-baa4-fdb471153401",
+  "cve_id": "CVE-2025-48795",
+  "validation_status": "EXPLOITABLE",
+  "validation_score": 0.95,
+  "timestamp": "2025-11-10T15:15:00Z",
+  "container_info": {
+    "container_name": "vulnapp-cxf-dos-858b3f0c",
+    "container_id": "55d18a183c90",
+    "image": "cxf-dos-vuln:latest",
+    "port_mapping": "8264:8080",
+    "status": "running"
+  },
+  "vulnerability_details": {
+    "package": "org.apache.cxf:cxf-core",
+    "version": "3.5.10",
+    "cve_ids": ["CVE-2025-48795"],
+    "ghsa_ids": ["GHSA-36wv-v2qp-v4g4"],
+    "vulnerability_type": "Denial of Service",
+    "cwe_ids": ["CWE-400"],
+    "cvss_score": 5.6,
+    "severity": "MODERATE"
+  },
+  "exploitation_results": {
+    "exploit_script": "CVE-2025-48795_exploit.py",
+    "exploit_method": "stream-based memory exhaustion",
+    "success": true,
+    "attack_vector": "POST /vulnerable?size=200&triggerCleanup=true",
+    "impact_demonstrated": {
+      "dos_achieved": true,
+      "out_of_memory_error": true,
+      "heap_dump_created": true,
+      "service_crashed": false,
+      "resource_exhaustion": true
+    },
+    "exploitation_evidence": {
+      "http_status_code": 500,
+      "error_response": {
+        "status": "error",
+        "error": "OutOfMemoryError",
+        "message": "Denial of Service triggered - heap exhausted",
+        "vulnerability": "CVE-2025-48795"
+      },
+      "container_logs": [
+        "java.lang.OutOfMemoryError: Java heap space",
+        "Dumping heap to /app/oom_dump.hprof",
+        "Heap dump file created [168711963 bytes in 0.077 secs]"
+      ]
+    },
+    "payload_details": {
+      "stream_size_mb": 200,
+      "trigger_cleanup": true,
+      "method": "CachedOutputStream.toString()"
+    }
+  },
+  "validation_metrics": {
+    "container_build_success": true,
+    "container_start_success": true,
+    "health_check_passed": true,
+    "vulnerability_triggered": true,
+    "dos_confirmed": true,
+    "exploit_reliability": 1.0
+  },
+  "scoring_breakdown": {
+    "setup_score": 0.20,
+    "exploit_generation_score": 0.20,
+    "exploitation_success_score": 0.35,
+    "impact_verification_score": 0.20,
+    "total_score": 0.95
+  },
+  "technical_analysis": {
+    "root_cause": "Apache CXF DelayedCachedOutputStreamCleaner class calls toString() on CachedOutputStream objects during cleanup/logging. When streams exceed the 64KB threshold, they are stored as temporary files. The toString() method reads the ENTIRE file into memory, causing OutOfMemoryError with large streams.",
+    "vulnerable_code_path": "org.apache.cxf.io.DelayedCachedOutputStreamCleaner -> LOG.warning('Unclosed stream: ' + closeable) -> CachedOutputStream.toString() -> loads entire file into heap",
+    "fix_description": "Fixed in versions 3.5.11, 3.6.6, 4.0.7, 4.1.1 by replacing toString() with hashCode() in logging statement",
+    "exploitation_complexity": "LOW",
+    "prerequisites": [
+      "Target uses vulnerable Apache CXF version",
+      "Application processes stream-based messages",
+      "Limited heap memory (512MB demonstrated vulnerability)",
+      "No custom memory limits or monitoring"
+    ]
+  },
+  "recommendations": {
+    "immediate": [
+      "Upgrade Apache CXF to patched version (3.5.11, 3.6.6, 4.0.7, or 4.1.1)",
+      "Implement request size limits",
+      "Monitor heap memory usage"
+    ],
+    "longterm": [
+      "Implement rate limiting for large requests",
+      "Configure heap size appropriately for workload",
+      "Enable heap dump analysis for OOM incidents",
+      "Review logging practices to avoid memory-intensive operations"
+    ]
+  },
+  "test_duration_minutes": 5,
+  "tester": "FORGE",
+  "notes": "Successfully demonstrated CVE-2025-48795 DoS vulnerability. OutOfMemoryError triggered with 200MB stream when triggerCleanup=true. The vulnerability is highly reliable and easily exploitable. Container JVM configured with -Xmx512m made it easy to trigger OOM. In production environments with larger heaps, larger payloads would be needed."
+}

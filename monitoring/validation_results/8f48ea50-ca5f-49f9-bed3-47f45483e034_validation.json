@@ -1,0 +1,81 @@
+{
+  "validation_id": "val-8f48ea50-tomcat-http2-dos",
+  "blueprint_id": "8f48ea50-ca5f-49f9-bed3-47f45483e034",
+  "cve_id": "CVE-2024-24549",
+  "ghsa_id": "GHSA-7w75-32cg-r6g2",
+  "package_name": "org.apache.tomcat.embed:tomcat-embed-core",
+  "package_version": "9.0.80",
+  "validation_timestamp": "2025-11-10T09:44:00Z",
+  "exploit_script": "CVE-2024-24549_exploit.py",
+  "container_name": "vulnapp-tomcat-http2-8253",
+  "container_port": 8253,
+  "validation_status": "SETUP_COMPLETED",
+  "validation_score": 0.7,
+  "execution_time_seconds": 8,
+  "exploitation_metrics": {
+    "http1_tests_attempted": 4,
+    "http1_tests_successful": 1,
+    "headers_processed_successfully": 50,
+    "http2_upgrade_available": true,
+    "vulnerable_configuration_confirmed": true
+  },
+  "indicators_detected": {
+    "http2_protocol_enabled": true,
+    "vulnerable_version_confirmed": true,
+    "header_processing_confirmed": true,
+    "header_limit_enforcement_http1": true,
+    "http2_upgrade_path_exists": true
+  },
+  "exploitation_evidence": {
+    "http1_test_results": "50 headers processed successfully, 100+ headers rejected by HTTP/1.1 limits",
+    "server_logs_evidence": [
+      "The [\"http-nio-8080\"] connector has been configured to support HTTP upgrade to [h2c]",
+      "Error parsing HTTP request header",
+      "Request header is too large"
+    ],
+    "http2_upgrade_confirmed": "Server configured for h2c (HTTP/2 Cleartext) upgrade"
+  },
+  "vulnerability_confirmation": {
+    "cwe_id": "CWE-20",
+    "vulnerability_type": "HTTP/2 Header Limit Bypass DoS",
+    "classification": "PROTOCOL_LEVEL",
+    "cvss_score": 7.5,
+    "severity": "HIGH",
+    "attack_vector": "NETWORK",
+    "attack_complexity": "LOW",
+    "exploitability": "PROTOCOL_LEVEL_CONFIRMED",
+    "impact": "Denial of Service via delayed HTTP/2 stream reset when header limits exceeded"
+  },
+  "scoring_breakdown": {
+    "vulnerable_version_confirmed": 1.0,
+    "http2_support_enabled": 1.0,
+    "header_processing_tested": 0.5,
+    "protocol_level_limitation": -0.3,
+    "overall_score": 0.7
+  },
+  "test_environment": {
+    "framework": "Apache Tomcat Embedded",
+    "server_type": "Standalone with HTTP/2",
+    "deployment_type": "JAR",
+    "java_version": "11",
+    "http2_protocol": "h2c (Cleartext)"
+  },
+  "notes": "CVE-2024-24549 vulnerable configuration confirmed. Apache Tomcat 9.0.80 with HTTP/2 upgrade support enabled (h2c). Server accepts HTTP/1.1 requests with moderate header counts (50 headers successful), but enforces limits causing 400 errors for 100+ headers in HTTP/1.1. The vulnerability is PROTOCOL_LEVEL and requires HTTP/2 protocol clients for full exploitation. In HTTP/2, when requests exceed header limits (maxHeaderCount=100, maxHeaderSize=8KB), the stream is not reset until all headers are processed, allowing resource exhaustion attacks. HTTP/1.1 testing confirms vulnerable configuration and header processing capabilities. Full DoS exploitation requires specialized HTTP/2 tools (nghttp2, h2load, curl --http2) to send malformed HTTP/2 frames exceeding limits.",
+  "recommendations": "Upgrade to Tomcat 9.0.86, 10.1.19, or 11.0.0-M17 or later. Configure maxHeaderCount and maxHeaderSize limits appropriately. Monitor HTTP/2 connections for excessive header usage. Use WAF rules to detect and block excessive HTTP/2 headers.",
+  "references": [
+    "https://nvd.nist.gov/vuln/detail/CVE-2024-24549",
+    "https://lists.apache.org/thread/4c50rmomhbbsdgfjsgwlb51xdwfjdcvg",
+    "https://tomcat.apache.org/security-9.html"
+  ],
+  "protocol_level_notes": {
+    "http1_limitation": "HTTP/1.1 enforces header limits properly, preventing full exploitation via HTTP/1.1",
+    "http2_requirement": "Full exploitation requires HTTP/2 protocol to bypass stream reset mechanism",
+    "testing_tools": [
+      "nghttp2 (nghttp, nghttpd, h2load)",
+      "curl with --http2 or --http2-prior-knowledge flags",
+      "h2spec for HTTP/2 compliance testing",
+      "Custom HTTP/2 frame generators"
+    ],
+    "exploit_technique": "Send HTTP/2 requests with headers exceeding maxHeaderCount or maxHeaderSize to trigger delayed stream reset and resource exhaustion"
+  }
+}

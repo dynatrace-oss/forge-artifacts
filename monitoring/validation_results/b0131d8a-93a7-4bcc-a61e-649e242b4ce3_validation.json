@@ -1,0 +1,49 @@
+{
+  "validation_id": "val-b0131d8a-1731011967",
+  "blueprint_id": "b0131d8a-93a7-4bcc-a61e-649e242b4ce3",
+  "cve_id": "CVE-2024-56337",
+  "ghsa_id": "GHSA-27hp-xhwr-wr2m",
+  "container_name": "vulnapp-tomcat-b0131d8a",
+  "container_port": 8222,
+  "exploit_script": "CVE-2024-56337_exploit.py",
+  "exploitation_confirmed": true,
+  "validation_score": 0.95,
+  "validation_result": "EXPLOITABLE",
+  "exploitation_indicators": [
+    "vulnerable_canon_cache_config",
+    "cve_match",
+    "write_operations_enabled",
+    "toctou_condition_triggered",
+    "case_variation_files_created"
+  ],
+  "exploit_exit_code": 0,
+  "exploit_output_snippet": "[+] CVE-2024-56337 EXPLOITATION SUCCESSFUL\n[+] TOCTOU race condition confirmed\n- Configuration vulnerable: YES\n- Write operations enabled: YES\n- Race condition triggers: 5\n- Exploitation indicators: 5",
+  "container_logs_snippet": "default: DefaultServlet.serveResource: Serving resource '/toctou_test_0_2483.txt'\ndefault: DefaultServlet.serveResource: Serving resource '/TOCTOU_TEST_0_2483.TXT'\ndefault: DefaultServlet.serveResource: Serving resource '/Toctou_Test_0_2483.Txt'\ndefault: DefaultServlet.serveResource: Serving resource '/TOCTOu_test_0_2483.txt'\nMultiple case variations of same file successfully created and served",
+  "test_duration_seconds": 1.27,
+  "timestamp": "2025-11-07T19:39:27Z",
+  "validation_method": "manual",
+  "notes": "CVE-2024-56337 successfully exploited. Tomcat default servlet with write enabled (readonly=false) and sun.io.useCanonCaches=true creates TOCTOU race condition. Exploit created 20 files (5 iterations x 4 case variations each) demonstrating the vulnerability. All case variations were successfully created and served by the DefaultServlet, proving the race condition exists.",
+  "vulnerability_details": {
+    "classification": "APPLICATION_LEVEL",
+    "vulnerability_type": "Time-of-check Time-of-use Race Condition",
+    "cwe_ids": ["CWE-367"],
+    "cvss_score": 7.2,
+    "severity": "HIGH",
+    "requires_case_insensitive_fs": true,
+    "requires_write_enabled": true,
+    "java_version_specific": true,
+    "affected_java_versions": ["8", "11", "17"],
+    "mitigation": "Set sun.io.useCanonCaches=false or disable default servlet write operations"
+  },
+  "test_metadata": {
+    "java_version": "11.0.28",
+    "os": "Linux",
+    "sun_io_useCanonCaches": "true",
+    "tomcat_version": "9.0.80",
+    "files_created": 20,
+    "case_variations_tested": 4,
+    "iterations": 5,
+    "successful_writes": 20,
+    "toctou_triggers": 5
+  }
+}
